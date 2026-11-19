@@ -1,0 +1,118 @@
+
+from decimal import Decimal
+from django.utils import timezone
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+from core.models import (
+    Applicants,
+    Internships,
+    ApplicantSkills,
+    InternshipSkills,
+    Recommendations,
+)
+
+
+def generate_recommendations(applicant_id, limit=10):
+    """
+    Rank published internships using candidate skills,
+    internship text, and required-skill overlap.
+    """
+
+    applicant = Applicants.objects.get(applicant_id=applicant_id)
+
+    candidate_skills = set(
+        ApplicantSkills.objects.filter(applicant=applicant)
+        .values_list("skill__skill_name", flat=True)
+    )
+
+    internships = list(
+        Internships.objects.filter(status="published")
+    )
+
+    if not internships:
+        return []
+
+    # Build one text profile for the candidate.
+    candidate_text = " ".join(sorted(candidate_skills))
+
+    # Include internship titles, descriptions, requirements,
+    # and required skills in each internship profile.
+    internship_texts = []
+
+    for internship in internships:
+        required_skills = set(
+            InternshipSkills.objects.filter(internship=internship)
+            .values_list("skill__skill_name", flat=True)
+        )
+
+        internship.required_skills_for_matching = required_skills
+
+        text = " ".join(
+            str(value or "")
+            for value in [
+                internship.title,
+                internship.description,
+                internship.requirements,
+                " ".join(sorted(required_skills)),
+            ]
+        )
+
+        internship_texts.append(text)
+
+    # TF-IDF compares the candidate's skill profile with each
+    # internship's text profile.
+    documents = [candidate_text] + internship_texts
+    vectorizer = TfidfVectorizer(stop_words="english")
+    matrix = vectorizer.fit_transform(documents)
+
+    text_scores = cosine_similarity(
+        matrix[0:1],
+        matrix[1:]
+    )[0]
+
+    results = []
+
+    for internship, text_score in zip(internships, text_scores):
+        required_skills = internship.required_skills_for_matching
+
+        if required_skills:
+            matched = candidate_skills & required_skills
+            skill_score = len(matched) / len(required_skills)
+        else:
+            matched = set()
+            skill_score = 0.0
+
+        # Combine text similarity and explicit skill overlap.
+        final_score = (0.7 * float(text_score)) + (0.3 * skill_score)
+
+        results.append({
+            "internship": internship,
+            "score": round(final_score, 4),
+            "matched_skills": sorted(matched),
+        })
+
+    results.sort(key=lambda item: item["score"], reverse=True)
+
+    # Save the highest-ranked recommendations in the existing table.
+    saved_results = []
+
+    for item in results[:limit]:
+        recommendation, _ = Recommendations.objects.update_or_create(
+            applicant=applicant,
+            internship=item["internship"],
+            defaults={
+                "similarity_score": Decimal(str(item["score"])),
+                "generated_at": timezone.now(),
+            },
+        )
+
+        saved_results.append({
+            "recommendation_id": recommendation.recommendation_id,
+            "internship_id": item["internship"].internship_id,
+            "title": item["internship"].title,
+            "similarity_score": item["score"],
+            "matched_skills": item["matched_skills"],
+        })
+
+    return saved_results
