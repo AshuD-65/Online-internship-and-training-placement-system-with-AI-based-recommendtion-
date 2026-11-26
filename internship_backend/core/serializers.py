@@ -42,7 +42,18 @@ class CandidateRegistrationSerializer(serializers.Serializer):
     )
 
     def validate_email(self, value):
-        return value.strip().lower()
+        value = value.strip().lower()
+        from core.models import Users
+        if Users.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value
+
+    def validate_phone_number(self, value):
+        from core.models import Users
+        value = value.strip()
+        if value and Users.objects.filter(phone_number__iexact=value).exists():
+            raise serializers.ValidationError("This phone number is already registered.")
+        return value
 
     def validate_category_id(self, value):
         from core.models import CandidateCategories
@@ -126,7 +137,40 @@ from rest_framework import serializers
 from .models import Internships
 
 
+class FlexibleDateField(serializers.DateField):
+    """
+    Accepts ISO formats as well as DD/MM/YYYY, MM/DD/YYYY, and treats
+    empty strings or whitespace as None (free/optional).
+    """
+    def to_internal_value(self, value):
+        if value in (None, '', 'null', 'None'):
+            return None
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                return None
+        return super().to_internal_value(value)
+
+
 class InternshipCreateSerializer(serializers.ModelSerializer):
+    description = serializers.CharField(required=False, allow_blank=True)
+    requirements = serializers.CharField(required=True, allow_blank=False)
+    application_deadline = FlexibleDateField(
+        required=False,
+        allow_null=True,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
+    start_date = FlexibleDateField(
+        required=False,
+        allow_null=True,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
+    end_date = FlexibleDateField(
+        required=False,
+        allow_null=True,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
+
     class Meta:
         model = Internships
         fields = [
@@ -147,6 +191,30 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
                 "Available positions must be at least 1."
             )
         return value
+
+    def validate_requirements(self, value):
+        if not value or not value.strip():
+            raise serializers.ValidationError("Requirements and required skills are required.")
+        return value.strip()
+
+    def validate_internship_type(self, value):
+        if not value:
+            return "on-site"
+        val = str(value).strip().lower()
+        mapping = {
+            "paid": "paid",
+            "unpaid": "unpaid",
+            "on-site": "on-site",
+            "onsite": "on-site",
+            "remote": "remote",
+            "full-time": "full-time",
+            "fulltime": "full-time",
+            "part-time": "part-time",
+            "hybrid": "hybrid",
+        }
+        if val in mapping:
+            return mapping[val]
+        return "on-site"
 
     def validate(self, attrs):
         start_date = attrs.get("start_date")
@@ -169,6 +237,22 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
 
 
 class InternshipUpdateSerializer(serializers.ModelSerializer):
+    application_deadline = FlexibleDateField(
+        required=False,
+        allow_null=True,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
+    start_date = FlexibleDateField(
+        required=False,
+        allow_null=True,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
+    end_date = FlexibleDateField(
+        required=False,
+        allow_null=True,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
+
     class Meta:
         model = Internships
         fields = [
@@ -341,3 +425,33 @@ class NotificationSerializer(serializers.ModelSerializer):
             "notification_id",
             "created_at",
         ]
+
+
+class OrganizationRegistrationSerializer(serializers.Serializer):
+    organization_name = serializers.CharField(max_length=255)
+    org_email = serializers.EmailField(max_length=255)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    website = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    address = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+    admin_password = serializers.CharField(min_length=8, write_only=True)
+
+
+class CoordinatorRegistrationSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=100)
+    last_name = serializers.CharField(max_length=100)
+    email = serializers.EmailField(max_length=255)
+    password = serializers.CharField(min_length=8, write_only=True)
+    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    university_name = serializers.CharField(max_length=255)
+    department = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_phone_number(self, value):
+        from core.models import Users
+        value = value.strip()
+        if value and Users.objects.filter(phone_number__iexact=value).exists():
+            raise serializers.ValidationError("This phone number is already registered.")
+        return value

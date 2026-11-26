@@ -2,6 +2,11 @@ import os
 import uuid
 
 from django.utils import timezone
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.conf import settings
+import secrets
+import re
 from django.core.files.storage import default_storage
 from django.core.exceptions import ValidationError
 from rest_framework.decorators import api_view, permission_classes
@@ -9,6 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from .models import Internships
 from .models import ApplicantSkills
+from .models import InternshipSkills
 from rest_framework.permissions import IsAuthenticated
 from core.recommendation_engine import generate_recommendations
 
@@ -49,23 +55,66 @@ from .serializers import CandidateProfileUpdateSerializer
 from .serializers import CandidateSkillsUpdateSerializer
 from .serializers import (ApplicationStatusUpdateSerializer,   InternshipCreateSerializer,    InternshipUpdateSerializer,  
 InternshipStatusUpdateSerializer,  StudentVerificationReviewSerializer, OfferCreateSerializer, OfferResponseSerializer,
-AdvisorAssignmentCreateSerializer, AttendanceRecordSerializer , ProgressRecordSerializer, EvaluationSerializer, CertificateSerializer, NotificationSerializer)
+AdvisorAssignmentCreateSerializer, AttendanceRecordSerializer , ProgressRecordSerializer, EvaluationSerializer, CertificateSerializer, NotificationSerializer,
+OrganizationRegistrationSerializer)
 
 
 
-@api_view(['PUT'])
+from django.db.models import Q
+
+def phone_number_in_use(value, exclude_user_id=None):
+    digits = re.sub(r'\D', '', value or '')
+    if not digits:
+        return False
+    users = Users.objects.exclude(phone_number__isnull=True).exclude(phone_number='')
+    organizations = Organizations.objects.exclude(phone__isnull=True).exclude(phone='')
+    if exclude_user_id:
+        users = users.exclude(user_id=exclude_user_id)
+    return any(re.sub(r'\D', '', phone) == digits for phone in users.values_list('phone_number', flat=True)) or any(re.sub(r'\D', '', phone) == digits for phone in organizations.values_list('phone', flat=True))
+
+
+def get_coordinator_university_q(university_name, prefix="", field="university"):
+    """
+    Returns a Q object that matches only students enrolled in the coordinator's university.
+    Strictly isolates AAU coordinator to AAU students, Jimma to Jimma, etc.
+    """
+    target_field = f"{prefix}{field}" if prefix else field
+    if not university_name or not university_name.strip():
+        return Q(**{f"{target_field}__isnull": False, f"{target_field}__iexact": "__NONE__"})
+
+    clean_lower = university_name.strip().lower()
+
+    UNIVERSITY_CLUSTERS = [
+        {"addis ababa university", "aau", "addis ababa univ", "addis ababa", "adiss abeba", "adis abeba", "addis abeba", "adiss ababa"},
+        {"jimma university", "ju", "jimma univ", "jimma"},
+        {"debre berhan university", "dbu", "debre berhan", "debre brihan", "debre birhan university", "debre brihan university", "debre birhan"},
+        {"bahir dar university", "bdu", "bahir dar univ", "bahir dar"},
+        {"hawassa university", "hu", "hawassa univ", "hawassa"},
+        {"haramaya university", "haramaya univ", "haramaya"},
+        {"adama science and technology university", "astu"},
+        {"addis ababa science and technology university", "aastu"},
+        {"university of gondar", "gondar university", "uog", "gondar"},
+        {"mekelle university", "mu", "mekelle"},
+        {"arba minch university", "amu", "arba minch"},
+    ]
+
+    matched_cluster = None
+    for cluster in UNIVERSITY_CLUSTERS:
+        if clean_lower in cluster or any(clean_lower == alias for alias in cluster):
+            matched_cluster = cluster
+            break
+
+    if matched_cluster:
+        q_expr = Q()
+        for alias in matched_cluster:
+            q_expr |= Q(**{f"{target_field}__iexact": alias})
+        return q_expr
+    return Q(**{f"{target_field}__iexact": university_name.strip()})
+
+
+@api_view(['PUT', 'POST'])
+@permission_classes([IsAuthenticated])
 def update_candidate_skills(request):
-    serializer = CandidateSkillsUpdateSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-
-    skill_ids = serializer.validated_data['skill_ids']
-
-    if len(skill_ids) != len(set(skill_ids)):
-        return Response(
-            {'error': 'Duplicate skill IDs are not allowed.'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
     try:
         applicant = Applicants.objects.get(user_id=request.user.user_id)
     except Applicants.DoesNotExist:
@@ -74,23 +123,47 @@ def update_candidate_skills(request):
             status=status.HTTP_404_NOT_FOUND
         )
 
-    selected_skills = list(Skills.objects.filter(skill_id__in=skill_ids))
+    skill_ids = request.data.get('skill_ids')
+    skill_names = request.data.get('skills') or request.data.get('skill_names')
 
-    if len(selected_skills) != len(skill_ids):
-        return Response(
-            {'error': 'One or more skill IDs do not exist.'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+    selected_skills = []
 
-    from django.db import transaction
+    if skill_ids is not None:
+        if not isinstance(skill_ids, list):
+            return Response({'error': 'skill_ids must be a list.'}, status=status.HTTP_400_BAD_REQUEST)
+        selected_skills = list(Skills.objects.filter(skill_id__in=skill_ids))
+    elif skill_names is not None:
+        if not isinstance(skill_names, list):
+            return Response({'error': 'skills must be a list of skill names.'}, status=status.HTTP_400_BAD_REQUEST)
+        for s in skill_names:
+            name = (s.get('skill_name') or s.get('name')) if isinstance(s, dict) else str(s)
+            name = name.strip()
+            if name:
+                skill_obj = Skills.objects.filter(skill_name__iexact=name).first()
+                if not skill_obj:
+                    skill_obj = Skills.objects.create(skill_name=name.title())
+                if skill_obj not in selected_skills:
+                    selected_skills.append(skill_obj)
+    else:
+        serializer = CandidateSkillsUpdateSerializer(data=request.data)
+        if serializer.is_valid():
+            selected_skills = list(Skills.objects.filter(skill_id__in=serializer.validated_data['skill_ids']))
+        else:
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     with transaction.atomic():
         ApplicantSkills.objects.filter(applicant=applicant).delete()
-
         ApplicantSkills.objects.bulk_create([
             ApplicantSkills(applicant=applicant, skill=skill)
             for skill in selected_skills
         ])
+
+    # Re-calculate AI recommendations immediately so compatibility scores update live
+    try:
+        from core.recommendation_engine import generate_recommendations
+        generate_recommendations(applicant.applicant_id)
+    except Exception:
+        pass
 
     return Response({
         'message': 'Candidate skills updated successfully.',
@@ -99,6 +172,7 @@ def update_candidate_skills(request):
             for skill in selected_skills
         ]
     })
+
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
@@ -143,6 +217,9 @@ def candidate_register(request):
             {'email': ['An account with this email already exists.']},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    phone = (data.get('phone_number') or '').strip()
+    if phone_number_in_use(phone):
+        return Response({'phone_number': ['This phone number is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
 
     role = Roles.objects.filter(role_name='Candidate').first()
     if role is None:
@@ -170,12 +247,12 @@ def candidate_register(request):
                 last_name=data['last_name'],
                 email=email,
                 password_hash=password_hash,
-                phone_number=data.get('phone_number') or None,
+                phone_number=phone or None,
                 created_at=now,
                 updated_at=now,
             )
 
-            Applicants.objects.create(
+            applicant = Applicants.objects.create(
                 user=user,
                 category=category,
                 university=data.get('university') or None,
@@ -230,6 +307,12 @@ def candidate_login(request):
             status=status.HTTP_401_UNAUTHORIZED,
         )
 
+    if user.role.role_name == 'Company Admin':
+        organization = Organizations.objects.filter(organizationadmins__user=user).first()
+        if organization and organization.approval_status != 'approved':
+            message = 'This organization was rejected.' if organization.approval_status == 'rejected' else 'Organization approval is still pending.'
+            return Response({'error': message}, status=status.HTTP_403_FORBIDDEN)
+
     refresh = RefreshToken()
     refresh['user_id'] = user.user_id
     refresh['role'] = user.role.role_name
@@ -242,6 +325,35 @@ def candidate_login(request):
         'refresh': str(refresh),
         'access': str(refresh.access_token),
     }, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def token_refresh(request):
+    refresh_token = request.data.get('refresh')
+    if not refresh_token:
+        return Response({'error': 'Refresh token is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        refresh = RefreshToken(refresh_token)
+        user_id = refresh.get('user_id')
+        if not user_id:
+            return Response({'error': 'Invalid refresh token.'}, status=status.HTTP_401_UNAUTHORIZED)
+        user = Users.objects.select_related('role').filter(user_id=user_id).first()
+        if not user:
+            return Response({'error': 'User not found.'}, status=status.HTTP_401_UNAUTHORIZED)
+        if user.role.role_name == 'Company Admin':
+            organization = Organizations.objects.filter(organizationadmins__user=user).first()
+            if organization and organization.approval_status == 'rejected':
+                return Response({'error': 'This organization was rejected and access is disabled.'}, status=status.HTTP_403_FORBIDDEN)
+
+        new_access = refresh.access_token
+        new_access['user_id'] = user.user_id
+        new_access['role'] = user.role.role_name
+        return Response({
+            'access': str(new_access),
+        }, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({'error': 'Token refresh failed.', 'detail': str(e)}, status=status.HTTP_401_UNAUTHORIZED)
+
 
 @api_view(['GET'])
 def protected_test(request):
@@ -297,36 +409,36 @@ def update_candidate_profile(request):
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
 
-    for field in ['first_name', 'last_name', 'phone_number']:
-        if field in data:
-            setattr(
-                user,
-                field,
-                data[field] or None if field == 'phone_number' else data[field],
-            )
+    new_phone = (data.get('phone_number') or '').strip()
+    if phone_number_in_use(new_phone, exclude_user_id=user.user_id):
+        return Response({'phone_number': ['This phone number is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
 
-    for field in [
-        'university', 'department', 'cgpa', 'graduation_year'
-    ]:
+    user_fields = []
+    for field in ['first_name', 'last_name']:
         if field in data:
-            setattr(applicant, field, data[field])
+            setattr(user, field, data[field].strip())
+            user_fields.append(field)
+    if 'phone_number' in data:
+        user.phone_number = (data['phone_number'] or '').strip() or None
+        user_fields.append('phone_number')
 
-    if any(field in data for field in ['first_name', 'last_name', 'phone_number']):
-        from django.utils import timezone
+    applicant_fields = []
+    for field in ['university', 'department', 'cgpa', 'graduation_year']:
+        if field in data:
+            value = data[field]
+            if field in ['university', 'department']:
+                value = (value or '').strip() or None
+            setattr(applicant, field, value)
+            applicant_fields.append(field)
+
+    if user_fields:
         user.updated_at = timezone.now()
-        user.save(update_fields=[
-            field for field in ['first_name', 'last_name', 'phone_number', 'updated_at']
-            if field == 'updated_at' or field in data
-        ])
-
-    if any(field in data for field in [
-        'university', 'department', 'cgpa', 'graduation_year'
-    ]):
-        applicant.save(update_fields=[
-            field for field in [
-                'university', 'department', 'cgpa', 'graduation_year'
-            ] if field in data
-        ])
+        user_fields.append('updated_at')
+    with transaction.atomic():
+        if user_fields:
+            user.save(update_fields=user_fields)
+        if applicant_fields:
+            applicant.save(update_fields=applicant_fields)
 
     return Response({
         'message': 'Candidate profile updated successfully.',
@@ -364,7 +476,11 @@ def candidate_skills(request):
                 'skill_name': item.skill.skill_name
             }
             for item in skills
-        ]
+        ],
+        'available_skills': [
+            {'skill_id': skill.skill_id, 'skill_name': skill.skill_name}
+            for skill in Skills.objects.all().order_by('skill_name')
+        ],
     })
 
 @api_view(["GET"])
@@ -372,6 +488,9 @@ def candidate_skills(request):
 def candidate_recommendations(request):
     try:
         applicant = Applicants.objects.get(user_id=request.user.user_id)
+
+        if not ApplicantSkills.objects.filter(applicant=applicant).exists():
+            return Response({'count': 0, 'recommendations': [], 'needs_skills': True})
 
         results = generate_recommendations(
             applicant_id=applicant.applicant_id
@@ -399,23 +518,6 @@ def submit_application(request):
             {"error": "Candidate profile not found."},
             status=status.HTTP_404_NOT_FOUND,
         )
-
-    # University Student verification
-    if applicant.category_id == 1:
-        verification = StudentVerifications.objects.filter(
-            applicant=applicant
-        ).order_by("-verification_id").first()
-
-        if verification is None or verification.status != "approved":
-            return Response(
-                {
-                    "error": (
-                        "University Student verification approval "
-                        "is required before applying."
-                    )
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
 
     internship_id = request.data.get("internship_id")
     cover_letter = request.data.get("cover_letter", "")
@@ -459,11 +561,20 @@ def submit_application(request):
 
     now = timezone.now()
 
+    coordinator_review = applicant.category_id == 1
+    coordinator = None
+    if coordinator_review:
+        university = (applicant.university or '').strip()
+        if university:
+            q_univ = get_coordinator_university_q(university, field="university_name")
+            coordinator = UniversityCoordinators.objects.filter(q_univ).select_related('user').first()
+        # Keep the application pending even when the university has not
+        # registered a coordinator yet. Registration will surface the queue.
     application = Applications.objects.create(
         applicant=applicant,
         internship=internship,
         cover_letter=cover_letter,
-        status="pending",
+        status="coordinator_pending" if coordinator_review else "pending",
         applied_at=now,
         updated_at=now,
     )
@@ -480,21 +591,16 @@ def submit_application(request):
         ip_address=request.META.get("REMOTE_ADDR"),
     )
 
-    # Notify the Company Admin(s) of this organization
+    # University applications stay private until the coordinator approves them.
     organization_admins = OrganizationAdmins.objects.filter(
         organization_id=internship.organization_id
     ).select_related("user")
 
-    for organization_admin in organization_admins:
-        create_user_notification(
-            user=organization_admin.user,
-            title="New Internship Application",
-            message=(
-                f"A candidate has applied for "
-                f"'{internship.title}'."
-            ),
-            notification_type="application",
-        )
+    if not coordinator_review:
+        for organization_admin in organization_admins:
+            create_user_notification(user=organization_admin.user, title="New Internship Application", message=f"A candidate has applied for '{internship.title}'.", notification_type="application")
+    elif coordinator:
+        create_user_notification(user=coordinator.user, title="Internship Application Approval Needed", message=f"{applicant.user.first_name} {applicant.user.last_name} applied for {internship.title} at {internship.organization.organization_name}.", notification_type="application_approval")
 
     return Response(
         {
@@ -521,19 +627,42 @@ def candidate_applications(request):
 
     applications = Applications.objects.filter(
         applicant=applicant
-    ).select_related("internship").order_by("-applied_at")
+    ).select_related("internship", "internship__organization").order_by("-applied_at")
+
+    offers_by_app = {o.application_id: o for o in Offers.objects.filter(application__in=applications)}
 
     results = []
 
     for application in applications:
+        offer = offers_by_app.get(application.application_id)
+        offer_data = None
+        if offer:
+            offer_data = {
+                "offer_id": offer.offer_id,
+                "status": offer.status,
+                "offer_date": str(offer.offer_date) if offer.offer_date else None,
+                "response_deadline": str(offer.response_deadline) if offer.response_deadline else None,
+                "created_at": offer.created_at,
+                "responded_at": offer.responded_at,
+            }
+
         results.append({
             "application_id": application.application_id,
             "internship_id": application.internship.internship_id,
             "internship_title": application.internship.title,
+            "organization_name": application.internship.organization.organization_name if application.internship and application.internship.organization else "Organization",
+            "internship": {
+                "internship_id": application.internship.internship_id,
+                "title": application.internship.title,
+                "organization": {
+                    "organization_name": application.internship.organization.organization_name if application.internship and application.internship.organization else "Organization"
+                }
+            },
             "status": application.status,
             "cover_letter": application.cover_letter,
             "applied_at": application.applied_at,
             "updated_at": application.updated_at,
+            "offer": offer_data,
         })
 
     return Response({
@@ -541,23 +670,47 @@ def candidate_applications(request):
         "applications": results,
     })
 
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def company_applications(request):
-    # Find the organization assigned to this company admin.
+def get_company_admin_and_org(user):
     try:
-        company_admin = OrganizationAdmins.objects.select_related(
-            "organization"
-        ).get(user_id=request.user.user_id)
+        company_admin = OrganizationAdmins.objects.select_related("organization").get(
+            user_id=user.user_id
+        )
     except OrganizationAdmins.DoesNotExist:
-        return Response(
+        return None, Response(
             {"error": "You are not assigned as a Company Admin."},
             status=status.HTTP_403_FORBIDDEN,
         )
+    if company_admin.organization.approval_status == 'rejected':
+        return None, Response(
+            {
+                "error": "This organization has been rejected by the platform administrator. Access to the employer dashboard and company features is disabled.",
+                "approval_status": "rejected",
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    if company_admin.organization.approval_status != 'approved':
+        return None, Response(
+            {
+                "error": "Organization account approval is pending.",
+                "approval_status": company_admin.organization.approval_status,
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return company_admin, None
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def company_applications(request):
+    company_admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
 
     # Get applications only for this organization's internships.
     applications = Applications.objects.filter(
         internship__organization=company_admin.organization
+    ).exclude(
+        status__in=['coordinator_pending', 'coordinator_rejected']
     ).select_related(
         "applicant__user",
         "internship",
@@ -587,7 +740,7 @@ def company_applications(request):
         "applications": results,
     })
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def update_application_status(request, application_id):
     serializer = ApplicationStatusUpdateSerializer(data=request.data)
@@ -650,15 +803,9 @@ def update_application_status(request, application_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_internship(request):
-    try:
-        company_admin = OrganizationAdmins.objects.get(
-            user_id=request.user.user_id
-        )
-    except OrganizationAdmins.DoesNotExist:
-        return Response(
-            {"error": "You are not assigned as a Company Admin."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+    company_admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
 
     serializer = InternshipCreateSerializer(data=request.data)
 
@@ -689,15 +836,9 @@ def create_internship(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def company_internships(request):
-    try:
-        company_admin = OrganizationAdmins.objects.get(
-            user_id=request.user.user_id
-        )
-    except OrganizationAdmins.DoesNotExist:
-        return Response(
-            {"error": "You are not assigned as a Company Admin."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+    company_admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
 
     internships = Internships.objects.filter(
         organization=company_admin.organization
@@ -727,7 +868,7 @@ def company_internships(request):
         "internships": results,
     })
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def update_internship(request, internship_id):
     try:
@@ -775,7 +916,7 @@ def update_internship(request, internship_id):
     })
 
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def update_internship_status(request, internship_id):
     try:
@@ -822,7 +963,7 @@ def update_internship_status(request, internship_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def coordinator_student_verifications(request):
-    from .models import UniversityCoordinators, StudentVerifications
+    from .models import UniversityCoordinators
 
     try:
         coordinator = UniversityCoordinators.objects.get(
@@ -834,35 +975,107 @@ def coordinator_student_verifications(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    verifications = (
-        StudentVerifications.objects
-        .filter(coordinator=coordinator, status="pending")
-        .select_related("applicant__user")
-        .order_by("verification_id")
-    )
+    q_univ = get_coordinator_university_q(coordinator.university_name)
+    students = Applicants.objects.select_related('user').filter(
+        category_id=1,
+        university__isnull=False
+    ).exclude(university__exact='').filter(q_univ)
+    seen_students = {student.applicant_id: {
+        'applicant_id': student.applicant_id,
+        'first_name': student.user.first_name,
+        'last_name': student.user.last_name,
+        'email': student.user.email,
+        'phone_number': student.user.phone_number,
+        'university': student.university,
+        'department': student.department,
+        'cgpa': student.cgpa,
+        'graduation_year': student.graduation_year,
+        'status': 'pending',
+        'remarks': '',
+        'applications': [],
+    } for student in students}
 
-    results = [
-        {
-            "verification_id": item.verification_id,
-            "applicant_id": item.applicant_id,
-            "first_name": item.applicant.user.first_name,
-            "last_name": item.applicant.user.last_name,
-            "email": item.applicant.user.email,
-            "university": item.applicant.university,
-            "department": item.applicant.department,
-            "status": item.status,
-            "remarks": item.remarks,
-        }
-        for item in verifications
-    ]
+    applications = Applications.objects.filter(
+        applicant_id__in=seen_students
+    ).select_related('applicant__user', 'internship__organization').order_by('-applied_at')
 
+    for app in applications:
+        student = app.applicant
+        row = seen_students[student.applicant_id]
+        advisor_assignment = AdvisorAssignments.objects.select_related('advisor__user', 'placement').filter(
+            placement__offer__application=app
+        ).first()
+
+        advisor_name = f"{advisor_assignment.advisor.user.first_name} {advisor_assignment.advisor.user.last_name}" if advisor_assignment else None
+        advisor_email = advisor_assignment.advisor.user.email if advisor_assignment else None
+        advisor_phone = advisor_assignment.advisor.user.phone_number if advisor_assignment else None
+
+        placement = advisor_assignment.placement if advisor_assignment else Placements.objects.filter(offer__application=app).first()
+        attendance_records = []
+        progress_records = []
+        evaluation_records = []
+
+        if placement:
+            for att in AttendanceRecords.objects.filter(placement=placement).order_by('-attendance_date'):
+                attendance_records.append({
+                    'attendance_id': att.attendance_id,
+                    'date': str(att.attendance_date),
+                    'status': att.status,
+                    'remarks': att.remarks or '',
+                })
+            for prog in ProgressRecords.objects.filter(placement=placement).order_by('-progress_date'):
+                progress_records.append({
+                    'progress_id': prog.progress_id,
+                    'date': str(prog.progress_date),
+                    'description': prog.progress_description,
+                    'challenges': prog.challenges or '',
+                    'achievements': prog.achievements or '',
+                })
+            for ev in Evaluations.objects.filter(placement=placement).order_by('-evaluation_date'):
+                evaluation_records.append({
+                    'evaluation_id': ev.evaluation_id,
+                    'date': str(ev.evaluation_date),
+                    'type': ev.evaluation_type,
+                    'score': float(ev.score) if ev.score is not None else None,
+                    'feedback': ev.feedback or '',
+                })
+
+        row['applications'].append({
+            'application_id': app.application_id,
+            'internship_id': app.internship.internship_id,
+            'internship_title': app.internship.title,
+            'internship_type': getattr(app.internship, 'internship_type', 'on-site'),
+            'company_name': app.internship.organization.organization_name,
+            'company_email': app.internship.organization.email,
+            'company_phone': app.internship.organization.phone,
+            'company_address': app.internship.organization.address,
+            'company_website': app.internship.organization.website,
+            'internship_description': app.internship.description,
+            'requirements': app.internship.requirements,
+            'location': app.internship.location,
+            'status': app.status,
+            'applied_at': app.applied_at,
+            'cover_letter': app.cover_letter,
+            'placement_id': placement.placement_id if placement else None,
+            'company_advisor': advisor_name,
+            'company_advisor_email': advisor_email,
+            'company_advisor_phone': advisor_phone,
+            'advisor_attendance': attendance_records,
+            'advisor_progress': progress_records,
+            'advisor_evaluations': evaluation_records,
+        })
+
+    results = list(seen_students.values())
     return Response({
         "count": len(results),
+        "coordinator_university": coordinator.university_name,
+        "coordinator_department": coordinator.department,
         "verifications": results,
+        "students": results
     })
 
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def review_student_verification(request, verification_id):
     from django.utils import timezone
@@ -1030,7 +1243,7 @@ def create_offer(request):
         status=status.HTTP_201_CREATED,
     )
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def respond_to_offer(request, offer_id):
     from django.utils import timezone
@@ -1122,15 +1335,9 @@ def respond_to_offer(request, offer_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def company_advisors(request):
-    try:
-        company_admin = OrganizationAdmins.objects.get(
-            user_id=request.user.user_id
-        )
-    except OrganizationAdmins.DoesNotExist:
-        return Response(
-            {"error": "You are not assigned as a Company Admin."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+    company_admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
 
     advisors = CompanyAdvisors.objects.select_related(
         "user",
@@ -1157,18 +1364,37 @@ def company_advisors(request):
         "advisors": data,
     })
 
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def company_advisor_register(request):
+    admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
+    first = (request.data.get('first_name') or '').strip(); last = (request.data.get('last_name') or '').strip()
+    email = (request.data.get('email') or '').strip().lower(); password = request.data.get('password') or ''
+    phone = (request.data.get('phone_number') or '').strip()
+    if not first or not last or not email or len(password) < 8:
+        return Response({'error': 'First name, last name, email, and a password of at least 8 characters are required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if Users.objects.filter(email__iexact=email).exists():
+        return Response({'error': 'This email is already registered.'}, status=status.HTTP_400_BAD_REQUEST)
+    if phone_number_in_use(phone):
+        return Response({'error': 'This phone number is already registered.'}, status=status.HTTP_400_BAD_REQUEST)
+    role = Roles.objects.filter(role_name='Company Advisor').first()
+    if not role:
+        return Response({'error': 'Company Advisor role is not configured.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    now = timezone.now()
+    with transaction.atomic():
+        user = Users.objects.create(role=role, first_name=first, last_name=last, email=email, password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), phone_number=phone or None, created_at=now, updated_at=now)
+        advisor = CompanyAdvisors.objects.create(user=user, organization=admin.organization, specialization=(request.data.get('specialization') or '').strip() or None, created_at=now)
+    return Response({'message': 'Company advisor registered.', 'advisor_id': advisor.advisor_id}, status=status.HTTP_201_CREATED)
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def company_placements(request):
-    try:
-        company_admin = OrganizationAdmins.objects.get(
-            user_id=request.user.user_id
-        )
-    except OrganizationAdmins.DoesNotExist:
-        return Response(
-            {"error": "You are not assigned as a Company Admin."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+    company_admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
 
     placements = Placements.objects.select_related(
         "offer",
@@ -1925,7 +2151,7 @@ def create_user_notification(user, title, message, notification_type=None):
         created_at=timezone.now(),
     )
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def mark_notification_read(request, notification_id):
     notification = Notifications.objects.filter(
@@ -1985,7 +2211,7 @@ def platform_organization_list(request):
         status=status.HTTP_200_OK,
     )
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def platform_organization_approval(request, organization_id):
     # Only Platform Admins can approve or reject organizations
@@ -2104,7 +2330,332 @@ def platform_audit_logs(request):
         "audit_logs": data,
     })
 
-@api_view(["PATCH"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def platform_coordinator_list(request):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    coordinators = UniversityCoordinators.objects.select_related("user").all().order_by("-coordinator_id")
+    data = []
+    for c in coordinators:
+        verifications_count = StudentVerifications.objects.filter(coordinator=c).count()
+        data.append({
+            "coordinator_id": c.coordinator_id,
+            "user_id": c.user.user_id,
+            "first_name": c.user.first_name,
+            "last_name": c.user.last_name,
+            "email": c.user.email,
+            "phone_number": c.user.phone_number,
+            "university_name": c.university_name,
+            "department": c.department,
+            "verifications_count": verifications_count,
+            "created_at": c.user.created_at,
+        })
+    return Response({"count": len(data), "coordinators": data}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def platform_coordinator_create(request):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    first_name = request.data.get("first_name", "").strip()
+    last_name = request.data.get("last_name", "").strip()
+    email = request.data.get("email", "").strip().lower()
+    password = request.data.get("password", "")
+    phone_number = request.data.get("phone_number", "").strip()
+    university_name = request.data.get("university_name", "").strip()
+    department = request.data.get("department", "").strip()
+
+    if not all([first_name, last_name, email, password, university_name]):
+        return Response(
+            {"error": "First name, last name, email, password, and university name are required."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if Users.objects.filter(email__iexact=email).exists():
+        return Response({"error": "A user with this email already exists."}, status=status.HTTP_400_BAD_REQUEST)
+
+    coordinator_role = Roles.objects.filter(role_name="University Coordinator").first()
+    if not coordinator_role:
+        return Response({"error": "University Coordinator role not found."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    now = timezone.now()
+
+    try:
+        with transaction.atomic():
+            user = Users.objects.create(
+                role=coordinator_role,
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                password_hash=password_hash,
+                phone_number=phone_number or None,
+                created_at=now,
+                updated_at=now,
+            )
+            coordinator = UniversityCoordinators.objects.create(
+                user=user,
+                university_name=university_name,
+                department=department or None,
+            )
+            create_audit_log(
+                user=request.user,
+                action="create_coordinator",
+                entity_type="university_coordinator",
+                entity_id=coordinator.coordinator_id,
+                details=f"Onboarded University Coordinator '{first_name} {last_name}' for {university_name}.",
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+
+        return Response({
+            "message": "University Coordinator created successfully.",
+            "coordinator_id": coordinator.coordinator_id,
+            "email": user.email,
+            "university_name": coordinator.university_name,
+            "department": coordinator.department,
+        }, status=status.HTTP_201_CREATED)
+    except Exception as e:
+        return Response({"error": f"Failed to create coordinator: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def platform_organization_create(request):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    org_name = request.data.get("organization_name", "").strip()
+    org_email = request.data.get("org_email", "").strip().lower()
+    phone = request.data.get("phone", "").strip()
+    address = request.data.get("address", "").strip()
+    website = request.data.get("website", "").strip()
+    description = request.data.get("description", "").strip()
+
+    admin_first_name = request.data.get("admin_first_name", "").strip()
+    admin_last_name = request.data.get("admin_last_name", "").strip()
+    admin_email = request.data.get("admin_email", "").strip().lower()
+    admin_password = request.data.get("admin_password", "")
+
+    if not all([org_name, org_email, admin_first_name, admin_last_name, admin_email, admin_password]):
+        return Response(
+            {"error": "Organization name, org email, admin first name, last name, admin email, and password are required."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if Users.objects.filter(email__iexact=admin_email).exists():
+        return Response({"error": "A user with this admin email already exists."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if Organizations.objects.filter(email__iexact=org_email).exists():
+        return Response({"error": "An organization with this contact email already exists."}, status=status.HTTP_400_BAD_REQUEST)
+
+    company_role = Roles.objects.filter(role_name="Company Admin").first()
+    if not company_role:
+        return Response({"error": "Company Admin role not found."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    password_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    now = timezone.now()
+
+    try:
+        with transaction.atomic():
+            admin_user = Users.objects.create(
+                role=company_role,
+                first_name=admin_first_name,
+                last_name=admin_last_name,
+                email=admin_email,
+                password_hash=password_hash,
+                phone_number=phone or None,
+                created_at=now,
+                updated_at=now,
+            )
+            organization = Organizations.objects.create(
+                organization_name=org_name,
+                email=org_email,
+                phone=phone or None,
+                address=address or None,
+                website=website or None,
+                description=description or None,
+                approval_status="approved",
+                created_at=now,
+            )
+            OrganizationAdmins.objects.create(
+                organization=organization,
+                user=admin_user,
+                assigned_at=now,
+            )
+            create_audit_log(
+                user=request.user,
+                action="platform_create_organization",
+                entity_type="organization",
+                entity_id=organization.organization_id,
+                details=f"Platform Admin onboarded and authorized organization '{org_name}'.",
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+
+        return Response({
+            "message": "Organization and Company Admin created and authorized successfully.",
+            "organization_id": organization.organization_id,
+            "organization_name": organization.organization_name,
+            "admin_email": admin_user.email,
+        }, status=status.HTTP_201_CREATED)
+    except Exception as e:
+        return Response({"error": f"Failed to create organization: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def platform_skill_list(request):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    skills = Skills.objects.all().order_by("skill_name")
+    data = []
+    for s in skills:
+        cand_count = ApplicantSkills.objects.filter(skill=s).count()
+        intern_count = InternshipSkills.objects.filter(skill=s).count()
+        data.append({
+            "skill_id": s.skill_id,
+            "skill_name": s.skill_name,
+            "usage_count": cand_count + intern_count,
+        })
+    return Response({"count": len(data), "skills": data}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def platform_skill_create(request):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    skill_name = request.data.get("skill_name", "").strip()
+    if not skill_name:
+        return Response({"error": "Skill name is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if Skills.objects.filter(skill_name__iexact=skill_name).exists():
+        return Response({"error": f"Skill '{skill_name}' already exists."}, status=status.HTTP_400_BAD_REQUEST)
+
+    skill = Skills.objects.create(skill_name=skill_name)
+    create_audit_log(
+        user=request.user,
+        action="create_skill",
+        entity_type="skill",
+        entity_id=skill.skill_id,
+        details=f"Added '{skill_name}' to system skill taxonomy.",
+        ip_address=request.META.get("REMOTE_ADDR"),
+    )
+    return Response({
+        "message": f"Skill '{skill_name}' added successfully.",
+        "skill_id": skill.skill_id,
+        "skill_name": skill.skill_name,
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def platform_skill_delete(request, skill_id):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    try:
+        skill = Skills.objects.get(skill_id=skill_id)
+    except Skills.DoesNotExist:
+        return Response({"error": "Skill not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    skill_name = skill.skill_name
+    skill.delete()
+    create_audit_log(
+        user=request.user,
+        action="delete_skill",
+        entity_type="skill",
+        entity_id=skill_id,
+        details=f"Deleted skill '{skill_name}' from taxonomy.",
+        ip_address=request.META.get("REMOTE_ADDR"),
+    )
+    return Response({"message": f"Skill '{skill_name}' deleted successfully."}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def platform_broadcast_notification(request):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    title = request.data.get("title", "").strip()
+    message = request.data.get("message", "").strip()
+    target_role = request.data.get("target_role", "all").strip()
+
+    if not title or not message:
+        return Response({"error": "Title and message are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    query = Users.objects.all()
+    if target_role != "all":
+        query = query.filter(role__role_name=target_role)
+
+    target_users = list(query)
+    now = timezone.now()
+
+    notifications_to_create = [
+        Notifications(
+            user=u,
+            title=title,
+            message=message,
+            is_read=False,
+            created_at=now,
+        )
+        for u in target_users
+    ]
+    Notifications.objects.bulk_create(notifications_to_create)
+
+    create_audit_log(
+        user=request.user,
+        action="broadcast_notification",
+        entity_type="broadcast",
+        entity_id=None,
+        details=f"Sent broadcast '{title}' to {len(target_users)} users (target: {target_role}).",
+        ip_address=request.META.get("REMOTE_ADDR"),
+    )
+
+    return Response({
+        "message": f"Broadcast sent to {len(target_users)} users successfully.",
+        "recipient_count": len(target_users),
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def platform_user_reset_password(request, user_id):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+    new_password = request.data.get("new_password", "").strip()
+    if not new_password:
+        return Response({"error": "New password is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        user = Users.objects.get(user_id=user_id)
+    except Users.DoesNotExist:
+        return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    user.password_hash = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    user.updated_at = timezone.now()
+    user.save(update_fields=["password_hash", "updated_at"])
+
+    create_audit_log(
+        user=request.user,
+        action="reset_user_password",
+        entity_type="user",
+        entity_id=user.user_id,
+        details=f"Password was reset for user {user.email} (#{user.user_id}).",
+        ip_address=request.META.get("REMOTE_ADDR"),
+    )
+
+    return Response({"message": f"Password for {user.email} has been updated successfully."}, status=status.HTTP_200_OK)
+
+
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def complete_placement(request, placement_id):
     # Check authorization
@@ -2222,7 +2773,7 @@ def complete_placement(request, placement_id):
         status=status.HTTP_200_OK,
     )
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def activate_placement(request, placement_id):
     is_platform_admin = (
@@ -2333,3 +2884,386 @@ def activate_placement(request, placement_id):
         },
         status=status.HTTP_200_OK,
     )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def organization_register(request):
+    serializer = OrganizationRegistrationSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+
+    org_email = data["org_email"].strip().lower()
+
+    if Users.objects.filter(email__iexact=org_email).exists():
+        return Response({'org_email': ['This email is already used by an account.']}, status=status.HTTP_400_BAD_REQUEST)
+
+    if Organizations.objects.filter(email__iexact=org_email).exists():
+        return Response(
+            {"error": "An organization with this contact email already exists."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    phone = (data.get('phone') or '').strip()
+    if phone_number_in_use(phone):
+        return Response({'phone': ['This phone number is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
+
+    company_role = Roles.objects.filter(role_name="Company Admin").first()
+    if not company_role:
+        return Response(
+            {"error": "Company Admin role is not configured."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    password_hash = bcrypt.hashpw(
+        data["admin_password"].encode("utf-8"),
+        bcrypt.gensalt(),
+    ).decode("utf-8")
+
+    now = timezone.now()
+
+    try:
+        with transaction.atomic():
+            admin_user = Users.objects.create(
+                role=company_role,
+                first_name="Company",
+                last_name="Administrator",
+                email=org_email,
+                password_hash=password_hash,
+                phone_number=data.get("phone") or None,
+                created_at=now,
+                updated_at=now,
+            )
+
+            organization = Organizations.objects.create(
+                organization_name=data["organization_name"],
+                email=org_email,
+                phone=data.get("phone") or None,
+                website=data.get("website") or None,
+                address=data.get("address") or None,
+                description=data.get("description") or None,
+                approval_status="pending",
+                created_at=now,
+            )
+
+            OrganizationAdmins.objects.create(
+                organization=organization,
+                user=admin_user,
+                assigned_at=now,
+            )
+
+            create_audit_log(
+                user=admin_user,
+                action="organization_registered",
+                entity_type="organization",
+                entity_id=organization.organization_id,
+                details=f"Organization '{organization.organization_name}' registered and awaiting approval.",
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+
+            # Notify Platform Admin
+            platform_admins = Users.objects.filter(role__role_name="Platform Admin")
+            for admin in platform_admins:
+                create_user_notification(
+                    user=admin,
+                    title="New Organization Awaiting Approval",
+                    message=f"Organization '{organization.organization_name}' registered and requires vetting.",
+                    notification_type="approval_required",
+                )
+
+    except Exception as e:
+        return Response(
+            {"error": f"Registration failed: {str(e)}"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    return Response(
+        {
+            "message": "Organization registration submitted successfully. Your account is pending Platform Admin review.",
+            "organization_id": organization.organization_id,
+            "organization_name": organization.organization_name,
+            "admin_email": admin_user.email,
+            "approval_status": "pending",
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def coordinator_register(request):
+    from .serializers import CoordinatorRegistrationSerializer
+    serializer = CoordinatorRegistrationSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+    if Users.objects.filter(email__iexact=data['email']).exists():
+        return Response({'email': ['An account with this email already exists.']}, status=status.HTTP_400_BAD_REQUEST)
+    phone = data.get('phone_number', '').strip()
+    if phone_number_in_use(phone):
+        return Response({'phone_number': ['This phone number is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
+    role = Roles.objects.filter(role_name='University Coordinator').first()
+    if not role:
+        return Response({'error': 'University Coordinator role is not configured.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    now = timezone.now()
+    with transaction.atomic():
+        user = Users.objects.create(role=role, first_name=data['first_name'], last_name=data['last_name'], email=data['email'], password_hash=bcrypt.hashpw(data['password'].encode(), bcrypt.gensalt()).decode(), phone_number=phone or None, created_at=now, updated_at=now)
+        coordinator = UniversityCoordinators.objects.create(user=user, university_name=data['university_name'], department=data.get('department') or None)
+        q_univ = get_coordinator_university_q(coordinator.university_name, prefix="applicant__")
+        waiting = Applications.objects.filter(
+            status='coordinator_pending', applicant__category_id=1,
+        ).filter(q_univ).select_related('applicant__user', 'internship__organization')
+        for application in waiting:
+            create_user_notification(
+                user=user,
+                title='Internship Application Approval Needed',
+                message=f"{application.applicant.user.first_name} {application.applicant.user.last_name} applied for {application.internship.title} at {application.internship.organization.organization_name}.",
+                notification_type='application_approval',
+            )
+    return Response({'message': 'University Coordinator account created.', 'coordinator_id': coordinator.coordinator_id}, status=status.HTTP_201_CREATED)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def coordinator_review_application(request, application_id):
+    try:
+        coordinator = UniversityCoordinators.objects.get(user_id=request.user.user_id)
+        q_univ = get_coordinator_university_q(coordinator.university_name, prefix="applicant__")
+        application = Applications.objects.select_related('applicant', 'internship__organization').filter(
+            q_univ,
+            application_id=application_id,
+            applicant__category_id=1,
+        ).first()
+        if not application:
+            return Response({'error': 'Application not found for this coordinator.'}, status=status.HTTP_404_NOT_FOUND)
+    except UniversityCoordinators.DoesNotExist:
+        return Response({'error': 'Application not found for this coordinator.'}, status=status.HTTP_404_NOT_FOUND)
+    decision = request.data.get('status')
+    if decision not in ('approved', 'rejected'):
+        return Response({'error': "Status must be 'approved' or 'rejected'."}, status=status.HTTP_400_BAD_REQUEST)
+    if application.status != 'coordinator_pending':
+        return Response({'error': 'This application has already been reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
+    application.status = 'coordinator_approved' if decision == 'approved' else 'coordinator_rejected'
+    application.updated_at = timezone.now()
+    application.save(update_fields=['status', 'updated_at'])
+    if decision == 'approved':
+        for assignment in OrganizationAdmins.objects.filter(organization=application.internship.organization).select_related('user'):
+            create_user_notification(user=assignment.user, title='New Internship Application', message=f"A coordinator approved an application for '{application.internship.title}'.", notification_type='application')
+    return Response({'application_id': application_id, 'status': application.status})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def password_reset_request(request):
+    channel = request.data.get('channel')
+    destination = (request.data.get('destination') or '').strip()
+    if channel not in ('email', 'phone') or not destination:
+        return Response({'error': 'Choose email or phone and provide the account contact.'}, status=status.HTTP_400_BAD_REQUEST)
+    user = Users.objects.filter(email__iexact=destination).first() if channel == 'email' else Users.objects.filter(phone_number=destination).first()
+    if not user:
+        return Response({'error': 'No account uses that contact.'}, status=status.HTTP_404_NOT_FOUND)
+    if cache.get(f'password_reset_cooldown:{user.user_id}'):
+        return Response({'error': 'A reset code was sent recently. Wait a minute before requesting another.'}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    code = f'{secrets.randbelow(1000000):06d}'
+    cache.set(f'password_reset:{user.user_id}', code, timeout=600)
+    cache.set(f'password_reset_cooldown:{user.user_id}', True, timeout=60)
+    if channel == 'email':
+        send_mail('InternConnect password reset code', f'Your password reset code is {code}. It expires in 10 minutes.', settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+    else:
+        api_key = os.getenv('TEXTBEE_API_KEY', '').strip()
+        if not api_key:
+            cache.delete(f'password_reset:{user.user_id}')
+            return Response({'error': 'SMS password reset is not configured. Set TEXTBEE_API_KEY in internship_backend/.env.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        import json
+        import urllib.request
+        phone_digits = re.sub(r'\D', '', destination)
+        country_code = os.getenv('PHONE_COUNTRY_CODE', '+251').strip()
+        if destination.strip().startswith('+'):
+            recipient = '+' + phone_digits
+        elif destination.strip().startswith('00'):
+            recipient = '+' + phone_digits[2:]
+        elif phone_digits.startswith('0'):
+            recipient = country_code.rstrip('0') + phone_digits[1:]
+        else:
+            recipient = '+' + phone_digits
+        api_base = os.getenv('TEXTBEE_API_BASE_URL', 'https://api.textbee.dev/api/v1').rstrip('/')
+        body = json.dumps({'recipients': [recipient], 'message': f'Your InternConnect password reset code is {code}. It expires in 10 minutes.'}).encode('utf-8')
+        req = urllib.request.Request(f'{api_base}/gateway/send-sms', data=body, headers={'x-api-key': api_key, 'Content-Type': 'application/json'}, method='POST')
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                response_data = json.loads(response.read().decode('utf-8'))
+                if not response_data.get('data', {}).get('success', False):
+                    raise ValueError('TextBee did not accept the SMS.')
+        except Exception:
+            cache.delete(f'password_reset:{user.user_id}')
+            return Response({'error': 'TextBee could not send the SMS. Check the API key, default device connection, account status, and phone format.'}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response({'message': f'Reset code sent by {channel}.'})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def password_reset_confirm(request):
+    destination = (request.data.get('destination') or '').strip()
+    channel = request.data.get('channel')
+    code = request.data.get('code', '').strip()
+    password = request.data.get('password', '')
+    user = Users.objects.filter(email__iexact=destination).first() if channel == 'email' else Users.objects.filter(phone_number=destination).first()
+    if not user or not code or cache.get(f'password_reset:{user.user_id}') != code:
+        if user:
+            attempts_key = f'password_reset_attempts:{user.user_id}'
+            attempts = cache.get(attempts_key, 0) + 1
+            cache.set(attempts_key, attempts, timeout=600)
+            if attempts >= 5:
+                cache.delete(f'password_reset:{user.user_id}')
+        return Response({'error': 'Invalid or expired reset code.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(password) < 8:
+        return Response({'error': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+    user.password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(); user.updated_at = timezone.now()
+    user.save(update_fields=['password_hash', 'updated_at']); cache.delete(f'password_reset:{user.user_id}'); cache.delete(f'password_reset_attempts:{user.user_id}')
+    return Response({'message': 'Password updated successfully.'})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def candidate_verification_status(request):
+    try:
+        applicant = Applicants.objects.select_related("category", "user").get(user=request.user)
+    except Applicants.DoesNotExist:
+        return Response({"error": "Applicant profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    if applicant.category_id != 1:
+        return Response({
+            "is_university_student": False,
+            "status": "not_required",
+            "category": applicant.category.category_name,
+        }, status=status.HTTP_200_OK)
+
+    verification = StudentVerifications.objects.select_related("coordinator__user").filter(applicant=applicant).order_by("-verification_id").first()
+    if not verification:
+        return Response({
+            "is_university_student": True,
+            "status": "unverified",
+            "university": applicant.university,
+            "department": applicant.department,
+        }, status=status.HTTP_200_OK)
+
+    return Response({
+        "is_university_student": True,
+        "verification_id": verification.verification_id,
+        "status": verification.status,
+        "university_name": verification.coordinator.university_name,
+        "department": verification.coordinator.department,
+        "coordinator_name": f"{verification.coordinator.user.first_name} {verification.coordinator.user.last_name}",
+        "remarks": verification.remarks,
+        "reviewed_at": verification.reviewed_at,
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def candidate_request_verification(request):
+    try:
+        applicant = Applicants.objects.select_related("category", "user").get(user=request.user)
+    except Applicants.DoesNotExist:
+        return Response({"error": "Applicant profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    university_name = request.data.get("university_name", applicant.university or "").strip()
+    if not university_name:
+        return Response({"error": "University name is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    q_coord = get_coordinator_university_q(university_name, field="university_name")
+    coordinator = UniversityCoordinators.objects.filter(q_coord).first()
+
+    if not coordinator:
+        applicant.university = university_name
+        applicant.save(update_fields=['university'])
+        return Response({
+            "message": f"University '{university_name}' recorded. Once your university coordinator registers, your profile and applications will be reviewed by them.",
+            "status": "pending",
+            "university_name": university_name,
+        }, status=status.HTTP_200_OK)
+
+    verification, created = StudentVerifications.objects.get_or_create(
+        applicant=applicant,
+        coordinator=coordinator,
+        defaults={
+            "status": "pending",
+            "remarks": "Student requested university verification for academic placements."
+        }
+    )
+    if not created and verification.status != "approved":
+        verification.status = "pending"
+        verification.save(update_fields=["status"])
+
+    return Response({
+        "message": "Verification request submitted to your University Coordinator.",
+        "verification_id": verification.verification_id,
+        "status": verification.status,
+        "coordinator_university": coordinator.university_name,
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def advisor_placements(request):
+    try:
+        advisor = CompanyAdvisors.objects.get(user_id=request.user.user_id)
+    except CompanyAdvisors.DoesNotExist:
+        return Response({"error": "You are not registered as a Company Advisor."}, status=status.HTTP_403_FORBIDDEN)
+
+    assignments = AdvisorAssignments.objects.select_related(
+        "placement__offer__application__applicant__user",
+        "placement__offer__application__internship",
+    ).filter(advisor=advisor)
+
+    data = []
+    for a in assignments:
+        p = a.placement
+        app = p.offer.application
+        u = app.applicant.user
+        data.append({
+            "placement_id": p.placement_id,
+            "assignment_id": a.assignment_id,
+            "intern_name": f"{u.first_name} {u.last_name}",
+            "intern_email": u.email,
+            "intern_phone": u.phone_number,
+            "internship_title": app.internship.title,
+            "actual_start_date": p.actual_start_date,
+            "actual_end_date": p.actual_end_date,
+        })
+    return Response({"count": len(data), "placements": data}, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def coordinator_placements(request):
+    try:
+        coordinator = UniversityCoordinators.objects.get(user_id=request.user.user_id)
+    except UniversityCoordinators.DoesNotExist:
+        return Response({"error": "You are not registered as a University Coordinator."}, status=status.HTTP_403_FORBIDDEN)
+
+    q_univ = get_coordinator_university_q(coordinator.university_name, prefix="offer__application__applicant__")
+    placements = Placements.objects.select_related(
+        "offer__application__applicant__user",
+        "offer__application__internship__organization",
+    ).filter(
+        offer__application__applicant__category_id=1,
+        offer__application__applicant__university__isnull=False,
+    ).filter(q_univ)
+
+    data = []
+    for p in placements:
+        app = p.offer.application
+        applicant = app.applicant
+        user = applicant.user
+        internship = app.internship
+        org = internship.organization
+        data.append({
+            "placement_id": p.placement_id,
+            "student_name": f"{user.first_name} {user.last_name}",
+            "student_email": user.email,
+            "department": applicant.department,
+            "organization_name": org.organization_name,
+            "internship_title": internship.title,
+            "start_date": p.actual_start_date,
+            "end_date": p.actual_end_date,
+        })
+    return Response({"count": len(data), "placements": data}, status=status.HTTP_200_OK)

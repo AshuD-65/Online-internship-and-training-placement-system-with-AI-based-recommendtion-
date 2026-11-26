@@ -10,7 +10,7 @@ from django.db import models
 
 class AdvisorAssignments(models.Model):
     assignment_id = models.BigAutoField(primary_key=True)
-    placement = models.OneToOneField('Placements', models.DB_CASCADE)
+    placement = models.OneToOneField('Placements', models.CASCADE)
     advisor = models.ForeignKey('CompanyAdvisors', models.DO_NOTHING)
     assigned_at = models.DateTimeField()
 
@@ -21,8 +21,8 @@ class AdvisorAssignments(models.Model):
 
 class ApplicantInterests(models.Model):
     pk = models.CompositePrimaryKey('applicant_id', 'interest_id')
-    applicant = models.ForeignKey('Applicants', models.DB_CASCADE)
-    interest = models.ForeignKey('Interests', models.DB_CASCADE)
+    applicant = models.ForeignKey('Applicants', models.CASCADE)
+    interest = models.ForeignKey('Interests', models.CASCADE)
 
     class Meta:
         managed = False
@@ -31,8 +31,8 @@ class ApplicantInterests(models.Model):
 
 class ApplicantSkills(models.Model):
     pk = models.CompositePrimaryKey('applicant_id', 'skill_id')
-    applicant = models.ForeignKey('Applicants', models.DB_CASCADE)
-    skill = models.ForeignKey('Skills', models.DB_CASCADE)
+    applicant = models.ForeignKey('Applicants', models.CASCADE)
+    skill = models.ForeignKey('Skills', models.CASCADE)
 
     class Meta:
         managed = False
@@ -70,7 +70,7 @@ class Applications(models.Model):
 
 class AttendanceRecords(models.Model):
     attendance_id = models.BigAutoField(primary_key=True)
-    placement = models.ForeignKey('Placements', models.DB_CASCADE)
+    placement = models.ForeignKey('Placements', models.CASCADE)
     recorded_by = models.ForeignKey('Users', models.DO_NOTHING, db_column='recorded_by')
     attendance_date = models.DateField()
     status = models.CharField(max_length=20)
@@ -85,7 +85,7 @@ class AttendanceRecords(models.Model):
 
 class AuditLogs(models.Model):
     audit_id = models.BigAutoField(primary_key=True)
-    user = models.ForeignKey('Users', models.DB_SET_NULL, blank=True, null=True)
+    user = models.ForeignKey('Users', models.SET_NULL, blank=True, null=True)
     action = models.CharField(max_length=100)
     entity_type = models.CharField(max_length=100, blank=True, null=True)
     entity_id = models.BigIntegerField(blank=True, null=True)
@@ -109,7 +109,7 @@ class CandidateCategories(models.Model):
 
 class CandidateDocuments(models.Model):
     document_id = models.BigAutoField(primary_key=True)
-    applicant = models.ForeignKey(Applicants, models.DB_CASCADE)
+    applicant = models.ForeignKey(Applicants, models.CASCADE)
     document_type = models.CharField(max_length=50)
     file_name = models.CharField(max_length=255)
     file_path = models.TextField()
@@ -147,7 +147,7 @@ class CompanyAdvisors(models.Model):
 
 class Evaluations(models.Model):
     evaluation_id = models.BigAutoField(primary_key=True)
-    placement = models.ForeignKey('Placements', models.DB_CASCADE)
+    placement = models.ForeignKey('Placements', models.CASCADE)
     evaluator = models.ForeignKey('Users', models.DO_NOTHING)
     evaluation_type = models.CharField(max_length=30)
     score = models.DecimalField(max_digits=5, decimal_places=2, blank=True, null=True)
@@ -171,7 +171,7 @@ class Interests(models.Model):
 
 class InternshipReports(models.Model):
     report_id = models.BigAutoField(primary_key=True)
-    placement = models.ForeignKey('Placements', models.DB_CASCADE)
+    placement = models.ForeignKey('Placements', models.CASCADE)
     report_title = models.CharField(max_length=255)
     report_content = models.TextField()
     submitted_at = models.DateTimeField()
@@ -185,8 +185,8 @@ class InternshipReports(models.Model):
 
 class InternshipSkills(models.Model):
     pk = models.CompositePrimaryKey('internship_id', 'skill_id')
-    internship = models.ForeignKey('Internships', models.DB_CASCADE)
-    skill = models.ForeignKey('Skills', models.DB_CASCADE)
+    internship = models.ForeignKey('Internships', models.CASCADE)
+    skill = models.ForeignKey('Skills', models.CASCADE)
 
     class Meta:
         managed = False
@@ -215,7 +215,7 @@ class Internships(models.Model):
 
 class Notifications(models.Model):
     notification_id = models.BigAutoField(primary_key=True)
-    user = models.ForeignKey('Users', models.DB_CASCADE)
+    user = models.ForeignKey('Users', models.CASCADE)
     title = models.CharField(max_length=255)
     message = models.TextField()
     notification_type = models.CharField(max_length=50, blank=True, null=True)
@@ -283,7 +283,7 @@ class Placements(models.Model):
 
 class ProgressRecords(models.Model):
     progress_id = models.BigAutoField(primary_key=True)
-    placement = models.ForeignKey(Placements, models.DB_CASCADE)
+    placement = models.ForeignKey(Placements, models.CASCADE)
     recorded_by = models.ForeignKey('Users', models.DO_NOTHING, db_column='recorded_by')
     progress_date = models.DateField()
     progress_description = models.TextField()
@@ -298,8 +298,8 @@ class ProgressRecords(models.Model):
 
 class Recommendations(models.Model):
     recommendation_id = models.BigAutoField(primary_key=True)
-    applicant = models.ForeignKey(Applicants, models.DB_CASCADE)
-    internship = models.ForeignKey(Internships, models.DB_CASCADE)
+    applicant = models.ForeignKey(Applicants, models.CASCADE)
+    internship = models.ForeignKey(Internships, models.CASCADE)
     similarity_score = models.DecimalField(max_digits=6, decimal_places=5)
     generated_at = models.DateTimeField()
 
