@@ -93,7 +93,19 @@ if os.getenv('DATABASE_URL'):
         import dj_database_url
         DATABASES['default'] = dj_database_url.config(conn_max_age=600, ssl_require=False)
     except Exception:
-        pass
+        import urllib.parse as up
+        up.uses_netloc.append("postgres")
+        up.uses_netloc.append("postgresql")
+        db_url = up.urlparse(os.getenv('DATABASE_URL'))
+        DATABASES['default'] = {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': db_url.path[1:],
+            'USER': db_url.username,
+            'PASSWORD': db_url.password,
+            'HOST': db_url.hostname,
+            'PORT': db_url.port or 5432,
+            'OPTIONS': {'sslmode': 'require'}
+        }
 
 
 # Password validation
