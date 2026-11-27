@@ -3050,6 +3050,45 @@ def coordinator_review_application(request, application_id):
     return Response({'application_id': application_id, 'status': application.status})
 
 
+def _send_reset_email(recipient_email, code):
+    """Send password reset code via Brevo HTTP API when configured, else Django email backend."""
+    subject = 'InternConnect password reset code'
+    message = f'Your password reset code is {code}. It expires in 10 minutes.'
+    brevo_api_key = os.getenv('BREVO_API_KEY', '').strip()
+    if brevo_api_key:
+        import json
+        import urllib.request
+
+        sender_email = (
+            os.getenv('BREVO_SENDER_EMAIL', '').strip()
+            or getattr(settings, 'DEFAULT_FROM_EMAIL', '').strip()
+            or getattr(settings, 'EMAIL_HOST_USER', '').strip()
+        )
+        if not sender_email or sender_email == 'noreply@internconnect.local':
+            raise ValueError('A verified Brevo sender email (DEFAULT_FROM_EMAIL or BREVO_SENDER_EMAIL) is required.')
+        body = json.dumps({
+            'sender': {'name': 'InternConnect', 'email': sender_email},
+            'to': [{'email': recipient_email}],
+            'subject': subject,
+            'textContent': message,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            'https://api.brevo.com/v3/smtp/email',
+            data=body,
+            headers={
+                'api-key': brevo_api_key,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            },
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=15) as response:
+            if not (200 <= response.status < 300):
+                raise ValueError(f'Brevo API returned HTTP {response.status}.')
+        return
+    send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [recipient_email], fail_silently=False)
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def password_reset_request(request):
@@ -3067,11 +3106,11 @@ def password_reset_request(request):
     cache.set(f'password_reset_cooldown:{user.user_id}', True, timeout=60)
     if channel == 'email':
         try:
-            send_mail('InternConnect password reset code', f'Your password reset code is {code}. It expires in 10 minutes.', settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+            _send_reset_email(user.email, code)
         except Exception:
             cache.delete(f'password_reset:{user.user_id}')
             cache.delete(f'password_reset_cooldown:{user.user_id}')
-            return Response({'error': 'Could not send reset email. Check SMTP credentials or whether outbound SMTP is blocked by the host.'}, status=status.HTTP_502_BAD_GATEWAY)
+            return Response({'error': 'Could not send reset email. Check Brevo API key / verified sender email, or SMTP settings.'}, status=status.HTTP_502_BAD_GATEWAY)
     else:
         api_key = os.getenv('TEXTBEE_API_KEY', '').strip()
         if not api_key:
