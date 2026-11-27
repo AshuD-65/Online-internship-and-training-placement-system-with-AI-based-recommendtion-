@@ -3066,7 +3066,12 @@ def password_reset_request(request):
     cache.set(f'password_reset:{user.user_id}', code, timeout=600)
     cache.set(f'password_reset_cooldown:{user.user_id}', True, timeout=60)
     if channel == 'email':
-        send_mail('InternConnect password reset code', f'Your password reset code is {code}. It expires in 10 minutes.', settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+        try:
+            send_mail('InternConnect password reset code', f'Your password reset code is {code}. It expires in 10 minutes.', settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+        except Exception:
+            cache.delete(f'password_reset:{user.user_id}')
+            cache.delete(f'password_reset_cooldown:{user.user_id}')
+            return Response({'error': 'Could not send reset email. Check SMTP credentials or whether outbound SMTP is blocked by the host.'}, status=status.HTTP_502_BAD_GATEWAY)
     else:
         api_key = os.getenv('TEXTBEE_API_KEY', '').strip()
         if not api_key:
