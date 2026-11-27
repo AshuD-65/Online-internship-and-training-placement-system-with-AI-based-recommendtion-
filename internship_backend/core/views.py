@@ -3057,7 +3057,11 @@ def _send_reset_email(recipient_email, code):
     brevo_api_key = os.getenv('BREVO_API_KEY', '').strip()
     if brevo_api_key:
         import json
+        import urllib.error
         import urllib.request
+
+        if brevo_api_key.startswith('xsmtpsib-'):
+            raise ValueError('BREVO_API_KEY is an SMTP key (xsmtpsib-...). Generate an API key (xkeysib-...) under Brevo > SMTP & API > API Keys.')
 
         sender_email = (
             os.getenv('BREVO_SENDER_EMAIL', '').strip()
@@ -3079,12 +3083,21 @@ def _send_reset_email(recipient_email, code):
                 'api-key': brevo_api_key,
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
+                'User-Agent': 'InternConnect/1.0',
             },
             method='POST',
         )
-        with urllib.request.urlopen(req, timeout=15) as response:
-            if not (200 <= response.status < 300):
-                raise ValueError(f'Brevo API returned HTTP {response.status}.')
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                if not (200 <= response.status < 300):
+                    raise ValueError(f'Brevo API returned HTTP {response.status}.')
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode('utf-8', errors='replace')
+            try:
+                err_msg = json.loads(err_body).get('message') or err_body
+            except Exception:
+                err_msg = err_body
+            raise ValueError(f'Brevo rejected email ({exc.code}): {err_msg}') from exc
         return
     send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [recipient_email], fail_silently=False)
 
@@ -3107,10 +3120,10 @@ def password_reset_request(request):
     if channel == 'email':
         try:
             _send_reset_email(user.email, code)
-        except Exception:
+        except Exception as exc:
             cache.delete(f'password_reset:{user.user_id}')
             cache.delete(f'password_reset_cooldown:{user.user_id}')
-            return Response({'error': 'Could not send reset email. Check Brevo API key / verified sender email, or SMTP settings.'}, status=status.HTTP_502_BAD_GATEWAY)
+            return Response({'error': f'Could not send reset email: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
     else:
         api_key = os.getenv('TEXTBEE_API_KEY', '').strip()
         if not api_key:
