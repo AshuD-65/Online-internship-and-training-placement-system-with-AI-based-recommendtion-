@@ -3175,8 +3175,14 @@ def password_reset_confirm(request):
             if attempts >= 5:
                 cache.delete(f'password_reset:{user.user_id}')
         return Response({'error': 'Invalid or expired reset code.'}, status=status.HTTP_400_BAD_REQUEST)
-    if len(password) < 8:
-        return Response({'error': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+    from rest_framework import serializers as drf_serializers
+    from .serializers import _validate_password_strength
+
+    try:
+        _validate_password_strength(password)
+    except drf_serializers.ValidationError as exc:
+        msg = exc.detail[0] if isinstance(exc.detail, list) else str(exc.detail)
+        return Response({'error': str(msg)}, status=status.HTTP_400_BAD_REQUEST)
     user.password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(); user.updated_at = timezone.now()
     user.save(update_fields=['password_hash', 'updated_at']); cache.delete(f'password_reset:{user.user_id}'); cache.delete(f'password_reset_attempts:{user.user_id}')
     return Response({'message': 'Password updated successfully.'})

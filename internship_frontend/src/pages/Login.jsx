@@ -53,8 +53,16 @@ export default function Login() {
         const res = await api.post('/password-reset/request/', { channel: resetChannel, destination: resetDestination })
         setResetMessage(res.data.message); setResetStep('confirm')
       } else {
-        const res = await api.post('/password-reset/confirm/', { channel: resetChannel, destination: resetDestination, code: resetCode, password: resetPassword })
-        setResetMessage(res.data.message); setResetMode(false); setResetStep('request')
+        if (!/^\d{6}$/.test(resetCode.trim())) {
+          setResetMessage('Enter the 6-digit reset code.')
+          return
+        }
+        if (!resetPassword || !resetPassword.trim() || resetPassword.length < 8 || !/[A-Za-z]/.test(resetPassword) || !/\d/.test(resetPassword)) {
+          setResetMessage('Password must be at least 8 characters and include at least 1 letter and 1 number.')
+          return
+        }
+        const res = await api.post('/password-reset/confirm/', { channel: resetChannel, destination: resetDestination, code: resetCode.trim(), password: resetPassword })
+        setResetMessage(res.data.message); setResetCode(''); setResetPassword(''); setResetMode(false); setResetStep('request')
       }
     } catch (err) { setResetMessage(err.response?.data?.error || 'Password reset failed.') }
   }
@@ -113,7 +121,7 @@ export default function Login() {
             <div className="form-field"><label>{resetChannel === 'email' ? 'Account email' : 'Account phone number'}</label><input type={resetChannel === 'email' ? 'email' : 'tel'} value={resetDestination} onChange={(e) => setResetDestination(e.target.value)} required /></div>
           </> : <>
             <div className="form-field"><label>6 digit reset code</label><input inputMode="numeric" value={resetCode} onChange={(e) => setResetCode(e.target.value)} required /></div>
-            <div className="form-field"><label>New password (8+ characters)</label><input type="password" minLength={8} value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} required /></div>
+            <div className="form-field"><label>New password (8+ chars, min 1 letter &amp; 1 number)</label><input type="password" minLength={8} placeholder="e.g. Pass1234" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} required /></div>
           </>}
           {resetMessage && <div className="auth-error-banner">{resetMessage}</div>}
           <button type="submit" className="auth-submit-btn">{resetStep === 'request' ? 'Send reset code' : 'Update password'}</button>
