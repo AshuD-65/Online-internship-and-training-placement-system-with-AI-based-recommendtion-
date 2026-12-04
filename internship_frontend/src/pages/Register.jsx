@@ -4,17 +4,16 @@ import api from '../api/client'
 import { ETHIOPIAN_UNIVERSITIES } from '../data/ethiopianUniversities'
 
 const ROLE_PARAM_MAP = {
-  student: 'student',
-  candidate: 'student',
-  independent: 'independent',
+  candidate: 'candidate',
+  student: 'candidate',
+  independent: 'candidate',
   company: 'company',
   organization: 'company',
   coordinator: 'coordinator',
 }
 
 const ROLE_TABS = [
-  { id: 'student', label: 'University Student' },
-  { id: 'independent', label: 'Independent Applicant' },
+  { id: 'candidate', label: 'Candidate' },
   { id: 'company', label: 'Company' },
   { id: 'coordinator', label: 'University Coordinator' },
 ]
@@ -119,42 +118,32 @@ function extractApiError(err, fallbackMsg) {
   return { banner: fallbackMsg, fields: {} }
 }
 
+const emptyCandidateFields = () => ({
+  firstName: '',
+  lastName: '',
+  email: '',
+  phoneNumber: '',
+  university: '',
+  department: '',
+  cgpa: '',
+  graduationYear: '',
+  password: '',
+  confirmPassword: '',
+})
+
 export default function Register() {
   const navigate = useNavigate()
-  const [accountType, setAccountType] = useState(() => {
-    const raw = (new URLSearchParams(window.location.search).get('type') || 'student').toLowerCase()
-    return ROLE_PARAM_MAP[raw] || 'student'
-  })
+  const initialRawType = (new URLSearchParams(window.location.search).get('type') || 'candidate').toLowerCase()
+  const [accountType, setAccountType] = useState(() => ROLE_PARAM_MAP[initialRawType] || 'candidate')
+  const [candidateCategory, setCandidateCategory] = useState(() =>
+    initialRawType === 'independent' ? '3' : '1'
+  )
 
-  // 1. University Student Form
-  const [studentData, setStudentData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phoneNumber: '',
-    university: '',
-    department: '',
-    cgpa: '',
-    expectedGraduationYear: '',
-    password: '',
-    confirmPassword: '',
-  })
+  // Separated candidate form state per applicant category
+  const [studentData, setStudentData] = useState(emptyCandidateFields)
+  const [independentData, setIndependentData] = useState(emptyCandidateFields)
 
-  // 2. Independent Applicant Form
-  const [independentData, setIndependentData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phoneNumber: '',
-    university: '',
-    department: '',
-    cgpa: '',
-    graduationYear: '',
-    password: '',
-    confirmPassword: '',
-  })
-
-  // 3. Company Form
+  // Company Form
   const [companyData, setCompanyData] = useState({
     organizationName: '',
     orgEmail: '',
@@ -166,7 +155,7 @@ export default function Register() {
     adminConfirmPassword: '',
   })
 
-  // 4. University Coordinator Form
+  // University Coordinator Form
   const [coordinatorData, setCoordinatorData] = useState({
     staff_id: '',
     first_name: '',
@@ -186,6 +175,12 @@ export default function Register() {
 
   const switchRole = (roleId) => {
     setAccountType(roleId)
+    setError('')
+    setFieldErrors({})
+  }
+
+  const handleCategoryChange = (e) => {
+    setCandidateCategory(e.target.value)
     setError('')
     setFieldErrors({})
   }
@@ -225,55 +220,37 @@ export default function Register() {
     clearFieldError(name)
   }
 
-  const validateStudentForm = () => {
+  const validateCandidateForm = (formState, isStudent) => {
     const errs = {}
-    const fn = validatePersonName(studentData.firstName, 'First name')
+    const fn = validatePersonName(formState.firstName, 'First name')
     if (fn) errs.firstName = fn
-    const ln = validatePersonName(studentData.lastName, 'Last name')
+    const ln = validatePersonName(formState.lastName, 'Last name')
     if (ln) errs.lastName = ln
-    const em = validateEmailField(studentData.email, 'Email address')
+    const em = validateEmailField(formState.email, 'Email address')
     if (em) errs.email = em
-    const ph = validatePhoneField(studentData.phoneNumber, 'Phone number')
+    const ph = validatePhoneField(formState.phoneNumber, 'Phone number')
     if (ph) errs.phoneNumber = ph
-    if (!studentData.university || !ETHIOPIAN_UNIVERSITIES.includes(studentData.university)) {
-      errs.university = 'Please select your Ethiopian university from the list.'
-    }
-    const dept = validateTextField(studentData.department, 'Department / Major')
-    if (dept) errs.department = dept
-    const cgpa = validateCgpaField(studentData.cgpa)
-    if (cgpa) errs.cgpa = cgpa
-    const yr = validateYearField(
-      studentData.expectedGraduationYear,
-      'Expected graduation year',
-      CURRENT_YEAR - 1,
-      CURRENT_YEAR + 8
-    )
-    if (yr) errs.expectedGraduationYear = yr
-    const pwErrs = validatePasswordPair(studentData.password, studentData.confirmPassword)
-    if (pwErrs.password) errs.password = pwErrs.password
-    if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
-    return errs
-  }
 
-  const validateIndependentForm = () => {
-    const errs = {}
-    const fn = validatePersonName(independentData.firstName, 'First name')
-    if (fn) errs.firstName = fn
-    const ln = validatePersonName(independentData.lastName, 'Last name')
-    if (ln) errs.lastName = ln
-    const em = validateEmailField(independentData.email, 'Email address')
-    if (em) errs.email = em
-    const ph = validatePhoneField(independentData.phoneNumber, 'Phone number')
-    if (ph) errs.phoneNumber = ph
-    const univ = validateTextField(independentData.university, 'University name')
-    if (univ) errs.university = univ
-    const dept = validateTextField(independentData.department, 'Department / Major')
+    if (isStudent) {
+      if (!formState.university || !ETHIOPIAN_UNIVERSITIES.includes(formState.university)) {
+        errs.university = 'Please select your Ethiopian university from the list.'
+      }
+    } else {
+      const univ = validateTextField(formState.university, 'University name')
+      if (univ) errs.university = univ
+    }
+
+    const dept = validateTextField(formState.department, 'Department / Major')
     if (dept) errs.department = dept
-    const cgpa = validateCgpaField(independentData.cgpa)
+    const cgpa = validateCgpaField(formState.cgpa)
     if (cgpa) errs.cgpa = cgpa
-    const yr = validateYearField(independentData.graduationYear, 'Graduation year', 1970, CURRENT_YEAR + 1)
+
+    const yr = isStudent
+      ? validateYearField(formState.graduationYear, 'Expected graduation year', CURRENT_YEAR - 1, CURRENT_YEAR + 8)
+      : validateYearField(formState.graduationYear, 'Graduation year', 1970, CURRENT_YEAR + 1)
     if (yr) errs.graduationYear = yr
-    const pwErrs = validatePasswordPair(independentData.password, independentData.confirmPassword)
+
+    const pwErrs = validatePasswordPair(formState.password, formState.confirmPassword)
     if (pwErrs.password) errs.password = pwErrs.password
     if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
     return errs
@@ -331,10 +308,12 @@ export default function Register() {
     return errs
   }
 
-  const handleStudentSubmit = async (e) => {
+  const handleCandidateSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    const errs = validateStudentForm()
+    const isStudent = candidateCategory === '1'
+    const formState = isStudent ? studentData : independentData
+    const errs = validateCandidateForm(formState, isStudent)
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs)
       setError('Please fix the highlighted fields before submitting.')
@@ -343,59 +322,18 @@ export default function Register() {
     setSubmitting(true)
     try {
       await api.post('/register/', {
-        first_name: studentData.firstName.trim(),
-        last_name: studentData.lastName.trim(),
-        email: studentData.email.trim(),
-        phone_number: studentData.phoneNumber.trim(),
-        category_id: 1,
-        university: studentData.university,
-        department: studentData.department.trim(),
-        cgpa: parseFloat(studentData.cgpa),
-        graduation_year: parseInt(studentData.expectedGraduationYear, 10),
-        password: studentData.password,
+        first_name: formState.firstName.trim(),
+        last_name: formState.lastName.trim(),
+        email: formState.email.trim(),
+        phone_number: formState.phoneNumber.trim(),
+        category_id: Number(candidateCategory),
+        university: isStudent ? formState.university : formState.university.trim(),
+        department: formState.department.trim(),
+        cgpa: parseFloat(formState.cgpa),
+        graduation_year: parseInt(formState.graduationYear, 10),
+        password: formState.password,
       })
-      setSuccess('student')
-    } catch (err) {
-      console.error(err)
-      const parsed = extractApiError(err, 'Unable to register. Please check your connection and try again.')
-      const mappedFields = {
-        ...parsed.fields,
-        ...(parsed.fields.first_name ? { firstName: parsed.fields.first_name } : {}),
-        ...(parsed.fields.last_name ? { lastName: parsed.fields.last_name } : {}),
-        ...(parsed.fields.phone_number ? { phoneNumber: parsed.fields.phone_number } : {}),
-        ...(parsed.fields.graduation_year ? { expectedGraduationYear: parsed.fields.graduation_year } : {}),
-      }
-      setFieldErrors(mappedFields)
-      setError(parsed.banner)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleIndependentSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-    const errs = validateIndependentForm()
-    if (Object.keys(errs).length > 0) {
-      setFieldErrors(errs)
-      setError('Please fix the highlighted fields before submitting.')
-      return
-    }
-    setSubmitting(true)
-    try {
-      await api.post('/register/', {
-        first_name: independentData.firstName.trim(),
-        last_name: independentData.lastName.trim(),
-        email: independentData.email.trim(),
-        phone_number: independentData.phoneNumber.trim(),
-        category_id: 3,
-        university: independentData.university.trim(),
-        department: independentData.department.trim(),
-        cgpa: parseFloat(independentData.cgpa),
-        graduation_year: parseInt(independentData.graduationYear, 10),
-        password: independentData.password,
-      })
-      setSuccess('independent')
+      setSuccess('candidate')
     } catch (err) {
       console.error(err)
       const parsed = extractApiError(err, 'Unable to register. Please check your connection and try again.')
@@ -483,6 +421,7 @@ export default function Register() {
   }
 
   const inputClass = (name) => (fieldErrors[name] ? 'input-invalid' : '')
+  const isStudentCategory = candidateCategory === '1'
 
   return (
     <div className="auth-page">
@@ -501,7 +440,7 @@ export default function Register() {
         <h2>Create an account</h2>
         <p>Choose your role to register on InternConnect.</p>
 
-        {/* Account Type Switcher: only chosen role highlights; others remain normal text */}
+        {/* Role Tabs: Candidate, Company, University Coordinator */}
         {!success && (
           <div className="role-switch-wrapper" role="tablist" aria-label="Account role">
             {ROLE_TABS.map((tab) => (
@@ -519,32 +458,17 @@ export default function Register() {
           </div>
         )}
 
-        {/* University Student Success */}
-        {success === 'student' && (
+        {/* Candidate Success */}
+        {success === 'candidate' && (
           <div className="auth-success-card">
-            <h3>🎉 University Student Profile Created!</h3>
-            <p>Your student account is ready. Sign in to browse and get AI recommendations.</p>
+            <h3>🎉 Candidate Profile Created!</h3>
+            <p>Your candidate account is ready. Sign in to browse and get AI recommendations.</p>
             <button
               onClick={() => navigate('/login')}
               className="primary-button"
               style={{ width: '100%', marginTop: '20px' }}
             >
-              Sign In to Student Dashboard ↗
-            </button>
-          </div>
-        )}
-
-        {/* Independent Applicant Success */}
-        {success === 'independent' && (
-          <div className="auth-success-card">
-            <h3>🎉 Independent Applicant Profile Created!</h3>
-            <p>Your applicant account is ready. Sign in to explore opportunities and AI recommendations.</p>
-            <button
-              onClick={() => navigate('/login')}
-              className="primary-button"
-              style={{ width: '100%', marginTop: '20px' }}
-            >
-              Sign In to Applicant Dashboard ↗
+              Sign In to Candidate Dashboard ↗
             </button>
           </div>
         )}
@@ -584,325 +508,334 @@ export default function Register() {
           </div>
         )}
 
-        {/* 1. University Student Registration Form */}
-        {!success && accountType === 'student' && (
-          <form onSubmit={handleStudentSubmit} className="register-form" noValidate>
-            <div className="form-group">
-              <label>First Name *</label>
-              <input
-                name="firstName"
-                className={inputClass('firstName')}
-                value={studentData.firstName}
-                onChange={handleStudentChange}
-                placeholder="Abebe"
-                required
-              />
-              {fieldErrors.firstName && <span className="field-error">{fieldErrors.firstName}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Last Name *</label>
-              <input
-                name="lastName"
-                className={inputClass('lastName')}
-                value={studentData.lastName}
-                onChange={handleStudentChange}
-                placeholder="Kebede"
-                required
-              />
-              {fieldErrors.lastName && <span className="field-error">{fieldErrors.lastName}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Email Address *</label>
-              <input
-                type="email"
-                name="email"
-                className={inputClass('email')}
-                value={studentData.email}
-                onChange={handleStudentChange}
-                placeholder="student@university.edu.et"
-                required
-              />
-              {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Phone Number *</label>
-              <input
-                type="tel"
-                name="phoneNumber"
-                className={inputClass('phoneNumber')}
-                value={studentData.phoneNumber}
-                onChange={handleStudentChange}
-                placeholder="+251 91 123 4567"
-                required
-              />
-              {fieldErrors.phoneNumber && <span className="field-error">{fieldErrors.phoneNumber}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>University *</label>
+        {/* 1. Candidate Registration Form (separated by Applicant Category dropdown) */}
+        {!success && accountType === 'candidate' && (
+          <form onSubmit={handleCandidateSubmit} className="register-form" noValidate>
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label>Applicant Category *</label>
               <select
-                name="university"
-                className={inputClass('university')}
-                value={studentData.university}
-                onChange={handleStudentChange}
+                name="categoryId"
+                value={candidateCategory}
+                onChange={handleCategoryChange}
                 required
               >
-                <option value="">Select Ethiopian university...</option>
-                {ETHIOPIAN_UNIVERSITIES.map((uni) => (
-                  <option key={uni} value={uni}>
-                    {uni}
-                  </option>
-                ))}
+                <option value="1">University Student</option>
+                <option value="3">Independent Applicant</option>
+                <option value="2">Graduate Intern</option>
               </select>
-              {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
             </div>
 
-            <div className="form-group">
-              <label>Department / Major *</label>
-              <input
-                name="department"
-                className={inputClass('department')}
-                value={studentData.department}
-                onChange={handleStudentChange}
-                placeholder="e.g. Information Systems"
-                required
-              />
-              {fieldErrors.department && <span className="field-error">{fieldErrors.department}</span>}
-            </div>
+            {isStudentCategory ? (
+              <>
+                <div className="form-group">
+                  <label>First Name *</label>
+                  <input
+                    name="firstName"
+                    className={inputClass('firstName')}
+                    value={studentData.firstName}
+                    onChange={handleStudentChange}
+                    placeholder="Abebe"
+                    required
+                  />
+                  {fieldErrors.firstName && <span className="field-error">{fieldErrors.firstName}</span>}
+                </div>
 
-            <div className="form-group">
-              <label>CGPA (0.00 – 4.00) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                max="4.00"
-                name="cgpa"
-                className={inputClass('cgpa')}
-                value={studentData.cgpa}
-                onChange={handleStudentChange}
-                placeholder="3.50"
-                required
-              />
-              {fieldErrors.cgpa && <span className="field-error">{fieldErrors.cgpa}</span>}
-            </div>
+                <div className="form-group">
+                  <label>Last Name *</label>
+                  <input
+                    name="lastName"
+                    className={inputClass('lastName')}
+                    value={studentData.lastName}
+                    onChange={handleStudentChange}
+                    placeholder="Kebede"
+                    required
+                  />
+                  {fieldErrors.lastName && <span className="field-error">{fieldErrors.lastName}</span>}
+                </div>
 
-            <div className="form-group">
-              <label>Expected Graduation Year *</label>
-              <input
-                type="number"
-                name="expectedGraduationYear"
-                className={inputClass('expectedGraduationYear')}
-                value={studentData.expectedGraduationYear}
-                onChange={handleStudentChange}
-                placeholder={String(CURRENT_YEAR + 1)}
-                min={CURRENT_YEAR - 1}
-                max={CURRENT_YEAR + 8}
-                required
-              />
-              {fieldErrors.expectedGraduationYear && (
-                <span className="field-error">{fieldErrors.expectedGraduationYear}</span>
-              )}
-            </div>
+                <div className="form-group">
+                  <label>Email Address *</label>
+                  <input
+                    type="email"
+                    name="email"
+                    className={inputClass('email')}
+                    value={studentData.email}
+                    onChange={handleStudentChange}
+                    placeholder="student@university.edu.et"
+                    required
+                  />
+                  {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+                </div>
 
-            <div className="form-group">
-              <label>Password (min 8 chars) *</label>
-              <input
-                type="password"
-                name="password"
-                className={inputClass('password')}
-                value={studentData.password}
-                onChange={handleStudentChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-            </div>
+                <div className="form-group">
+                  <label>Phone Number *</label>
+                  <input
+                    type="tel"
+                    name="phoneNumber"
+                    className={inputClass('phoneNumber')}
+                    value={studentData.phoneNumber}
+                    onChange={handleStudentChange}
+                    placeholder="+251 91 123 4567"
+                    required
+                  />
+                  {fieldErrors.phoneNumber && <span className="field-error">{fieldErrors.phoneNumber}</span>}
+                </div>
 
-            <div className="form-group">
-              <label>Confirm Password *</label>
-              <input
-                type="password"
-                name="confirmPassword"
-                className={inputClass('confirmPassword')}
-                value={studentData.confirmPassword}
-                onChange={handleStudentChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
-            </div>
+                <div className="form-group">
+                  <label>University *</label>
+                  <select
+                    name="university"
+                    className={inputClass('university')}
+                    value={studentData.university}
+                    onChange={handleStudentChange}
+                    required
+                  >
+                    <option value="">Select Ethiopian university...</option>
+                    {ETHIOPIAN_UNIVERSITIES.map((uni) => (
+                      <option key={uni} value={uni}>
+                        {uni}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Department / Major *</label>
+                  <input
+                    name="department"
+                    className={inputClass('department')}
+                    value={studentData.department}
+                    onChange={handleStudentChange}
+                    placeholder="e.g. Information Systems"
+                    required
+                  />
+                  {fieldErrors.department && <span className="field-error">{fieldErrors.department}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>CGPA (0.00 – 4.00) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="4.00"
+                    name="cgpa"
+                    className={inputClass('cgpa')}
+                    value={studentData.cgpa}
+                    onChange={handleStudentChange}
+                    placeholder="3.50"
+                    required
+                  />
+                  {fieldErrors.cgpa && <span className="field-error">{fieldErrors.cgpa}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Expected Graduation Year *</label>
+                  <input
+                    type="number"
+                    name="graduationYear"
+                    className={inputClass('graduationYear')}
+                    value={studentData.graduationYear}
+                    onChange={handleStudentChange}
+                    placeholder={String(CURRENT_YEAR + 1)}
+                    min={CURRENT_YEAR - 1}
+                    max={CURRENT_YEAR + 8}
+                    required
+                  />
+                  {fieldErrors.graduationYear && (
+                    <span className="field-error">{fieldErrors.graduationYear}</span>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label>Password (min 8 chars) *</label>
+                  <input
+                    type="password"
+                    name="password"
+                    className={inputClass('password')}
+                    value={studentData.password}
+                    onChange={handleStudentChange}
+                    minLength={8}
+                    required
+                  />
+                  {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Confirm Password *</label>
+                  <input
+                    type="password"
+                    name="confirmPassword"
+                    className={inputClass('confirmPassword')}
+                    value={studentData.confirmPassword}
+                    onChange={handleStudentChange}
+                    minLength={8}
+                    required
+                  />
+                  {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="form-group">
+                  <label>First Name *</label>
+                  <input
+                    name="firstName"
+                    className={inputClass('firstName')}
+                    value={independentData.firstName}
+                    onChange={handleIndependentChange}
+                    placeholder="Jane"
+                    required
+                  />
+                  {fieldErrors.firstName && <span className="field-error">{fieldErrors.firstName}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Last Name *</label>
+                  <input
+                    name="lastName"
+                    className={inputClass('lastName')}
+                    value={independentData.lastName}
+                    onChange={handleIndependentChange}
+                    placeholder="Doe"
+                    required
+                  />
+                  {fieldErrors.lastName && <span className="field-error">{fieldErrors.lastName}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Email Address *</label>
+                  <input
+                    type="email"
+                    name="email"
+                    className={inputClass('email')}
+                    value={independentData.email}
+                    onChange={handleIndependentChange}
+                    placeholder="applicant@example.com"
+                    required
+                  />
+                  {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Phone Number *</label>
+                  <input
+                    type="tel"
+                    name="phoneNumber"
+                    className={inputClass('phoneNumber')}
+                    value={independentData.phoneNumber}
+                    onChange={handleIndependentChange}
+                    placeholder="+251 91 123 4567"
+                    required
+                  />
+                  {fieldErrors.phoneNumber && <span className="field-error">{fieldErrors.phoneNumber}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>University Name *</label>
+                  <input
+                    name="university"
+                    list="independent-universities"
+                    className={inputClass('university')}
+                    value={independentData.university}
+                    onChange={handleIndependentChange}
+                    placeholder="e.g. Addis Ababa University"
+                    required
+                  />
+                  <datalist id="independent-universities">
+                    {ETHIOPIAN_UNIVERSITIES.map((uni) => (
+                      <option key={uni} value={uni} />
+                    ))}
+                  </datalist>
+                  {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Department / Major *</label>
+                  <input
+                    name="department"
+                    className={inputClass('department')}
+                    value={independentData.department}
+                    onChange={handleIndependentChange}
+                    placeholder="e.g. Computer Science"
+                    required
+                  />
+                  {fieldErrors.department && <span className="field-error">{fieldErrors.department}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>CGPA (0.00 – 4.00) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="4.00"
+                    name="cgpa"
+                    className={inputClass('cgpa')}
+                    value={independentData.cgpa}
+                    onChange={handleIndependentChange}
+                    placeholder="3.50"
+                    required
+                  />
+                  {fieldErrors.cgpa && <span className="field-error">{fieldErrors.cgpa}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Graduation Year *</label>
+                  <input
+                    type="number"
+                    name="graduationYear"
+                    className={inputClass('graduationYear')}
+                    value={independentData.graduationYear}
+                    onChange={handleIndependentChange}
+                    placeholder={String(CURRENT_YEAR - 1)}
+                    min={1970}
+                    max={CURRENT_YEAR + 1}
+                    required
+                  />
+                  {fieldErrors.graduationYear && <span className="field-error">{fieldErrors.graduationYear}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Password (min 8 chars) *</label>
+                  <input
+                    type="password"
+                    name="password"
+                    className={inputClass('password')}
+                    value={independentData.password}
+                    onChange={handleIndependentChange}
+                    minLength={8}
+                    required
+                  />
+                  {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label>Confirm Password *</label>
+                  <input
+                    type="password"
+                    name="confirmPassword"
+                    className={inputClass('confirmPassword')}
+                    value={independentData.confirmPassword}
+                    onChange={handleIndependentChange}
+                    minLength={8}
+                    required
+                  />
+                  {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
+                </div>
+              </>
+            )}
 
             {error && <p className="auth-error">{error}</p>}
 
             <button type="submit" disabled={submitting}>
-              {submitting ? 'Creating student account...' : 'Create Student Account ↗'}
+              {submitting ? 'Creating candidate account...' : 'Create Candidate Account ↗'}
             </button>
           </form>
         )}
 
-        {/* 2. Independent Applicant Registration Form */}
-        {!success && accountType === 'independent' && (
-          <form onSubmit={handleIndependentSubmit} className="register-form" noValidate>
-            <div className="form-group">
-              <label>First Name *</label>
-              <input
-                name="firstName"
-                className={inputClass('firstName')}
-                value={independentData.firstName}
-                onChange={handleIndependentChange}
-                placeholder="Jane"
-                required
-              />
-              {fieldErrors.firstName && <span className="field-error">{fieldErrors.firstName}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Last Name *</label>
-              <input
-                name="lastName"
-                className={inputClass('lastName')}
-                value={independentData.lastName}
-                onChange={handleIndependentChange}
-                placeholder="Doe"
-                required
-              />
-              {fieldErrors.lastName && <span className="field-error">{fieldErrors.lastName}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Email Address *</label>
-              <input
-                type="email"
-                name="email"
-                className={inputClass('email')}
-                value={independentData.email}
-                onChange={handleIndependentChange}
-                placeholder="applicant@example.com"
-                required
-              />
-              {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Phone Number *</label>
-              <input
-                type="tel"
-                name="phoneNumber"
-                className={inputClass('phoneNumber')}
-                value={independentData.phoneNumber}
-                onChange={handleIndependentChange}
-                placeholder="+251 91 123 4567"
-                required
-              />
-              {fieldErrors.phoneNumber && <span className="field-error">{fieldErrors.phoneNumber}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>University Name *</label>
-              <input
-                name="university"
-                list="independent-universities"
-                className={inputClass('university')}
-                value={independentData.university}
-                onChange={handleIndependentChange}
-                placeholder="e.g. Addis Ababa University"
-                required
-              />
-              <datalist id="independent-universities">
-                {ETHIOPIAN_UNIVERSITIES.map((uni) => (
-                  <option key={uni} value={uni} />
-                ))}
-              </datalist>
-              {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Department / Major *</label>
-              <input
-                name="department"
-                className={inputClass('department')}
-                value={independentData.department}
-                onChange={handleIndependentChange}
-                placeholder="e.g. Computer Science"
-                required
-              />
-              {fieldErrors.department && <span className="field-error">{fieldErrors.department}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>CGPA (0.00 – 4.00) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                max="4.00"
-                name="cgpa"
-                className={inputClass('cgpa')}
-                value={independentData.cgpa}
-                onChange={handleIndependentChange}
-                placeholder="3.50"
-                required
-              />
-              {fieldErrors.cgpa && <span className="field-error">{fieldErrors.cgpa}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Graduation Year *</label>
-              <input
-                type="number"
-                name="graduationYear"
-                className={inputClass('graduationYear')}
-                value={independentData.graduationYear}
-                onChange={handleIndependentChange}
-                placeholder={String(CURRENT_YEAR - 1)}
-                min={1970}
-                max={CURRENT_YEAR + 1}
-                required
-              />
-              {fieldErrors.graduationYear && <span className="field-error">{fieldErrors.graduationYear}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Password (min 8 chars) *</label>
-              <input
-                type="password"
-                name="password"
-                className={inputClass('password')}
-                value={independentData.password}
-                onChange={handleIndependentChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>Confirm Password *</label>
-              <input
-                type="password"
-                name="confirmPassword"
-                className={inputClass('confirmPassword')}
-                value={independentData.confirmPassword}
-                onChange={handleIndependentChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
-            </div>
-
-            {error && <p className="auth-error">{error}</p>}
-
-            <button type="submit" disabled={submitting}>
-              {submitting ? 'Creating applicant account...' : 'Create Independent Account ↗'}
-            </button>
-          </form>
-        )}
-
-        {/* 3. Company Registration Form */}
+        {/* 2. Company Registration Form */}
         {!success && accountType === 'company' && (
           <form onSubmit={handleCompanySubmit} className="register-form" noValidate>
             <div className="form-group">
@@ -1024,7 +957,7 @@ export default function Register() {
           </form>
         )}
 
-        {/* 4. University Coordinator Registration Form */}
+        {/* 3. University Coordinator Registration Form */}
         {!success && accountType === 'coordinator' && (
           <form onSubmit={handleCoordinatorSubmit} className="register-form" noValidate>
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
