@@ -136,14 +136,14 @@ class CandidateRegistrationSerializer(serializers.Serializer):
         grad_year = attrs.get("graduation_year")
         current_year = timezone.now().year
         if category_id == 1:
-            if grad_year < current_year - 1 or grad_year > current_year + 8:
+            if grad_year < current_year or grad_year > current_year + 8:
                 raise serializers.ValidationError({
-                    "graduation_year": f"Expected graduation year must be between {current_year - 1} and {current_year + 8}."
+                    "graduation_year": f"Expected graduation year must be between {current_year} and {current_year + 8}."
                 })
         else:
-            if grad_year < 1970 or grad_year > current_year + 1:
+            if grad_year < 1995 or grad_year > current_year:
                 raise serializers.ValidationError({
-                    "graduation_year": f"Graduation year must be between 1970 and {current_year + 1}."
+                    "graduation_year": f"Graduation year must be between 1995 and {current_year}."
                 })
         return attrs
 

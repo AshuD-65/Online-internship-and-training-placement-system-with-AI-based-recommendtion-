@@ -219,16 +219,61 @@ export default function Register() {
     if (error) setError('')
   }
 
+  const validateCandidateSingleField = (name, value, isStudent) => {
+    if (name === 'graduationYear') {
+      return isStudent
+        ? validateYearField(value, 'Expected graduation year', CURRENT_YEAR, CURRENT_YEAR + 8)
+        : validateYearField(value, 'Graduation year', 1995, CURRENT_YEAR)
+    }
+    if (name === 'cgpa') {
+      return validateCgpaField(value)
+    }
+    return ''
+  }
+
   const handleStudentChange = (e) => {
     const { name, value } = e.target
     setStudentData((prev) => ({ ...prev, [name]: value }))
+    if (name === 'graduationYear' && value.trim().length >= 4) {
+      const msg = validateCandidateSingleField(name, value, true)
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        if (msg) next.graduationYear = msg
+        else delete next.graduationYear
+        return next
+      })
+      return
+    }
     clearFieldError(name)
   }
 
   const handleIndependentChange = (e) => {
     const { name, value } = e.target
     setIndependentData((prev) => ({ ...prev, [name]: value }))
+    if (name === 'graduationYear' && value.trim().length >= 4) {
+      const msg = validateCandidateSingleField(name, value, false)
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        if (msg) next.graduationYear = msg
+        else delete next.graduationYear
+        return next
+      })
+      return
+    }
     clearFieldError(name)
+  }
+
+  const handleCandidateBlur = (isStudent) => (e) => {
+    const { name, value } = e.target
+    if (name === 'graduationYear' || name === 'cgpa') {
+      const msg = validateCandidateSingleField(name, value, isStudent)
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        if (msg) next[name] = msg
+        else delete next[name]
+        return next
+      })
+    }
   }
 
   const handleCompanyChange = (e) => {
@@ -265,8 +310,8 @@ export default function Register() {
     if (cgpa) errs.cgpa = cgpa
 
     const yr = isStudent
-      ? validateYearField(formState.graduationYear, 'Expected graduation year', CURRENT_YEAR - 1, CURRENT_YEAR + 8)
-      : validateYearField(formState.graduationYear, 'Graduation year', 1970, CURRENT_YEAR + 1)
+      ? validateYearField(formState.graduationYear, 'Expected graduation year', CURRENT_YEAR, CURRENT_YEAR + 8)
+      : validateYearField(formState.graduationYear, 'Graduation year', 1995, CURRENT_YEAR)
     if (yr) errs.graduationYear = yr
 
     const pwErrs = validatePasswordPair(formState.password, formState.confirmPassword)
@@ -652,6 +697,7 @@ export default function Register() {
                     className={inputClass('cgpa')}
                     value={studentData.cgpa}
                     onChange={handleStudentChange}
+                    onBlur={handleCandidateBlur(true)}
                     placeholder="3.50"
                     required
                   />
@@ -659,15 +705,16 @@ export default function Register() {
                 </div>
 
                 <div className="form-group">
-                  <label>Expected Graduation Year *</label>
+                  <label>Expected Graduation Year ({CURRENT_YEAR} – {CURRENT_YEAR + 8}) *</label>
                   <input
                     type="number"
                     name="graduationYear"
                     className={inputClass('graduationYear')}
                     value={studentData.graduationYear}
                     onChange={handleStudentChange}
+                    onBlur={handleCandidateBlur(true)}
                     placeholder={String(CURRENT_YEAR + 1)}
-                    min={CURRENT_YEAR - 1}
+                    min={CURRENT_YEAR}
                     max={CURRENT_YEAR + 8}
                     required
                   />
@@ -755,6 +802,7 @@ export default function Register() {
                     className={inputClass('cgpa')}
                     value={independentData.cgpa}
                     onChange={handleIndependentChange}
+                    onBlur={handleCandidateBlur(false)}
                     placeholder="3.50"
                     required
                   />
@@ -762,16 +810,17 @@ export default function Register() {
                 </div>
 
                 <div className="form-group">
-                  <label>Graduation Year *</label>
+                  <label>Graduation Year (1995 – {CURRENT_YEAR}) *</label>
                   <input
                     type="number"
                     name="graduationYear"
                     className={inputClass('graduationYear')}
                     value={independentData.graduationYear}
                     onChange={handleIndependentChange}
+                    onBlur={handleCandidateBlur(false)}
                     placeholder={String(CURRENT_YEAR - 1)}
-                    min={1970}
-                    max={CURRENT_YEAR + 1}
+                    min={1995}
+                    max={CURRENT_YEAR}
                     required
                   />
                   {fieldErrors.graduationYear && <span className="field-error">{fieldErrors.graduationYear}</span>}
