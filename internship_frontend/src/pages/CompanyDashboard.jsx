@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import api from '../api/client'
 import FreeDateInput from '../components/FreeDateInput'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function CompanyDashboard() {
+  const { t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('internships')
   const [loading, setLoading] = useState(true)
 
-  // Internships
   const [internships, setInternships] = useState([])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [createForm, setCreateForm] = useState({
@@ -24,7 +25,6 @@ export default function CompanyDashboard() {
     available_positions: 1,
   })
 
-  // Applications
   const [applications, setApplications] = useState([])
   const [showOfferModal, setShowOfferModal] = useState(null)
   const [offerForm, setOfferForm] = useState({
@@ -32,14 +32,12 @@ export default function CompanyDashboard() {
     response_deadline: '',
   })
 
-  // Placements & Advisors
   const [placements, setPlacements] = useState([])
   const [advisors, setAdvisors] = useState([])
   const [selectedPlacementForAdvisor, setSelectedPlacementForAdvisor] = useState(null)
   const [selectedAdvisorId, setSelectedAdvisorId] = useState('')
 
-  // Activation & Completion Modals
-  const [actionPlacement, setActionPlacement] = useState(null) // { type: 'activate' | 'complete' | 'cert', placement }
+  const [actionPlacement, setActionPlacement] = useState(null)
   const [actionDate, setActionDate] = useState(new Date().toISOString().split('T')[0])
   const [certForm, setCertForm] = useState({ certificate_number: '', file: null })
 
@@ -72,8 +70,7 @@ export default function CompanyDashboard() {
       )
       if (rejectedResult) {
         setRejectionError(
-          rejectedResult.reason.response.data.error ||
-            'This organization has been rejected by the platform administrator. Access to the employer dashboard is restricted.'
+          rejectedResult.reason.response.data.error || t('comp.rejectedDefault')
         )
         setLoading(false)
         return
@@ -90,7 +87,6 @@ export default function CompanyDashboard() {
     }
   }
 
-  // Handle Create Internship
   const handleCreateInternship = async (e) => {
     e.preventDefault()
     setFeedbackMsg('')
@@ -112,18 +108,18 @@ export default function CompanyDashboard() {
     }
 
     if (payload.start_date && payload.end_date && payload.end_date < payload.start_date) {
-      setFeedbackMsg('End date must be on or after the start date.')
+      setFeedbackMsg(t('comp.errEndBeforeStart'))
       return
     }
 
     if (payload.application_deadline && payload.start_date && payload.application_deadline > payload.start_date) {
-      setFeedbackMsg('Application deadline cannot be after the planned start date.')
+      setFeedbackMsg(t('comp.errDeadlineAfterStart'))
       return
     }
 
     try {
       await api.post('/company/internships/create/', payload)
-      alert('Internship position created successfully!')
+      alert(t('comp.internshipCreated'))
       setShowCreateModal(false)
       setCreateForm({
         title: '',
@@ -131,6 +127,7 @@ export default function CompanyDashboard() {
         requirements: '',
         location: '',
         internship_type: 'on-site',
+        compensation_type: 'paid',
         application_deadline: '',
         start_date: '',
         end_date: '',
@@ -139,7 +136,7 @@ export default function CompanyDashboard() {
       loadCompanyData()
     } catch (err) {
       const data = err.response?.data
-      let errorMsg = 'Failed to create internship. Please verify all fields.'
+      let errorMsg = t('comp.internshipCreateFail')
       if (typeof data === 'object' && data !== null) {
         const firstKey = Object.keys(data)[0]
         const val = data[firstKey]
@@ -151,27 +148,24 @@ export default function CompanyDashboard() {
     }
   }
 
-  // Handle Internship Status Change
   const handleInternshipStatus = async (internshipId, newStatus) => {
     try {
       await api.patch(`/company/internships/${internshipId}/status/`, { status: newStatus })
       loadCompanyData()
     } catch (err) {
-      alert('Failed to update status: ' + (err.response?.data?.error || err.message))
+      alert(t('comp.statusUpdateFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
-  // Handle Application Status Change
   const handleApplicationStatus = async (applicationId, newStatus) => {
     try {
       await api.patch(`/company/applications/${applicationId}/status/`, { status: newStatus })
       loadCompanyData()
     } catch (err) {
-      alert('Failed to update application: ' + (err.response?.data?.error || err.message))
+      alert(t('comp.appUpdateFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
-  // Handle Create Offer
   const handleCreateOffer = async (e) => {
     e.preventDefault()
     if (!showOfferModal) return
@@ -181,15 +175,14 @@ export default function CompanyDashboard() {
         offer_date: offerForm.offer_date,
         response_deadline: offerForm.response_deadline || null,
       })
-      alert('Formal offer sent to candidate!')
+      alert(t('comp.offerSent'))
       setShowOfferModal(null)
       loadCompanyData()
     } catch (err) {
-      alert('Offer creation failed: ' + (err.response?.data?.error || err.message))
+      alert(t('comp.offerFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
-  // Handle Advisor Assignment
   const handleAssignAdvisor = async (e) => {
     e.preventDefault()
     if (!selectedPlacementForAdvisor || !selectedAdvisorId) return
@@ -198,12 +191,12 @@ export default function CompanyDashboard() {
         placement_id: selectedPlacementForAdvisor.placement_id,
         advisor_id: Number(selectedAdvisorId),
       })
-      alert('Advisor assigned successfully!')
+      alert(t('comp.advisorAssigned'))
       setSelectedPlacementForAdvisor(null)
       setSelectedAdvisorId('')
       loadCompanyData()
     } catch (err) {
-      alert('Advisor assignment failed: ' + (err.response?.data?.error || err.message))
+      alert(t('comp.advisorAssignFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
@@ -213,12 +206,13 @@ export default function CompanyDashboard() {
     try {
       await api.post('/company/advisors/register/', advisorForm)
       setAdvisorForm({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '', password: '' })
-      setAdvisorFeedback('Company advisor registered successfully.')
+      setAdvisorFeedback(t('comp.advisorRegistered'))
       await loadCompanyData()
-    } catch (err) { setAdvisorFeedback(err.response?.data?.error || 'Could not register advisor.') }
+    } catch (err) {
+      setAdvisorFeedback(err.response?.data?.error || t('comp.advisorFailed'))
+    }
   }
 
-  // Handle Activate / Complete Placement
   const handlePlacementAction = async (e) => {
     e.preventDefault()
     if (!actionPlacement) return
@@ -229,15 +223,15 @@ export default function CompanyDashboard() {
         await api.patch(`/company/placements/${placement.placement_id}/activate/`, {
           actual_start_date: actionDate,
         })
-        alert('Placement activated!')
+        alert(t('comp.placementActivated'))
       } else if (type === 'complete') {
         await api.patch(`/company/placements/${placement.placement_id}/complete/`, {
           actual_end_date: actionDate,
         })
-        alert('Placement marked completed!')
+        alert(t('comp.placementCompleted'))
       } else if (type === 'cert') {
         if (!certForm.file) {
-          alert('Please select a PDF certificate file.')
+          alert(t('comp.selectPdfAlert'))
           return
         }
         const fd = new FormData()
@@ -248,13 +242,13 @@ export default function CompanyDashboard() {
         await api.post('/certificates/create/', fd, {
           headers: { 'Content-Type': 'multipart/form-data' },
         })
-        alert('Certificate issued and uploaded successfully!')
+        alert(t('comp.certIssued'))
       }
 
       setActionPlacement(null)
       loadCompanyData()
     } catch (err) {
-      alert('Action failed: ' + (err.response?.data?.error || err.message))
+      alert(t('comp.actionFailed', { detail: err.response?.data?.error || err.message }))
     }
   }
 
@@ -265,16 +259,16 @@ export default function CompanyDashboard() {
         <div className="dashboard-content" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '65vh' }}>
           <div style={{ maxWidth: '600px', width: '100%', background: '#131b2e', border: '1px solid #ef4444', borderRadius: '12px', padding: '36px', textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
             <div style={{ fontSize: '52px', marginBottom: '16px' }}>🚫</div>
-            <h2 style={{ color: '#f87171', marginBottom: '12px', fontSize: '24px' }}>Access Denied: Organization Rejected</h2>
+            <h2 style={{ color: '#f87171', marginBottom: '12px', fontSize: '24px' }}>{t('comp.rejectedTitle')}</h2>
             <p style={{ color: '#cbd5e1', lineHeight: '1.6', marginBottom: '20px', fontSize: '15px' }}>
               {rejectionError}
             </p>
             <p style={{ color: '#94a3b8', fontSize: '13px', marginBottom: '28px' }}>
-              The platform administrator has rejected this organization profile. Company administrative features, job postings, candidate applications, and placements are unavailable.
+              {t('comp.rejectedSub')}
             </p>
             <div style={{ display: 'flex', gap: '14px', justifyContent: 'center' }}>
               <Link to="/" style={{ padding: '10px 24px', borderRadius: '8px', background: '#1e293b', color: '#e2e8f0', textDecoration: 'none', border: '1px solid #334155', fontWeight: 500 }}>
-                ← Return to Home
+                {t('common.returnHome')}
               </Link>
               <button
                 onClick={() => {
@@ -285,7 +279,7 @@ export default function CompanyDashboard() {
                 }}
                 style={{ padding: '10px 24px', borderRadius: '8px', background: '#ef4444', color: '#ffffff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
               >
-                Sign Out
+                {t('nav.signOut')}
               </button>
             </div>
           </div>
@@ -302,56 +296,53 @@ export default function CompanyDashboard() {
         <header className="dashboard-hero">
           <div className="dash-hero-info">
             <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-              ← Back to Home
+              {t('common.backHome')}
             </Link>
-            <span className="dash-badge">Company Administration</span>
-            <h1>Employer Portal</h1>
-            <p className="dash-sub">
-              Manage postings, review applicants, issue offers, supervise placements, and generate credentials.
-            </p>
+            <span className="dash-badge">{t('comp.badge')}</span>
+            <h1>{t('comp.title')}</h1>
+            <p className="dash-sub">{t('comp.subtitle')}</p>
           </div>
 
           <div className="dash-stats-grid">
             <div className="dash-stat-box">
-              <span className="stat-label">Active Postings</span>
+              <span className="stat-label">{t('comp.statPostings')}</span>
               <strong className="stat-value">{internships.length}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Approved Applicants</span>
+              <span className="stat-label">{t('comp.statApprovedApps')}</span>
               <strong className="stat-value">{applications.filter((a) => ['shortlisted', 'offered'].includes(a.status)).length}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Pending Applicants</span>
+              <span className="stat-label">{t('comp.statPendingApps')}</span>
               <strong className="stat-value">{applications.filter((a) => ['pending', 'coordinator_approved', 'under_review'].includes(a.status)).length}</strong>
             </div>
           </div>
         </header>
 
-        {/* Navigation Tabs */}
         <div className="dash-tabs">
           <button
             className={`dash-tab ${activeTab === 'internships' ? 'active' : ''}`}
             onClick={() => setActiveTab('internships')}
           >
-            🏢 Internship Postings ({internships.length})
+            {t('comp.tabInternships', { count: internships.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'applications' ? 'active' : ''}`}
             onClick={() => setActiveTab('applications')}
           >
-            👥 Candidate Applications ({applications.length})
+            {t('comp.tabApplications', { count: applications.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'placements' ? 'active' : ''}`}
             onClick={() => setActiveTab('placements')}
           >
-            🎓 Placements & Supervision ({placements.length})
+            {t('comp.tabPlacements', { count: placements.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'advisors' ? 'active' : ''}`}
             onClick={() => setActiveTab('advisors')}
           >
-            👔 Advisors Directory ({advisors.length})
+            {t('comp.tabAdvisors', { count: advisors.length })}
           </button>
         </div>
 
@@ -360,21 +351,21 @@ export default function CompanyDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>Managed Internship Positions</h2>
-                <p className="section-desc">Create and publish positions for candidate discovery and AI ranking.</p>
+                <h2>{t('comp.managedTitle')}</h2>
+                <p className="section-desc">{t('comp.managedDesc')}</p>
               </div>
               <button onClick={() => setShowCreateModal(true)} className="primary-button">
-                + Post New Internship
+                {t('comp.postNewBtn')}
               </button>
             </div>
 
             {loading ? (
-              <p className="loading-text">Loading company internships...</p>
+              <p className="loading-text">{t('comp.loadingInternships')}</p>
             ) : internships.length === 0 ? (
               <div className="empty-state-box">
-                <p>No internships posted yet.</p>
+                <p>{t('comp.noInternships')}</p>
                 <button onClick={() => setShowCreateModal(true)} className="primary-button" style={{ marginTop: '10px' }}>
-                  Post Your First Role ↗
+                  {t('comp.postFirstBtn')}
                 </button>
               </div>
             ) : (
@@ -383,19 +374,19 @@ export default function CompanyDashboard() {
                   <div key={intn.internship_id} className="job-card">
                     <div className="job-card-top">
                       <span className={`status-badge status-${intn.status}`}>
-                        {intn.status.toUpperCase()}
+                        {translateStatus(intn.status)}
                       </span>
-                      <span className="job-type-pill">{intn.internship_type || 'Full-time'}</span>
+                      <span className="job-type-pill">{intn.internship_type ? translateStatus(intn.internship_type) : t('comp.fullTime')}</span>
                     </div>
 
                     <h3>{intn.title}</h3>
                     <p className="job-desc">{intn.description}</p>
-                    <p className="job-reqs"><strong>Requirements:</strong> {intn.requirements || 'N/A'}</p>
+                    <p className="job-reqs"><strong>{t('comp.requirements')}</strong> {intn.requirements || t('common.na')}</p>
 
                     <div className="job-meta-row">
                       <span>📍 {intn.location || 'Addis Ababa'}</span>
-                      <span>Positions: {intn.available_positions}</span>
-                      <span>Deadline: {intn.application_deadline || 'Open'}</span>
+                      <span>{t('comp.positionsLabel', { count: intn.available_positions })}</span>
+                      <span>{t('comp.deadlineLabel', { date: intn.application_deadline || t('cand.open') })}</span>
                     </div>
 
                     <div className="job-card-actions" style={{ marginTop: '15px' }}>
@@ -404,7 +395,7 @@ export default function CompanyDashboard() {
                           onClick={() => handleInternshipStatus(intn.internship_id, 'published')}
                           className="btn-sm btn-accept"
                         >
-                          Publish Position
+                          {t('comp.publishBtn')}
                         </button>
                       )}
                       {intn.status === 'published' && (
@@ -412,7 +403,7 @@ export default function CompanyDashboard() {
                           onClick={() => handleInternshipStatus(intn.internship_id, 'closed')}
                           className="btn-sm btn-reject"
                         >
-                          Close Position
+                          {t('comp.closeBtn')}
                         </button>
                       )}
                       {intn.status === 'closed' && (
@@ -420,7 +411,7 @@ export default function CompanyDashboard() {
                           onClick={() => handleInternshipStatus(intn.internship_id, 'published')}
                           className="btn-sm secondary"
                         >
-                          Reopen Position
+                          {t('comp.reopenBtn')}
                         </button>
                       )}
                     </div>
@@ -436,26 +427,26 @@ export default function CompanyDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>Applicant Tracking System</h2>
-                <p className="section-desc">Review submitted credentials, update screening stage, or extend offers.</p>
+                <h2>{t('comp.atsTitle')}</h2>
+                <p className="section-desc">{t('comp.atsDesc')}</p>
               </div>
             </div>
 
             {applications.length === 0 ? (
               <div className="empty-state-box">
-                <p>No applications received yet for your company postings.</p>
+                <p>{t('comp.noApps')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Candidate</th>
-                      <th>Applied Role</th>
-                      <th>Academics</th>
-                      <th>Cover Note</th>
-                      <th>Status</th>
-                      <th>Actions</th>
+                      <th>{t('comp.colCandidate')}</th>
+                      <th>{t('comp.colAppliedRole')}</th>
+                      <th>{t('comp.colAcademics')}</th>
+                      <th>{t('comp.colCoverNote')}</th>
+                      <th>{t('comp.colStatus')}</th>
+                      <th>{t('comp.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -467,17 +458,17 @@ export default function CompanyDashboard() {
                             {app.applicant?.user?.email}
                           </div>
                         </td>
-                        <td>{app.internship?.title || `Internship #${app.internship_id}`}</td>
+                        <td>{app.internship?.title || t('cand.internshipNum', { id: app.internship_id })}</td>
                         <td>
-                          {app.applicant?.university || 'N/A'}<br />
-                          <small style={{ color: '#8899b8' }}>{app.applicant?.department} (CGPA: {app.applicant?.cgpa || 'N/A'})</small>
+                          {app.applicant?.university ? translateUniversity(app.applicant.university) : t('common.na')}<br />
+                          <small style={{ color: '#8899b8' }}>{app.applicant?.department ? translateDepartment(app.applicant.department) : ''} (CGPA: {app.applicant?.cgpa || t('common.na')})</small>
                         </td>
                         <td style={{ maxWidth: '240px', fontSize: '12px', color: '#c5d3ea' }}>
-                          {app.cover_letter || 'No cover letter submitted.'}
+                          {app.cover_letter || t('comp.noCoverLetter')}
                         </td>
                         <td>
                           <span className={`status-badge status-${app.status}`}>
-                            {app.status.toUpperCase()}
+                            {translateStatus(app.status)}
                           </span>
                         </td>
                         <td>
@@ -487,13 +478,13 @@ export default function CompanyDashboard() {
                                 onClick={() => handleApplicationStatus(app.application_id, 'shortlisted')}
                                 className="btn-sm btn-accept"
                               >
-                                Shortlist
+                                {t('comp.shortlistBtn')}
                               </button>
                               <button
                                 onClick={() => handleApplicationStatus(app.application_id, 'rejected')}
                                 className="btn-sm btn-reject"
                               >
-                                Reject
+                                {t('comp.rejectBtn')}
                               </button>
                             </div>
 
@@ -502,7 +493,7 @@ export default function CompanyDashboard() {
                               className="btn-sm"
                               style={{ background: '#3978f6', color: '#fff', border: 'none' }}
                             >
-                              Extend Offer ↗
+                              {t('comp.extendOfferBtn')}
                             </button>
                           </div>
                         </td>
@@ -520,26 +511,26 @@ export default function CompanyDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>Placement & Supervision Operations</h2>
-                <p className="section-desc">Activate accepted placements, assign company advisors, and issue completion certificates.</p>
+                <h2>{t('comp.placementsTitle')}</h2>
+                <p className="section-desc">{t('comp.placementsDesc')}</p>
               </div>
             </div>
 
             {placements.length === 0 ? (
               <div className="empty-state-box">
-                <p>No active or scheduled placements found yet.</p>
+                <p>{t('comp.noPlacements')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Placement ID</th>
-                      <th>Candidate & Role</th>
-                      <th>Dates</th>
-                      <th>Advisor Assigned</th>
-                      <th>Status</th>
-                      <th>Workflow Actions</th>
+                      <th>{t('comp.colPlacementId')}</th>
+                      <th>{t('comp.colCandidateRole')}</th>
+                      <th>{t('comp.colDates')}</th>
+                      <th>{t('comp.colAdvisorAssigned')}</th>
+                      <th>{t('comp.colStatus')}</th>
+                      <th>{t('comp.colWorkflow')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -553,8 +544,8 @@ export default function CompanyDashboard() {
                           </div>
                         </td>
                         <td>
-                          <small>Start: {pl.actual_start_date || 'Scheduled'}</small><br />
-                          <small>End: {pl.actual_end_date || 'Ongoing'}</small>
+                          <small>{t('comp.startLabel', { val: pl.actual_start_date || t('comp.scheduled') })}</small><br />
+                          <small>{t('comp.endLabel', { val: pl.actual_end_date || t('comp.ongoing') })}</small>
                         </td>
                         <td>
                           {pl.advisor_assignment?.advisor?.user ? (
@@ -567,13 +558,13 @@ export default function CompanyDashboard() {
                               className="btn-sm"
                               style={{ background: '#243b68', color: '#fff' }}
                             >
-                              + Assign Advisor
+                              {t('comp.assignAdvisorBtn')}
                             </button>
                           )}
                         </td>
                         <td>
                           <span className={`status-badge status-${pl.status}`}>
-                            {pl.status.toUpperCase()}
+                            {translateStatus(pl.status)}
                           </span>
                         </td>
                         <td>
@@ -583,7 +574,7 @@ export default function CompanyDashboard() {
                                 onClick={() => setActionPlacement({ type: 'activate', placement: pl })}
                                 className="btn-sm btn-accept"
                               >
-                                Activate Placement
+                                {t('comp.activatePlacement')}
                               </button>
                             )}
 
@@ -592,7 +583,7 @@ export default function CompanyDashboard() {
                                 onClick={() => setActionPlacement({ type: 'complete', placement: pl })}
                                 className="btn-sm btn-accept"
                               >
-                                Complete Placement
+                                {t('comp.completePlacement')}
                               </button>
                             )}
 
@@ -602,7 +593,7 @@ export default function CompanyDashboard() {
                                 className="btn-sm"
                                 style={{ background: '#7959ef', color: '#fff', border: 'none' }}
                               >
-                                🎓 Issue Certificate
+                                {t('comp.issueCert')}
                               </button>
                             )}
                           </div>
@@ -621,25 +612,25 @@ export default function CompanyDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>Company Advisors Roster</h2>
-                <p className="section-desc">Internal team members assigned to mentor interns, verify attendance, and submit evaluations.</p>
+                <h2>{t('comp.advisorsTitle')}</h2>
+                <p className="section-desc">{t('comp.advisorsDesc')}</p>
               </div>
             </div>
 
             <form onSubmit={handleRegisterAdvisor} className="dash-form" style={{ marginBottom: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-              <input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required />
-              <input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required />
-              <input type="email" placeholder="Email" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required />
-              <input type="tel" placeholder="Phone" value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} />
-              <input placeholder="Specialization" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} />
-              <input type="password" placeholder="Initial password (8+ chars)" minLength={8} value={advisorForm.password} onChange={(e) => setAdvisorForm({ ...advisorForm, password: e.target.value })} required />
-              <button type="submit" className="btn-confirm">Register Advisor</button>
+              <input placeholder={t('comp.advFirstName')} value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required />
+              <input placeholder={t('comp.advLastName')} value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required />
+              <input type="email" placeholder={t('comp.advEmail')} value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required />
+              <input type="tel" placeholder={t('comp.advPhone')} value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} />
+              <input placeholder={t('comp.advSpec')} value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} />
+              <input type="password" placeholder={t('comp.advPass')} minLength={8} value={advisorForm.password} onChange={(e) => setAdvisorForm({ ...advisorForm, password: e.target.value })} required />
+              <button type="submit" className="btn-confirm">{t('comp.registerAdvisorBtn')}</button>
             </form>
             {advisorFeedback && <div className="feedback-banner" role="status">{advisorFeedback}</div>}
 
             {advisors.length === 0 ? (
               <div className="empty-state-box">
-                <p>No advisors registered for this organization yet.</p>
+                <p>{t('comp.noAdvisors')}</p>
               </div>
             ) : (
               <div className="cards-grid">
@@ -648,7 +639,7 @@ export default function CompanyDashboard() {
                     <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
                     <p style={{ color: '#8899b8', fontSize: '13px' }}>{adv.email || adv.user?.email}</p>
                     <p style={{ color: '#55d8ee', fontSize: '12px', marginTop: '6px' }}>
-                      Specialization: {adv.specialization || 'General Mentor'}
+                      {t('comp.specLabel', { val: adv.specialization || t('comp.generalMentor') })}
                     </p>
                   </div>
                 ))}
@@ -658,82 +649,81 @@ export default function CompanyDashboard() {
         )}
       </div>
 
-      {/* Modal: Create Internship */}
       {showCreateModal && (
         <div className="modal-backdrop">
           <div className="modal-card modal-wide">
-            <h3>Post New Internship Position</h3>
-            <p className="modal-sub">Enter role details, requirements, and target timeline.</p>
+            <h3>{t('comp.createModalTitle')}</h3>
+            <p className="modal-sub">{t('comp.createModalSub')}</p>
 
             {feedbackMsg && <div className="feedback-banner">{feedbackMsg}</div>}
 
             <form onSubmit={handleCreateInternship} className="dash-form">
               <div className="form-field">
-                <label>Job Title *</label>
+                <label>{t('comp.jobTitle')}</label>
                 <input
                   required
                   value={createForm.title}
                   onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })}
-                  placeholder="e.g. Junior Backend Developer"
+                  placeholder={t('comp.jobTitlePh')}
                 />
               </div>
 
               <div className="form-field">
-                <label>Role Description</label>
+                <label>{t('comp.roleDesc')}</label>
                 <textarea
                   rows={3}
                   value={createForm.description}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                  placeholder="Responsibilities, learning opportunities, tech stack..."
+                  placeholder={t('comp.roleDescPh')}
                 />
               </div>
 
               <div className="form-field">
-                <label>Requirements & Required Skills *</label>
+                <label>{t('comp.reqSkills')}</label>
                 <textarea
                   rows={2}
                   required
                   value={createForm.requirements}
                   onChange={(e) => setCreateForm({ ...createForm, requirements: e.target.value })}
-                  placeholder="e.g. Python, SQL, REST APIs, Git"
+                  placeholder={t('comp.reqSkillsPh')}
                 />
               </div>
 
               <div className="form-row">
                 <div className="form-field">
-                  <label>Location</label>
+                  <label>{t('comp.location')}</label>
                   <input
                     value={createForm.location}
                     onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
-                    placeholder="Addis Ababa or Remote"
+                    placeholder={t('comp.locationPh')}
                   />
                 </div>
                 <div className="form-field">
-                  <label>Workplace Arrangement *</label>
+                  <label>{t('comp.workplace')}</label>
                   <select
                     value={createForm.internship_type}
                     onChange={(e) => setCreateForm({ ...createForm, internship_type: e.target.value })}
                   >
-                    <option value="on-site">On-site</option>
-                    <option value="remote">Remote</option>
-                    <option value="hybrid">Hybrid</option>
+                    <option value="on-site">{t('comp.optOnsite')}</option>
+                    <option value="remote">{t('comp.optRemote')}</option>
+                    <option value="hybrid">{t('comp.optHybrid')}</option>
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Compensation (Paid / Unpaid) *</label>
+                  <label>{t('comp.compensation')}</label>
                   <select
                     value={createForm.compensation_type || 'paid'}
                     onChange={(e) => setCreateForm({ ...createForm, compensation_type: e.target.value })}
                   >
-                    <option value="paid">Paid Internship</option>
-                    <option value="unpaid">Unpaid Internship</option>
+                    <option value="paid">{t('comp.optPaid')}</option>
+                    <option value="unpaid">{t('comp.optUnpaid')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="form-row">
                 <div className="form-field">
-                  <label>Available Openings</label>
+                  <label>{t('comp.openings')}</label>
                   <input
                     type="number"
                     min="1"
@@ -743,7 +733,7 @@ export default function CompanyDashboard() {
                   />
                 </div>
                 <FreeDateInput
-                  label="Application Deadline"
+                  label={t('comp.appDeadline')}
                   value={createForm.application_deadline}
                   onChange={(val) => setCreateForm({ ...createForm, application_deadline: val })}
                 />
@@ -751,12 +741,12 @@ export default function CompanyDashboard() {
 
               <div className="form-row">
                 <FreeDateInput
-                  label="Planned Start Date"
+                  label={t('comp.startDate')}
                   value={createForm.start_date}
                   onChange={(val) => setCreateForm({ ...createForm, start_date: val })}
                 />
                 <FreeDateInput
-                  label="Planned End Date"
+                  label={t('comp.endDate')}
                   value={createForm.end_date}
                   onChange={(val) => setCreateForm({ ...createForm, end_date: val })}
                 />
@@ -764,10 +754,10 @@ export default function CompanyDashboard() {
 
               <div className="modal-buttons" style={{ marginTop: '20px' }}>
                 <button type="button" onClick={() => setShowCreateModal(false)} className="btn-cancel">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn-confirm">
-                  Publish Internship ↗
+                  {t('comp.publishInternship')}
                 </button>
               </div>
             </form>
@@ -775,35 +765,34 @@ export default function CompanyDashboard() {
         </div>
       )}
 
-      {/* Modal: Create Offer */}
       {showOfferModal && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>Extend Internship Offer</h3>
+            <h3>{t('comp.offerModalTitle')}</h3>
             <p className="modal-sub">
-              To: {showOfferModal.applicant?.user?.first_name} {showOfferModal.applicant?.user?.last_name}
+              {t('comp.offerTo', { name: `${showOfferModal.applicant?.user?.first_name || ''} ${showOfferModal.applicant?.user?.last_name || ''}`.trim() })}
             </p>
 
             <form onSubmit={handleCreateOffer} className="dash-form">
               <FreeDateInput
-                label="Offer Date"
+                label={t('comp.offerDate')}
                 value={offerForm.offer_date}
                 onChange={(val) => setOfferForm({ ...offerForm, offer_date: val })}
                 required
               />
 
               <FreeDateInput
-                label="Response Deadline"
+                label={t('comp.responseDeadline')}
                 value={offerForm.response_deadline}
                 onChange={(val) => setOfferForm({ ...offerForm, response_deadline: val })}
               />
 
               <div className="modal-buttons">
                 <button type="button" onClick={() => setShowOfferModal(null)} className="btn-cancel">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn-confirm">
-                  Send Formal Offer ↗
+                  {t('comp.sendOfferBtn')}
                 </button>
               </div>
             </form>
@@ -811,25 +800,24 @@ export default function CompanyDashboard() {
         </div>
       )}
 
-      {/* Modal: Assign Advisor */}
       {selectedPlacementForAdvisor && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>Assign Company Advisor</h3>
-            <p className="modal-sub">Select a verified mentor to supervise Placement #{selectedPlacementForAdvisor.placement_id}.</p>
+            <h3>{t('comp.assignModalTitle')}</h3>
+            <p className="modal-sub">{t('comp.assignModalSub', { id: selectedPlacementForAdvisor.placement_id })}</p>
 
             <form onSubmit={handleAssignAdvisor} className="dash-form">
               <div className="form-field">
-                <label>Select Advisor</label>
+                <label>{t('comp.selectAdvisor')}</label>
                 <select
                   value={selectedAdvisorId}
                   onChange={(e) => setSelectedAdvisorId(e.target.value)}
                   required
                 >
-                  <option value="">-- Choose an Advisor --</option>
+                  <option value="">{t('comp.chooseAdvisor')}</option>
                   {advisors.map((adv) => (
                     <option key={adv.advisor_id} value={adv.advisor_id}>
-                      {adv.user?.first_name} {adv.user?.last_name} ({adv.specialization || 'Advisor'})
+                      {adv.user?.first_name} {adv.user?.last_name} ({adv.specialization || t('comp.generalMentor')})
                     </option>
                   ))}
                 </select>
@@ -837,10 +825,10 @@ export default function CompanyDashboard() {
 
               <div className="modal-buttons">
                 <button type="button" onClick={() => setSelectedPlacementForAdvisor(null)} className="btn-cancel">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn-confirm">
-                  Confirm Assignment
+                  {t('comp.confirmAssign')}
                 </button>
               </div>
             </form>
@@ -848,20 +836,19 @@ export default function CompanyDashboard() {
         </div>
       )}
 
-      {/* Modal: Activate / Complete / Certificate */}
       {actionPlacement && (
         <div className="modal-backdrop">
           <div className="modal-card">
             <h3>
-              {actionPlacement.type === 'activate' && 'Activate Placement'}
-              {actionPlacement.type === 'complete' && 'Mark Placement Completed'}
-              {actionPlacement.type === 'cert' && 'Issue Placement Certificate'}
+              {actionPlacement.type === 'activate' && t('comp.actModalActivate')}
+              {actionPlacement.type === 'complete' && t('comp.actModalComplete')}
+              {actionPlacement.type === 'cert' && t('comp.actModalCert')}
             </h3>
 
             <form onSubmit={handlePlacementAction} className="dash-form">
               {actionPlacement.type !== 'cert' ? (
                 <FreeDateInput
-                  label={actionPlacement.type === 'activate' ? 'Actual Start Date' : 'Actual End Date'}
+                  label={actionPlacement.type === 'activate' ? t('comp.actualStartDate') : t('comp.actualEndDate')}
                   value={actionDate}
                   onChange={(val) => setActionDate(val)}
                   required
@@ -869,16 +856,16 @@ export default function CompanyDashboard() {
               ) : (
                 <>
                   <div className="form-field">
-                    <label>Certificate Serial / Number</label>
+                    <label>{t('comp.certNumber')}</label>
                     <input
-                      placeholder="e.g. CERT-2026-0042"
+                      placeholder={t('comp.certNumberPh')}
                       value={certForm.certificate_number}
                       onChange={(e) => setCertForm({ ...certForm, certificate_number: e.target.value })}
                       required
                     />
                   </div>
                   <div className="form-field">
-                    <label>PDF Certificate File (Max 5MB)</label>
+                    <label>{t('comp.certFile')}</label>
                     <input
                       type="file"
                       accept=".pdf"
@@ -891,10 +878,10 @@ export default function CompanyDashboard() {
 
               <div className="modal-buttons">
                 <button type="button" onClick={() => setActionPlacement(null)} className="btn-cancel">
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn-confirm">
-                  Confirm & Save
+                  {t('comp.confirmSave')}
                 </button>
               </div>
             </form>

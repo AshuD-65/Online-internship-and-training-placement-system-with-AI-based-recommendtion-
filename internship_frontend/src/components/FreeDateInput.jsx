@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function FreeDateInput({
   label,
@@ -6,6 +7,7 @@ export default function FreeDateInput({
   onChange,
   required = false,
 }) {
+  const { t } = useLanguage()
   const [day, setDay] = useState('')
   const [month, setMonth] = useState('')
   const [year, setYear] = useState('')
@@ -159,7 +161,7 @@ export default function FreeDateInput({
     <div className="form-field free-date-field" style={{ position: 'relative' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
         <label style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#a5b9dc' }}>
-          {label} {!required && <span style={{ color: '#8ea5ca', fontWeight: 'normal', fontSize: '11px' }}>(Optional)</span>}
+          {label} {!required && <span style={{ color: '#8ea5ca', fontWeight: 'normal', fontSize: '11px' }}>{t('common.optional')}</span>}
         </label>
         {hasContent && (
           <button
@@ -174,9 +176,9 @@ export default function FreeDateInput({
               padding: '0 2px',
               textDecoration: 'underline',
             }}
-            title="Clear date"
+            title={t('date.clearTitle')}
           >
-            ✕ Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -198,7 +200,7 @@ export default function FreeDateInput({
           ref={dayRef}
           type="text"
           inputMode="numeric"
-          placeholder="Day (DD)"
+          placeholder={t('date.dayPlaceholder')}
           value={day}
           onChange={handleDayChange}
           onKeyDown={(e) => handleKeyDown(e, 'day')}
@@ -214,14 +216,14 @@ export default function FreeDateInput({
             padding: '6px 2px',
             outline: 'none',
           }}
-          title="Day of month (1-31)"
+          title={t('date.dayTitle')}
         />
         <span style={{ color: '#5b7298', fontWeight: 600, userSelect: 'none' }}>/</span>
         <input
           ref={monthRef}
           type="text"
           inputMode="numeric"
-          placeholder="Month (MM)"
+          placeholder={t('date.monthPlaceholder')}
           value={month}
           onChange={handleMonthChange}
           onKeyDown={(e) => handleKeyDown(e, 'month')}
@@ -237,14 +239,14 @@ export default function FreeDateInput({
             padding: '6px 2px',
             outline: 'none',
           }}
-          title="Month (1-12)"
+          title={t('date.monthTitle')}
         />
         <span style={{ color: '#5b7298', fontWeight: 600, userSelect: 'none' }}>/</span>
         <input
           ref={yearRef}
           type="text"
           inputMode="numeric"
-          placeholder="Year (YYYY)"
+          placeholder={t('date.yearPlaceholder')}
           value={year}
           onChange={handleYearChange}
           onKeyDown={(e) => handleKeyDown(e, 'year')}
@@ -260,7 +262,7 @@ export default function FreeDateInput({
             padding: '6px 2px',
             outline: 'none',
           }}
-          title="Year (e.g. 2026)"
+          title={t('date.yearTitle')}
         />
 
         <button
@@ -280,7 +282,7 @@ export default function FreeDateInput({
             justifyContent: 'center',
             transition: 'background 0.2s',
           }}
-          title="Pick date from visual calendar"
+          title={t('date.pickCalendar')}
         >
           📅
         </button>

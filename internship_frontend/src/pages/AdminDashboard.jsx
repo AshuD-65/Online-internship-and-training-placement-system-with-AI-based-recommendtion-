@@ -1,31 +1,28 @@
 import React, { useState, useEffect } from 'react'
 import Navbar from '../components/Navbar'
 import api from '../api/client'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function AdminDashboard() {
+  const { lang, t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('organizations')
   const [loading, setLoading] = useState(true)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
 
-  // Platform Data
   const [organizations, setOrganizations] = useState([])
   const [coordinators, setCoordinators] = useState([])
   const [users, setUsers] = useState([])
   const [skills, setSkills] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
 
-  // Filters & Search
   const [orgFilter, setOrgFilter] = useState('all')
   const [userRoleFilter, setUserRoleFilter] = useState('all')
   const [userSearch, setUserSearch] = useState('')
 
-  // Modals
   const [showOrgModal, setShowOrgModal] = useState(false)
   const [showSkillModal, setShowSkillModal] = useState(false)
   const [showBroadcastModal, setShowBroadcastModal] = useState(false)
   const [selectedUserForPassword, setSelectedUserForPassword] = useState(null)
-
-  // Form States
 
   const [orgForm, setOrgForm] = useState({
     organization_name: '',
@@ -64,21 +61,11 @@ export default function AdminDashboard() {
         api.get('/platform/audit-logs/'),
       ])
 
-      if (orgRes.status === 'fulfilled') {
-        setOrganizations(orgRes.value.data.organizations || orgRes.value.data || [])
-      }
-      if (coordRes.status === 'fulfilled') {
-        setCoordinators(coordRes.value.data.coordinators || coordRes.value.data || [])
-      }
-      if (userRes.status === 'fulfilled') {
-        setUsers(userRes.value.data.users || userRes.value.data || [])
-      }
-      if (skillRes.status === 'fulfilled') {
-        setSkills(skillRes.value.data.skills || skillRes.value.data || [])
-      }
-      if (logRes.status === 'fulfilled') {
-        setAuditLogs(logRes.value.data.audit_logs || logRes.value.data || [])
-      }
+      if (orgRes.status === 'fulfilled') setOrganizations(orgRes.value.data.organizations || orgRes.value.data || [])
+      if (coordRes.status === 'fulfilled') setCoordinators(coordRes.value.data.coordinators || coordRes.value.data || [])
+      if (userRes.status === 'fulfilled') setUsers(userRes.value.data.users || userRes.value.data || [])
+      if (skillRes.status === 'fulfilled') setSkills(skillRes.value.data.skills || skillRes.value.data || [])
+      if (logRes.status === 'fulfilled') setAuditLogs(logRes.value.data.audit_logs || logRes.value.data || [])
     } catch (err) {
       console.error('Failed to load admin platform data', err)
     } finally {
@@ -91,24 +78,22 @@ export default function AdminDashboard() {
     setTimeout(() => setFeedback({ type: '', message: '' }), 5000)
   }
 
-  // 1. Organization Approval
   const handleOrgApproval = async (orgId, status) => {
     try {
       await api.patch(`/platform/organizations/${orgId}/approval/`, { approval_status: status })
-      showNotice('success', `Organization has been ${status}!`)
+      showNotice('success', t('adm.orgStatusNotice', { status: translateStatus(status) }))
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', 'Approval action failed: ' + (err.response?.data?.error || err.message))
+      showNotice('error', t('adm.approvalFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
-  // 3. Create Direct Organization & Admin
   const handleCreateOrganization = async (e) => {
     e.preventDefault()
     setSubmitting(true)
     try {
       await api.post('/platform/organizations/create/', orgForm)
-      showNotice('success', `Organization '${orgForm.organization_name}' created and authorized!`)
+      showNotice('success', t('adm.orgCreatedNotice', { name: orgForm.organization_name }))
       setShowOrgModal(false)
       setOrgForm({
         organization_name: '',
@@ -124,60 +109,56 @@ export default function AdminDashboard() {
       })
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', 'Failed to create organization: ' + (err.response?.data?.error || err.message))
+      showNotice('error', t('adm.orgCreateFail', { detail: err.response?.data?.error || err.message }))
     } finally {
       setSubmitting(false)
     }
   }
 
-  // 4. Create Skill
   const handleCreateSkill = async (e) => {
     e.preventDefault()
     if (!newSkillName.trim()) return
     setSubmitting(true)
     try {
       await api.post('/platform/skills/create/', { skill_name: newSkillName.trim() })
-      showNotice('success', `Skill '${newSkillName.trim()}' added to taxonomy!`)
+      showNotice('success', t('adm.skillCreatedNotice', { name: newSkillName.trim() }))
       setNewSkillName('')
       setShowSkillModal(false)
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', 'Failed to add skill: ' + (err.response?.data?.error || err.message))
+      showNotice('error', t('adm.skillCreateFail', { detail: err.response?.data?.error || err.message }))
     } finally {
       setSubmitting(false)
     }
   }
 
-  // 5. Delete Skill
   const handleDeleteSkill = async (skillId, skillName) => {
-    if (!window.confirm(`Are you sure you want to remove '${skillName}' from the skills taxonomy?`)) return
+    if (!window.confirm(t('adm.confirmDeleteSkill', { name: skillName }))) return
     try {
       await api.delete(`/platform/skills/${skillId}/`)
-      showNotice('success', `Skill '${skillName}' removed!`)
+      showNotice('success', t('adm.skillRemovedNotice', { name: skillName }))
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', 'Failed to remove skill: ' + (err.response?.data?.error || err.message))
+      showNotice('error', t('adm.skillRemoveFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
-  // 6. Broadcast Announcement
   const handleBroadcast = async (e) => {
     e.preventDefault()
     setSubmitting(true)
     try {
       const res = await api.post('/platform/broadcast/', broadcastForm)
-      showNotice('success', res.data.message || 'Broadcast announcement delivered!')
+      showNotice('success', res.data.message || t('adm.broadcastSent'))
       setShowBroadcastModal(false)
       setBroadcastForm({ title: '', message: '', target_role: 'all' })
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', 'Failed to broadcast announcement: ' + (err.response?.data?.error || err.message))
+      showNotice('error', t('adm.broadcastFail', { detail: err.response?.data?.error || err.message }))
     } finally {
       setSubmitting(false)
     }
   }
 
-  // 7. Reset User Password
   const handleResetPassword = async (e) => {
     e.preventDefault()
     if (!selectedUserForPassword || !newPassword) return
@@ -186,18 +167,17 @@ export default function AdminDashboard() {
       await api.post(`/platform/users/${selectedUserForPassword.user_id}/reset-password/`, {
         new_password: newPassword,
       })
-      showNotice('success', `Password for ${selectedUserForPassword.email} reset successfully!`)
+      showNotice('success', t('adm.passResetSuccess', { email: selectedUserForPassword.email }))
       setSelectedUserForPassword(null)
       setNewPassword('')
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', 'Failed to reset password: ' + (err.response?.data?.error || err.message))
+      showNotice('error', t('adm.passResetFail', { detail: err.response?.data?.error || err.message }))
     } finally {
       setSubmitting(false)
     }
   }
 
-  // Filtered Lists
   const pendingOrgs = organizations.filter((o) => o.approval_status === 'pending').length
 
   const filteredOrgs = organizations.filter((org) => {
@@ -219,16 +199,12 @@ export default function AdminDashboard() {
       <Navbar />
 
       <div className="dashboard-content">
-        {/* Hero Section */}
         <header className="dashboard-hero">
           <div className="dash-hero-info">
-            <span className="dash-badge">Platform Administrator</span>
-            <h1>System Governance & Operations</h1>
-            <p className="dash-sub">
-              Manage participating organizations, review university coordinators, govern user accounts, and oversee system taxonomies.
-            </p>
+            <span className="dash-badge">{t('adm.badge')}</span>
+            <h1>{t('adm.title')}</h1>
+            <p className="dash-sub">{t('adm.subtitle')}</p>
 
-            {/* Quick Action Buttons */}
             <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -236,7 +212,7 @@ export default function AdminDashboard() {
                 style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', border: 'none' }}
                 onClick={() => setShowOrgModal(true)}
               >
-                🏢 + Provision Company
+                {t('adm.provisionBtn')}
               </button>
               <button
                 type="button"
@@ -244,7 +220,7 @@ export default function AdminDashboard() {
                 style={{ background: '#1e293b', color: '#cbd5e1', border: '1px solid #334155' }}
                 onClick={() => setShowSkillModal(true)}
               >
-                💡 + Add Skill
+                {t('adm.addSkillBtn')}
               </button>
               <button
                 type="button"
@@ -252,39 +228,37 @@ export default function AdminDashboard() {
                 style={{ background: '#1e293b', color: '#f59e0b', border: '1px solid #78350f' }}
                 onClick={() => setShowBroadcastModal(true)}
               >
-                📢 Broadcast Announcement
+                {t('adm.broadcastBtn')}
               </button>
             </div>
           </div>
 
-          {/* Metric Stats */}
           <div className="dash-stats-grid">
             <div className="dash-stat-box">
-              <span className="stat-label">Pending Approvals</span>
+              <span className="stat-label">{t('adm.statPending')}</span>
               <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#f59e0b' : '#38bdf8' }}>
                 {pendingOrgs}
               </strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Coordinators</span>
+              <span className="stat-label">{t('adm.statCoords')}</span>
               <strong className="stat-value">{coordinators.length}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Total Users</span>
+              <span className="stat-label">{t('adm.statUsers')}</span>
               <strong className="stat-value">{users.length}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">AI Skills</span>
+              <span className="stat-label">{t('adm.statSkills')}</span>
               <strong className="stat-value">{skills.length}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Audit Logs</span>
+              <span className="stat-label">{t('adm.statLogs')}</span>
               <strong className="stat-value">{auditLogs.length}</strong>
             </div>
           </div>
         </header>
 
-        {/* Feedback Alert Banner */}
         {feedback.message && (
           <div
             style={{
@@ -302,37 +276,36 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Navigation Tabs */}
         <div className="dash-tabs">
           <button
             className={`dash-tab ${activeTab === 'organizations' ? 'active' : ''}`}
             onClick={() => setActiveTab('organizations')}
           >
-            🏢 Organizations ({organizations.length})
+            {t('adm.tabOrgs', { count: organizations.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'coordinators' ? 'active' : ''}`}
             onClick={() => setActiveTab('coordinators')}
           >
-            🎓 University Coordinators ({coordinators.length})
+            {t('adm.tabCoords', { count: coordinators.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'users' ? 'active' : ''}`}
             onClick={() => setActiveTab('users')}
           >
-            👥 Platform Users ({users.length})
+            {t('adm.tabUsers', { count: users.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'skills' ? 'active' : ''}`}
             onClick={() => setActiveTab('skills')}
           >
-            💡 AI Skills Taxonomy ({skills.length})
+            {t('adm.tabSkills', { count: skills.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'logs' ? 'active' : ''}`}
             onClick={() => setActiveTab('logs')}
           >
-            📜 Audit Trail ({auditLogs.length})
+            {t('adm.tabLogs', { count: auditLogs.length })}
           </button>
         </div>
 
@@ -341,8 +314,8 @@ export default function AdminDashboard() {
           <section className="dash-section">
             <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <h2>Participating Organizations</h2>
-                <p className="section-desc">Review and approve company profiles authorized to recruit interns.</p>
+                <h2>{t('adm.orgsTitle')}</h2>
+                <p className="section-desc">{t('adm.orgsDesc')}</p>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <select
@@ -356,10 +329,10 @@ export default function AdminDashboard() {
                     color: '#e2e8f0',
                   }}
                 >
-                  <option value="all">All Statuses ({organizations.length})</option>
-                  <option value="pending">Pending Review ({pendingOrgs})</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
+                  <option value="all">{t('adm.filterAllOrgs', { count: organizations.length })}</option>
+                  <option value="pending">{t('adm.filterPendingOrgs', { count: pendingOrgs })}</option>
+                  <option value="approved">{t('adm.filterApprovedOrgs')}</option>
+                  <option value="rejected">{t('adm.filterRejectedOrgs')}</option>
                 </select>
                 <button
                   type="button"
@@ -367,28 +340,28 @@ export default function AdminDashboard() {
                   style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '8px 14px' }}
                   onClick={() => setShowOrgModal(true)}
                 >
-                  + New Organization
+                  {t('adm.newOrgBtn')}
                 </button>
               </div>
             </div>
 
             {loading ? (
-              <p className="loading-text">Loading organizations...</p>
+              <p className="loading-text">{t('adm.loadingOrgs')}</p>
             ) : filteredOrgs.length === 0 ? (
               <div className="empty-state-box">
-                <p>No organizations match the selected criteria.</p>
+                <p>{t('adm.noOrgsMatch')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Organization</th>
-                      <th>Contact Email</th>
-                      <th>Location</th>
-                      <th>Approval Status</th>
-                      <th>Registered</th>
-                      <th>Actions</th>
+                      <th>{t('adm.colOrg')}</th>
+                      <th>{t('adm.colEmail')}</th>
+                      <th>{t('adm.colLocation')}</th>
+                      <th>{t('adm.colApproval')}</th>
+                      <th>{t('adm.colRegistered')}</th>
+                      <th>{t('adm.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -396,16 +369,16 @@ export default function AdminDashboard() {
                       <tr key={org.organization_id}>
                         <td>
                           <strong>{org.organization_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8899b8' }}>{org.website || 'No website'}</div>
+                          <div style={{ fontSize: '11px', color: '#8899b8' }}>{org.website || t('adm.noWebsite')}</div>
                         </td>
                         <td>{org.email}</td>
-                        <td>{org.address || 'N/A'}</td>
+                        <td>{org.address || t('common.na')}</td>
                         <td>
                           <span className={`status-badge status-${org.approval_status}`}>
-                            {org.approval_status.toUpperCase()}
+                            {translateStatus(org.approval_status)}
                           </span>
                         </td>
-                        <td><small>{new Date(org.created_at).toLocaleDateString()}</small></td>
+                        <td><small>{new Date(org.created_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined)}</small></td>
                         <td>
                           <div style={{ display: 'flex', gap: '6px' }}>
                             {org.approval_status !== 'approved' && (
@@ -413,7 +386,7 @@ export default function AdminDashboard() {
                                 onClick={() => handleOrgApproval(org.organization_id, 'approved')}
                                 className="btn-sm btn-accept"
                               >
-                                Approve
+                                {t('adm.approve')}
                               </button>
                             )}
                             {org.approval_status !== 'rejected' && (
@@ -421,7 +394,7 @@ export default function AdminDashboard() {
                                 onClick={() => handleOrgApproval(org.organization_id, 'rejected')}
                                 className="btn-sm btn-reject"
                               >
-                                Reject
+                                {t('adm.reject')}
                               </button>
                             )}
                           </div>
@@ -440,42 +413,42 @@ export default function AdminDashboard() {
           <section className="dash-section">
             <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <h2>University Coordinators</h2>
-                <p className="section-desc">Institution representatives responsible for verifying students for academic internship placements.</p>
+                <h2>{t('adm.coordsTitle')}</h2>
+                <p className="section-desc">{t('adm.coordsDesc')}</p>
               </div>
             </div>
 
             {coordinators.length === 0 ? (
               <div className="empty-state-box">
-                <p>No University Coordinators registered yet.</p>
+                <p>{t('adm.noCoords')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Coordinator ID</th>
-                      <th>University Name</th>
-                      <th>Department</th>
-                      <th>Coordinator Name</th>
-                      <th>Official Email</th>
-                      <th>Phone</th>
-                      <th>Verifications Handled</th>
-                      <th>Actions</th>
+                      <th>{t('adm.colCoordId')}</th>
+                      <th>{t('adm.colUniName')}</th>
+                      <th>{t('adm.colDept')}</th>
+                      <th>{t('adm.colCoordName')}</th>
+                      <th>{t('adm.colOfficialEmail')}</th>
+                      <th>{t('adm.colPhone')}</th>
+                      <th>{t('adm.colVerifs')}</th>
+                      <th>{t('adm.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {coordinators.map((c) => (
                       <tr key={c.coordinator_id}>
                         <td><code>{c.staff_id || '—'}</code></td>
-                        <td><strong>{c.university_name}</strong></td>
-                        <td>{c.department || 'General / Academic'}</td>
+                        <td><strong>{translateUniversity(c.university_name)}</strong></td>
+                        <td>{c.department ? translateDepartment(c.department) : t('coord.generalStudies')}</td>
                         <td>{c.first_name} {c.last_name}</td>
                         <td>{c.email}</td>
-                        <td>{c.phone_number || 'N/A'}</td>
+                        <td>{c.phone_number || t('common.na')}</td>
                         <td>
                           <span className="role-pill-sm" style={{ background: '#1e293b', color: '#38bdf8' }}>
-                            {c.verifications_count} requests
+                            {t('adm.requestsCount', { count: c.verifications_count })}
                           </span>
                         </td>
                         <td>
@@ -484,7 +457,7 @@ export default function AdminDashboard() {
                             style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd' }}
                             onClick={() => setSelectedUserForPassword({ user_id: c.user_id, email: c.email })}
                           >
-                            Reset Password
+                            {t('adm.resetPassword')}
                           </button>
                         </td>
                       </tr>
@@ -501,15 +474,14 @@ export default function AdminDashboard() {
           <section className="dash-section">
             <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h2>System User Directory</h2>
-                <p className="section-desc">All user accounts across Candidates, Company Admins, Advisors, Coordinators, and Platform Admins.</p>
+                <h2>{t('adm.usersTitle')}</h2>
+                <p className="section-desc">{t('adm.usersDesc')}</p>
               </div>
 
-              {/* Filters */}
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                 <input
                   type="text"
-                  placeholder="Search user or email..."
+                  placeholder={t('adm.searchUserPh')}
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   style={{
@@ -532,32 +504,32 @@ export default function AdminDashboard() {
                     color: '#e2e8f0',
                   }}
                 >
-                  <option value="all">All Roles ({users.length})</option>
-                  <option value="Candidate">Candidates</option>
-                  <option value="Company Admin">Company Admins</option>
-                  <option value="Company Advisor">Company Advisors</option>
-                  <option value="University Coordinator">University Coordinators</option>
-                  <option value="Platform Admin">Platform Admins</option>
+                  <option value="all">{t('adm.allRoles', { count: users.length })}</option>
+                  <option value="Candidate">{t('adm.roleCandidates')}</option>
+                  <option value="Company Admin">{t('adm.roleCompanyAdmins')}</option>
+                  <option value="Company Advisor">{t('adm.roleAdvisors')}</option>
+                  <option value="University Coordinator">{t('adm.roleCoords')}</option>
+                  <option value="Platform Admin">{t('adm.rolePlatformAdmins')}</option>
                 </select>
               </div>
             </div>
 
             {filteredUsers.length === 0 ? (
               <div className="empty-state-box">
-                <p>No users matching the filters.</p>
+                <p>{t('adm.noUsersMatch')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>User ID</th>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Phone</th>
-                      <th>Assigned Role</th>
-                      <th>Created Date</th>
-                      <th>Actions</th>
+                      <th>{t('adm.colUserId')}</th>
+                      <th>{t('adm.colName')}</th>
+                      <th>{t('adm.colUserEmail')}</th>
+                      <th>{t('adm.colPhone')}</th>
+                      <th>{t('adm.colUserRole')}</th>
+                      <th>{t('adm.colCreated')}</th>
+                      <th>{t('adm.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -566,20 +538,20 @@ export default function AdminDashboard() {
                         <td>#{u.user_id}</td>
                         <td><strong>{u.first_name} {u.last_name}</strong></td>
                         <td>{u.email}</td>
-                        <td>{u.phone_number || 'N/A'}</td>
+                        <td>{u.phone_number || t('common.na')}</td>
                         <td>
                           <span className="role-pill-sm">
-                            {u.role?.role_name || u.role || 'User'}
+                            {translateRole(u.role?.role_name || u.role || 'User')}
                           </span>
                         </td>
-                        <td><small>{new Date(u.created_at).toLocaleDateString()}</small></td>
+                        <td><small>{new Date(u.created_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined)}</small></td>
                         <td>
                           <button
                             className="btn-sm"
                             style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd' }}
                             onClick={() => setSelectedUserForPassword({ user_id: u.user_id, email: u.email })}
                           >
-                            Reset Password
+                            {t('adm.resetPassword')}
                           </button>
                         </td>
                       </tr>
@@ -591,13 +563,13 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Tab 4: AI Skills & Taxonomy */}
+        {/* Tab 4: AI Skills */}
         {activeTab === 'skills' && (
           <section className="dash-section">
             <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <h2>AI Skill Taxonomy & Knowledge Base</h2>
-                <p className="section-desc">Skills indexed by the AI matching engine to calculate suitability scores for candidates and positions.</p>
+                <h2>{t('adm.skillsTitle')}</h2>
+                <p className="section-desc">{t('adm.skillsDesc')}</p>
               </div>
               <button
                 type="button"
@@ -605,13 +577,13 @@ export default function AdminDashboard() {
                 style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '8px 14px' }}
                 onClick={() => setShowSkillModal(true)}
               >
-                + Add Skill
+                {t('cand.addSkillBtn')}
               </button>
             </div>
 
             {skills.length === 0 ? (
               <div className="empty-state-box">
-                <p>No skills recorded in taxonomy.</p>
+                <p>{t('adm.noSkills')}</p>
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '14px', marginTop: '16px' }}>
@@ -631,14 +603,14 @@ export default function AdminDashboard() {
                     <div>
                       <strong style={{ color: '#f1f5f9', display: 'block' }}>{s.skill_name}</strong>
                       <span style={{ fontSize: '11px', color: '#64748b' }}>
-                        {s.usage_count} linked associations
+                        {t('adm.linkedAssoc', { count: s.usage_count })}
                       </span>
                     </div>
                     {s.usage_count === 0 && (
                       <button
                         type="button"
                         onClick={() => handleDeleteSkill(s.skill_id, s.skill_name)}
-                        title="Delete unused skill"
+                        title={t('adm.deleteUnusedSkill')}
                         style={{
                           background: 'transparent',
                           border: 'none',
@@ -662,35 +634,35 @@ export default function AdminDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>Security & Compliance Audit Trail</h2>
-                <p className="section-desc">Immutable history of user logins, approvals, evaluations, certificates, and system updates.</p>
+                <h2>{t('adm.logsTitle')}</h2>
+                <p className="section-desc">{t('adm.logsDesc')}</p>
               </div>
             </div>
 
             {auditLogs.length === 0 ? (
               <div className="empty-state-box">
-                <p>No audit logs recorded yet.</p>
+                <p>{t('adm.noLogs')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Timestamp</th>
-                      <th>Action</th>
-                      <th>Entity</th>
-                      <th>Details</th>
-                      <th>Origin IP</th>
+                      <th>{t('adm.colTime')}</th>
+                      <th>{t('adm.colAction')}</th>
+                      <th>{t('adm.colEntity')}</th>
+                      <th>{t('adm.colDetails')}</th>
+                      <th>{t('adm.colIp')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {auditLogs.map((log) => (
                       <tr key={log.audit_id}>
-                        <td><small>{new Date(log.created_at).toLocaleString()}</small></td>
+                        <td><small>{new Date(log.created_at).toLocaleString(lang === 'am' ? 'am-ET' : undefined)}</small></td>
                         <td>
                           <span className="log-action-tag">{log.action}</span>
                         </td>
-                        <td>{log.entity_type ? `${log.entity_type} #${log.entity_id || ''}` : 'System'}</td>
+                        <td>{log.entity_type ? `${log.entity_type} #${log.entity_id || ''}` : t('adm.systemEntity')}</td>
                         <td style={{ maxWidth: '320px', fontSize: '12px' }}>{log.details}</td>
                         <td><code>{log.ip_address || '127.0.0.1'}</code></td>
                       </tr>
@@ -703,41 +675,40 @@ export default function AdminDashboard() {
         )}
       </div>
 
-      {/* MODAL 2: Provision Company & Admin */}
       {showOrgModal && (
         <div className="modal-backdrop">
           <div className="modal-card modal-wide">
-            <h3>Directly Provision Organization</h3>
-            <p className="modal-sub">Create and automatically approve a corporate employer and its primary administrator account.</p>
+            <h3>{t('adm.provTitle')}</h3>
+            <p className="modal-sub">{t('adm.provSub')}</p>
 
             <form onSubmit={handleCreateOrganization}>
-              <h4 style={{ color: '#93c5fd', margin: '14px 0 8px', fontSize: '14px' }}>🏢 Organization Details</h4>
+              <h4 style={{ color: '#93c5fd', margin: '14px 0 8px', fontSize: '14px' }}>{t('adm.orgDetails')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-field">
-                  <label>Organization Name</label>
+                  <label>{t('adm.orgName')}</label>
                   <input
                     type="text"
                     required
                     value={orgForm.organization_name}
                     onChange={(e) => setOrgForm({ ...orgForm, organization_name: e.target.value })}
-                    placeholder="e.g. Ethio Telecom"
+                    placeholder={t('adm.orgNamePh')}
                   />
                 </div>
                 <div className="form-field">
-                  <label>Organization Email</label>
+                  <label>{t('adm.orgEmail')}</label>
                   <input
                     type="email"
                     required
                     value={orgForm.org_email}
                     onChange={(e) => setOrgForm({ ...orgForm, org_email: e.target.value })}
-                    placeholder="info@ethiotelecom.et"
+                    placeholder={t('adm.orgEmailPh')}
                   />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '10px' }}>
                 <div className="form-field">
-                  <label>Website</label>
+                  <label>{t('adm.website')}</label>
                   <input
                     type="text"
                     value={orgForm.website}
@@ -746,7 +717,7 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div className="form-field">
-                  <label>Phone</label>
+                  <label>{t('adm.phone')}</label>
                   <input
                     type="text"
                     value={orgForm.phone}
@@ -757,42 +728,42 @@ export default function AdminDashboard() {
               </div>
 
               <div className="form-field" style={{ marginTop: '10px' }}>
-                <label>Office Address</label>
+                <label>{t('adm.officeAddress')}</label>
                 <input
                   type="text"
                   value={orgForm.address}
                   onChange={(e) => setOrgForm({ ...orgForm, address: e.target.value })}
-                  placeholder="Bole Sub-city, Addis Ababa"
+                  placeholder={t('adm.officeAddressPh')}
                 />
               </div>
 
-              <h4 style={{ color: '#93c5fd', margin: '20px 0 8px', fontSize: '14px' }}>👤 Company Admin Account</h4>
+              <h4 style={{ color: '#93c5fd', margin: '20px 0 8px', fontSize: '14px' }}>{t('adm.adminAccount')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-field">
-                  <label>Admin First Name</label>
+                  <label>{t('adm.adminFirst')}</label>
                   <input
                     type="text"
                     required
                     value={orgForm.admin_first_name}
                     onChange={(e) => setOrgForm({ ...orgForm, admin_first_name: e.target.value })}
-                    placeholder="First name"
+                    placeholder={t('comp.advFirstName')}
                   />
                 </div>
                 <div className="form-field">
-                  <label>Admin Last Name</label>
+                  <label>{t('adm.adminLast')}</label>
                   <input
                     type="text"
                     required
                     value={orgForm.admin_last_name}
                     onChange={(e) => setOrgForm({ ...orgForm, admin_last_name: e.target.value })}
-                    placeholder="Last name"
+                    placeholder={t('comp.advLastName')}
                   />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '10px' }}>
                 <div className="form-field">
-                  <label>Admin Login Email</label>
+                  <label>{t('adm.adminEmail')}</label>
                   <input
                     type="email"
                     required
@@ -802,13 +773,13 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div className="form-field">
-                  <label>Admin Password</label>
+                  <label>{t('adm.adminPass')}</label>
                   <input
                     type="password"
                     required
                     value={orgForm.admin_password}
                     onChange={(e) => setOrgForm({ ...orgForm, admin_password: e.target.value })}
-                    placeholder="Temporary password"
+                    placeholder={t('adm.tempPassPh')}
                   />
                 </div>
               </div>
@@ -820,7 +791,7 @@ export default function AdminDashboard() {
                   style={{ background: '#334155', color: '#fff', border: 'none' }}
                   onClick={() => setShowOrgModal(false)}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -828,7 +799,7 @@ export default function AdminDashboard() {
                   className="action-btn"
                   style={{ background: '#10b981', color: '#fff', border: 'none' }}
                 >
-                  {submitting ? 'Provisioning...' : 'Provision & Authorize ↗'}
+                  {submitting ? t('adm.provisioning') : t('adm.provisionConfirm')}
                 </button>
               </div>
             </form>
@@ -836,23 +807,22 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* MODAL 3: Add Skill */}
       {showSkillModal && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>Add AI Taxonomy Skill</h3>
-            <p className="modal-sub">Expand the recommendation engine vocabulary with new industry skills.</p>
+            <h3>{t('adm.skillModalTitle')}</h3>
+            <p className="modal-sub">{t('adm.skillModalSub')}</p>
 
             <form onSubmit={handleCreateSkill}>
               <div className="form-field">
-                <label>Skill Name</label>
+                <label>{t('adm.skillNameLabel')}</label>
                 <input
                   type="text"
                   required
                   autoFocus
                   value={newSkillName}
                   onChange={(e) => setNewSkillName(e.target.value)}
-                  placeholder="e.g. Cloud Computing, Kubernetes, Flutter"
+                  placeholder={t('adm.skillNamePh')}
                 />
               </div>
 
@@ -863,7 +833,7 @@ export default function AdminDashboard() {
                   style={{ background: '#334155', color: '#fff', border: 'none' }}
                   onClick={() => setShowSkillModal(false)}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -871,7 +841,7 @@ export default function AdminDashboard() {
                   className="action-btn"
                   style={{ background: '#3b82f6', color: '#fff', border: 'none' }}
                 >
-                  {submitting ? 'Adding...' : 'Add Skill'}
+                  {submitting ? t('adm.adding') : t('adm.addSkillConfirm')}
                 </button>
               </div>
             </form>
@@ -879,48 +849,47 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* MODAL 4: Broadcast Announcement */}
       {showBroadcastModal && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>📢 Broadcast Platform Announcement</h3>
-            <p className="modal-sub">Send a system-wide or role-targeted notification to active users.</p>
+            <h3>{t('adm.broadcastTitle')}</h3>
+            <p className="modal-sub">{t('adm.broadcastSub')}</p>
 
             <form onSubmit={handleBroadcast}>
               <div className="form-field">
-                <label>Target Audience</label>
+                <label>{t('adm.targetAudience')}</label>
                 <select
                   value={broadcastForm.target_role}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, target_role: e.target.value })}
                   style={{ width: '100%', padding: '10px', borderRadius: '6px', background: '#131b2e', border: '1px solid #243354', color: '#fff' }}
                 >
-                  <option value="all">Everyone (All Platform Users)</option>
-                  <option value="Candidate">All Candidates / Students</option>
-                  <option value="Company Admin">All Company Admins</option>
-                  <option value="University Coordinator">All University Coordinators</option>
-                  <option value="Company Advisor">All Company Advisors</option>
+                  <option value="all">{t('adm.audAll')}</option>
+                  <option value="Candidate">{t('adm.audCand')}</option>
+                  <option value="Company Admin">{t('adm.audComp')}</option>
+                  <option value="University Coordinator">{t('adm.audCoord')}</option>
+                  <option value="Company Advisor">{t('adm.audAdv')}</option>
                 </select>
               </div>
 
               <div className="form-field" style={{ marginTop: '12px' }}>
-                <label>Announcement Title</label>
+                <label>{t('adm.annTitle')}</label>
                 <input
                   type="text"
                   required
                   value={broadcastForm.title}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })}
-                  placeholder="e.g. Summer Internship Placement Window Open"
+                  placeholder={t('adm.annTitlePh')}
                 />
               </div>
 
               <div className="form-field" style={{ marginTop: '12px' }}>
-                <label>Message Content</label>
+                <label>{t('adm.annMsg')}</label>
                 <textarea
                   required
                   rows="4"
                   value={broadcastForm.message}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, message: e.target.value })}
-                  placeholder="Provide important details, guidelines, or deadlines..."
+                  placeholder={t('adm.annMsgPh')}
                   style={{ width: '100%', padding: '10px', borderRadius: '6px', background: '#131b2e', border: '1px solid #243354', color: '#fff' }}
                 />
               </div>
@@ -932,7 +901,7 @@ export default function AdminDashboard() {
                   style={{ background: '#334155', color: '#fff', border: 'none' }}
                   onClick={() => setShowBroadcastModal(false)}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -940,7 +909,7 @@ export default function AdminDashboard() {
                   className="action-btn"
                   style={{ background: '#f59e0b', color: '#fff', border: 'none' }}
                 >
-                  {submitting ? 'Sending...' : 'Send Broadcast 📢'}
+                  {submitting ? t('adm.sending') : t('adm.sendBroadcast')}
                 </button>
               </div>
             </form>
@@ -948,25 +917,24 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* MODAL 5: Reset Password */}
       {selectedUserForPassword && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>Reset User Password</h3>
+            <h3>{t('adm.resetModalTitle')}</h3>
             <p className="modal-sub">
-              Setting a new secure password for <strong>{selectedUserForPassword.email}</strong>.
+              {t('adm.resetModalSub', { email: selectedUserForPassword.email })}
             </p>
 
             <form onSubmit={handleResetPassword}>
               <div className="form-field">
-                <label>New Password</label>
+                <label>{t('adm.newPassLabel')}</label>
                 <input
                   type="password"
                   required
                   autoFocus
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password (min. 6 characters)"
+                  placeholder={t('adm.newPassPh')}
                 />
               </div>
 
@@ -980,7 +948,7 @@ export default function AdminDashboard() {
                     setNewPassword('')
                   }}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -988,7 +956,7 @@ export default function AdminDashboard() {
                   className="action-btn"
                   style={{ background: '#3b82f6', color: '#fff', border: 'none' }}
                 >
-                  {submitting ? 'Resetting...' : 'Update Password'}
+                  {submitting ? t('adm.resetting') : t('adm.updatePassBtn')}
                 </button>
               </div>
             </form>

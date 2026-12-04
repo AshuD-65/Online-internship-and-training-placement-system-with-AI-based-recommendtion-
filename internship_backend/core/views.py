@@ -3109,64 +3109,35 @@ def _send_reset_email(recipient_email, code):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def password_reset_request(request):
-    channel = request.data.get('channel')
-    destination = (request.data.get('destination') or '').strip()
-    if channel not in ('email', 'phone') or not destination:
-        return Response({'error': 'Choose email or phone and provide the account contact.'}, status=status.HTTP_400_BAD_REQUEST)
-    user = Users.objects.filter(email__iexact=destination).first() if channel == 'email' else Users.objects.filter(phone_number=destination).first()
+    channel = request.data.get('channel') or 'email'
+    destination = (request.data.get('destination') or request.data.get('email') or '').strip()
+    if channel != 'email' or not destination:
+        return Response({'error': 'Provide the account email address.'}, status=status.HTTP_400_BAD_REQUEST)
+    user = Users.objects.filter(email__iexact=destination).first()
     if not user:
-        return Response({'error': 'No account uses that contact.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({'error': 'No account uses that email address.'}, status=status.HTTP_404_NOT_FOUND)
     if cache.get(f'password_reset_cooldown:{user.user_id}'):
         return Response({'error': 'A reset code was sent recently. Wait a minute before requesting another.'}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     code = f'{secrets.randbelow(1000000):06d}'
     cache.set(f'password_reset:{user.user_id}', code, timeout=600)
     cache.set(f'password_reset_cooldown:{user.user_id}', True, timeout=60)
-    if channel == 'email':
-        try:
-            _send_reset_email(user.email, code)
-        except Exception as exc:
-            cache.delete(f'password_reset:{user.user_id}')
-            cache.delete(f'password_reset_cooldown:{user.user_id}')
-            return Response({'error': f'Could not send reset email: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
-    else:
-        api_key = os.getenv('TEXTBEE_API_KEY', '').strip()
-        if not api_key:
-            cache.delete(f'password_reset:{user.user_id}')
-            return Response({'error': 'SMS password reset is not configured. Set TEXTBEE_API_KEY in internship_backend/.env.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        import json
-        import urllib.request
-        phone_digits = re.sub(r'\D', '', destination)
-        country_code = os.getenv('PHONE_COUNTRY_CODE', '+251').strip()
-        if destination.strip().startswith('+'):
-            recipient = '+' + phone_digits
-        elif destination.strip().startswith('00'):
-            recipient = '+' + phone_digits[2:]
-        elif phone_digits.startswith('0'):
-            recipient = country_code.rstrip('0') + phone_digits[1:]
-        else:
-            recipient = '+' + phone_digits
-        api_base = os.getenv('TEXTBEE_API_BASE_URL', 'https://api.textbee.dev/api/v1').rstrip('/')
-        body = json.dumps({'recipients': [recipient], 'message': f'Your InternConnect password reset code is {code}. It expires in 10 minutes.'}).encode('utf-8')
-        req = urllib.request.Request(f'{api_base}/gateway/send-sms', data=body, headers={'x-api-key': api_key, 'Content-Type': 'application/json'}, method='POST')
-        try:
-            with urllib.request.urlopen(req, timeout=15) as response:
-                response_data = json.loads(response.read().decode('utf-8'))
-                if not response_data.get('data', {}).get('success', False):
-                    raise ValueError('TextBee did not accept the SMS.')
-        except Exception:
-            cache.delete(f'password_reset:{user.user_id}')
-            return Response({'error': 'TextBee could not send the SMS. Check the API key, default device connection, account status, and phone format.'}, status=status.HTTP_502_BAD_GATEWAY)
-    return Response({'message': f'Reset code sent by {channel}.'})
+    try:
+        _send_reset_email(user.email, code)
+    except Exception as exc:
+        cache.delete(f'password_reset:{user.user_id}')
+        cache.delete(f'password_reset_cooldown:{user.user_id}')
+        return Response({'error': f'Could not send reset email: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response({'message': 'Reset code sent to your email.'})
 
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def password_reset_confirm(request):
-    destination = (request.data.get('destination') or '').strip()
-    channel = request.data.get('channel')
+    destination = (request.data.get('destination') or request.data.get('email') or '').strip()
+    channel = request.data.get('channel') or 'email'
     code = request.data.get('code', '').strip()
     password = request.data.get('password', '')
-    user = Users.objects.filter(email__iexact=destination).first() if channel == 'email' else Users.objects.filter(phone_number=destination).first()
+    user = Users.objects.filter(email__iexact=destination).first() if channel == 'email' else None
     if not user or not code or cache.get(f'password_reset:{user.user_id}') != code:
         if user:
             attempts_key = f'password_reset_attempts:{user.user_id}'

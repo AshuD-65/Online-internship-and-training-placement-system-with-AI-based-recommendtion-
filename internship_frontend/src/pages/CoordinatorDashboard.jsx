@@ -2,22 +2,21 @@ import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import api from '../api/client'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function CoordinatorDashboard() {
+  const { lang, t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('verifications')
   const [verifications, setVerifications] = useState([])
   const [placements, setPlacements] = useState([])
   const [selectedStudent, setSelectedStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [coordinatorUniversity, setCoordinatorUniversity] = useState('')
-  const [coordinatorDepartment, setCoordinatorDepartment] = useState('')
 
-  // Status Filter for Applications
   const [statusFilter, setStatusFilter] = useState('pending')
   const [studentSearch, setStudentSearch] = useState('')
   const [viewCoverLetterApp, setViewCoverLetterApp] = useState(null)
 
-  // Review Modal
   const [selectedVerification, setSelectedVerification] = useState(null)
   const [reviewStatus, setReviewStatus] = useState('approved')
   const [remarks, setRemarks] = useState('')
@@ -52,12 +51,8 @@ export default function CoordinatorDashboard() {
         if (rawData && rawData.coordinator_university) {
           setCoordinatorUniversity(rawData.coordinator_university)
         }
-        if (rawData && rawData.coordinator_department) {
-          setCoordinatorDepartment(rawData.coordinator_department)
-        }
         setVerifications(list)
 
-        // If a student was selected, refresh their reference
         if (selectedStudent) {
           const updated = list.find((s) => s.applicant_id === selectedStudent.applicant_id)
           if (updated) setSelectedStudent(updated)
@@ -88,12 +83,12 @@ export default function CoordinatorDashboard() {
         status: reviewStatus,
         remarks: remarks.trim() || undefined,
       })
-      alert(`Application marked as ${reviewStatus}!`)
+      alert(t('coord.appMarked', { status: translateStatus(reviewStatus) }))
       setSelectedVerification(null)
       setRemarks('')
       loadCoordinatorData()
     } catch (err) {
-      alert('Review failed: ' + (err.response?.data?.error || err.message))
+      alert(t('coord.reviewFailed', { detail: err.response?.data?.error || err.message }))
     } finally {
       setSubmitting(false)
     }
@@ -102,18 +97,17 @@ export default function CoordinatorDashboard() {
   const handleQuickAction = async (app, status) => {
     const appId = app.application_id || app.application?.application_id
     if (!appId) return
-    if (!window.confirm(`Are you sure you want to mark this application for ${app.company_name || 'the company'} as ${status}?`)) return
+    if (!window.confirm(t('coord.confirmQuick', { company: app.company_name || t('coord.theCompany'), status: translateStatus(status) }))) return
     try {
       await api.patch(`/coordinator/applications/${appId}/review/`, { status })
       loadCoordinatorData()
     } catch (err) {
-      alert('Action failed: ' + (err.response?.data?.error || err.message))
+      alert(t('comp.actionFailed', { detail: err.response?.data?.error || err.message }))
     }
   }
 
   const safeList = Array.isArray(verifications) ? verifications : []
 
-  // Flatten applications for comprehensive oversight in Tab 1
   const allApplications = safeList.flatMap((student) =>
     (student.applications || []).map((app) => ({
       ...app,
@@ -139,13 +133,14 @@ export default function CoordinatorDashboard() {
     return app.status === 'coordinator_pending'
   })
 
-  // Students filtering for Tab 3 (Managed Students)
   const filteredStudents = safeList.filter((s) => {
     const q = studentSearch.trim().toLowerCase()
     if (!q) return true
     const text = `${s.first_name} ${s.last_name} ${s.email} ${s.department} ${s.phone_number}`.toLowerCase()
     return text.includes(q)
   })
+
+  const translatedCoordUni = coordinatorUniversity ? translateUniversity(coordinatorUniversity) : ''
 
   return (
     <div className="dashboard-layout">
@@ -155,58 +150,53 @@ export default function CoordinatorDashboard() {
         <header className="dashboard-hero">
           <div className="dash-hero-info">
             <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-              ← Back to Home
+              {t('common.backHome')}
             </Link>
             <span className="dash-badge">
-              🏛️ {coordinatorUniversity ? `${coordinatorUniversity} Coordinator Portal` : 'University Coordinator Portal'}
+              {translatedCoordUni ? t('coord.badgeUni', { uni: translatedCoordUni }) : t('coord.badgeDefault')}
             </span>
-            <h1>Academic Verification & Placements</h1>
+            <h1>{t('coord.title')}</h1>
             <p className="dash-sub">
-              {coordinatorUniversity ? (
-                <>Managing applications and corporate placements strictly for accredited <strong>{coordinatorUniversity}</strong> students.</>
-              ) : (
-                <>Verify student applications before company delivery, track target hiring companies, and oversee corporate placements.</>
-              )}
+              {translatedCoordUni ? t('coord.subWithUni', { uni: translatedCoordUni }) : t('coord.subDefault')}
             </p>
           </div>
 
           <div className="dash-stats-grid">
             <div className="dash-stat-box">
-              <span className="stat-label">Pending Approval</span>
+              <span className="stat-label">{t('coord.statPending')}</span>
               <strong className="stat-value" style={{ color: pendingCount > 0 ? '#f59e0b' : '#38bdf8' }}>
                 {pendingCount}
               </strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Approved Applications</span>
+              <span className="stat-label">{t('coord.statApproved')}</span>
               <strong className="stat-value">{verifiedCount}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Managed Students</span>
+              <span className="stat-label">{t('coord.statManaged')}</span>
               <strong className="stat-value">{safeList.length}</strong>
             </div>
           </div>
         </header>
 
-        {/* Navigation Tabs */}
         <div className="dash-tabs">
           <button
             className={`dash-tab ${activeTab === 'verifications' ? 'active' : ''}`}
             onClick={() => { setActiveTab('verifications'); setSelectedStudent(null) }}
           >
-            📋 Application Approvals ({pendingCount})
+            {t('coord.tabApprovals', { count: pendingCount })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'placements' ? 'active' : ''}`}
             onClick={() => { setActiveTab('placements'); setSelectedStudent(null) }}
           >
-            🏢 Monitored Placements ({placements.length})
+            {t('coord.tabPlacements', { count: placements.length })}
           </button>
           <button
             className={`dash-tab ${activeTab === 'students' ? 'active' : ''}`}
             onClick={() => setActiveTab('students')}
           >
-            👥 Managed Students ({safeList.length})
+            {t('coord.tabStudents', { count: safeList.length })}
           </button>
         </div>
 
@@ -215,9 +205,9 @@ export default function CoordinatorDashboard() {
           <section className="dash-section">
             <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <div>
-                <h2>Candidate Application Review Queue</h2>
+                <h2>{t('coord.queueTitle')}</h2>
                 <p className="section-desc">
-                  Review {coordinatorUniversity ? `${coordinatorUniversity} student` : 'student'} qualifications and target company before releasing applications to employers.
+                  {t('coord.queueDesc', { uni: translatedCoordUni || t('coord.studentWord') })}
                 </p>
               </div>
 
@@ -233,12 +223,12 @@ export default function CoordinatorDashboard() {
                     color: '#e2e8f0',
                   }}
                 >
-                  <option value="pending">Pending Approval ({pendingCount})</option>
-                  <option value="approved">Approved Applications ({verifiedCount})</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="all">All Applications ({allApplications.length})</option>
+                  <option value="pending">{t('coord.filterPending', { count: pendingCount })}</option>
+                  <option value="approved">{t('coord.filterApproved', { count: verifiedCount })}</option>
+                  <option value="rejected">{t('coord.filterRejected')}</option>
+                  <option value="all">{t('coord.filterAll', { count: allApplications.length })}</option>
                 </select>
-                <button onClick={loadCoordinatorData} className="refresh-btn">↻ Refresh</button>
+                <button onClick={loadCoordinatorData} className="refresh-btn">{t('common.refresh')}</button>
               </div>
             </div>
 
@@ -249,22 +239,22 @@ export default function CoordinatorDashboard() {
             )}
 
             {loading ? (
-              <p className="loading-text">Loading application queue...</p>
+              <p className="loading-text">{t('coord.loadingQueue')}</p>
             ) : filteredApplications.length === 0 ? (
               <div className="empty-state-box">
-                <p>No applications match the current status filter.</p>
+                <p>{t('coord.noFilterMatch')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Student Candidate</th>
-                      <th>Target Employing Company</th>
-                      <th>Applied Opportunity</th>
-                      <th>Submission Details</th>
-                      <th>Status</th>
-                      <th>Actions</th>
+                      <th>{t('coord.colStudent')}</th>
+                      <th>{t('coord.colTargetCompany')}</th>
+                      <th>{t('coord.colOpportunity')}</th>
+                      <th>{t('coord.colSubmission')}</th>
+                      <th>{t('coord.colStatus')}</th>
+                      <th>{t('coord.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -274,39 +264,39 @@ export default function CoordinatorDashboard() {
                           <strong>{app.student_name}</strong>
                           <div style={{ fontSize: '11px', color: '#8899b8' }}>{app.student_email}</div>
                           <div style={{ fontSize: '11px', color: '#64748b' }}>
-                            {app.department || 'N/A'} · CGPA: {app.cgpa || 'N/A'}
+                            {app.department ? translateDepartment(app.department) : t('common.na')} · CGPA: {app.cgpa || t('common.na')}
                           </div>
                         </td>
                         <td>
                           <strong style={{ color: '#38bdf8' }}>{app.company_name}</strong>
                           <div style={{ fontSize: '11px', color: '#8899b8' }}>{app.company_email}</div>
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>{app.company_phone || 'No phone'} · {app.company_address || 'Address on file'}</div>
+                          <div style={{ fontSize: '11px', color: '#64748b' }}>{app.company_phone || t('coord.noPhone')} · {app.company_address || t('coord.addressOnFile')}</div>
                         </td>
                         <td>
                           <div><strong>{app.internship_title}</strong></div>
                           <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: '#1e293b', color: '#94a3b8' }}>
-                            {app.internship_type || 'on-site'}
+                            {translateStatus(app.internship_type || 'on-site')}
                           </span>
                           {app.location && <small style={{ color: '#64748b', marginLeft: '6px' }}>📍 {app.location}</small>}
                         </td>
                         <td>
                           <div style={{ fontSize: '12px' }}>
-                            {app.applied_at ? new Date(app.applied_at).toLocaleDateString() : '—'}
+                            {app.applied_at ? new Date(app.applied_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined) : '—'}
                           </div>
                           {app.cover_letter ? (
                             <button
                               onClick={() => setViewCoverLetterApp(app)}
                               style={{ background: 'transparent', border: 'none', color: '#38bdf8', padding: 0, fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
                             >
-                              Read Cover Letter
+                              {t('coord.readCoverLetter')}
                             </button>
                           ) : (
-                            <small style={{ color: '#64748b' }}>No cover letter</small>
+                            <small style={{ color: '#64748b' }}>{t('coord.noCoverLetter')}</small>
                           )}
                         </td>
                         <td>
                           <span className={`status-badge ${app.status === 'coordinator_approved' ? 'status-approved' : app.status === 'coordinator_rejected' ? 'status-rejected' : 'status-pending'}`}>
-                            {app.status === 'coordinator_pending' ? 'Pending Approval' : app.status === 'coordinator_approved' ? 'Approved for Company' : app.status}
+                            {translateStatus(app.status)}
                           </span>
                         </td>
                         <td>
@@ -315,9 +305,9 @@ export default function CoordinatorDashboard() {
                               <button
                                 onClick={() => handleQuickAction(app, 'approved')}
                                 className="btn-sm btn-accept"
-                                title="Approve and deliver application to company"
+                                title={t('coord.approveTitle')}
                               >
-                                Approve
+                                {t('coord.approveBtn')}
                               </button>
                               <button
                                 onClick={() => {
@@ -325,13 +315,13 @@ export default function CoordinatorDashboard() {
                                   setReviewStatus('rejected')
                                 }}
                                 className="btn-sm btn-reject"
-                                title="Reject student application"
+                                title={t('coord.rejectTitle')}
                               >
-                                Reject
+                                {t('coord.rejectBtn')}
                               </button>
                             </div>
                           ) : (
-                            <span style={{ fontSize: '12px', color: '#64748b' }}>Processed</span>
+                            <span style={{ fontSize: '12px', color: '#64748b' }}>{t('coord.processed')}</span>
                           )}
                         </td>
                       </tr>
@@ -348,26 +338,26 @@ export default function CoordinatorDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>Active Student Placements</h2>
-                <p className="section-desc">Students from your institution currently active in accredited corporate placements.</p>
+                <h2>{t('coord.activePlacementsTitle')}</h2>
+                <p className="section-desc">{t('coord.activePlacementsDesc')}</p>
               </div>
             </div>
 
             {placements.length === 0 ? (
               <div className="empty-state-box">
-                <p>No active placements recorded for your university students yet.</p>
+                <p>{t('coord.noPlacements')}</p>
               </div>
             ) : (
               <div className="table-wrapper">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Placement ID</th>
-                      <th>Student Name</th>
-                      <th>Department</th>
-                      <th>Employing Organization</th>
-                      <th>Internship Position</th>
-                      <th>Duration</th>
+                      <th>{t('comp.colPlacementId')}</th>
+                      <th>{t('coord.colStudentName')}</th>
+                      <th>{t('coord.colDepartment')}</th>
+                      <th>{t('coord.colOrganization')}</th>
+                      <th>{t('coord.colPosition')}</th>
+                      <th>{t('coord.colDuration')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -378,13 +368,13 @@ export default function CoordinatorDashboard() {
                           <strong>{p.student_name}</strong>
                           <div style={{ fontSize: '11px', color: '#8899b8' }}>{p.student_email}</div>
                         </td>
-                        <td>{p.department || 'N/A'}</td>
+                        <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
                         <td><strong style={{ color: '#38bdf8' }}>{p.organization_name}</strong></td>
                         <td>{p.internship_title}</td>
                         <td>
                           <small>
-                            Start: {p.start_date || 'Active'}<br />
-                            End: {p.end_date || 'Ongoing'}
+                            {t('comp.startLabel', { val: p.start_date || translateStatus('active') })}<br />
+                            {t('comp.endLabel', { val: p.end_date || t('comp.ongoing') })}
                           </small>
                         </td>
                       </tr>
@@ -396,14 +386,14 @@ export default function CoordinatorDashboard() {
           </section>
         )}
 
-        {/* Tab 3: Managed Students & Company Advisor Deliverables */}
+        {/* Tab 3: Managed Students */}
         {activeTab === 'students' && (
           <section className="dash-section">
             <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '20px' }}>
               <div>
-                <h2>Managed Students Directory</h2>
+                <h2>{t('coord.managedTitle')}</h2>
                 <p className="section-desc">
-                  Select any specific student from {coordinatorUniversity || 'your institution'} to view their applications and the full supervision records delivered by their Company Advisor.
+                  {t('coord.managedDesc', { uni: translatedCoordUni || t('coord.yourInstitution') })}
                 </p>
               </div>
 
@@ -413,7 +403,7 @@ export default function CoordinatorDashboard() {
                     type="text"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
-                    placeholder="Search by student name, email, or department..."
+                    placeholder={t('coord.searchStudentsPh')}
                     style={{
                       padding: '8px 14px',
                       borderRadius: '8px',
@@ -425,20 +415,19 @@ export default function CoordinatorDashboard() {
                     }}
                   />
                   <span style={{ fontSize: '13px', color: '#94a3b8' }}>
-                    Showing {filteredStudents.length} of {safeList.length} Students
+                    {t('coord.showingStudents', { shown: filteredStudents.length, total: safeList.length })}
                   </span>
                 </div>
               )}
             </div>
 
-            {loading && <p className="loading-text">Loading student directory...</p>}
+            {loading && <p className="loading-text">{t('coord.loadingDirectory')}</p>}
 
-            {/* List of Managed Students (when none is selected) */}
             {!selectedStudent && !loading && (
               <>
                 {filteredStudents.length === 0 ? (
                   <div className="empty-state-box">
-                    <p>{safeList.length === 0 ? 'No students are registered under your university yet.' : 'No students match your search query.'}</p>
+                    <p>{safeList.length === 0 ? t('coord.noStudentsReg') : t('coord.noStudentsMatch')}</p>
                   </div>
                 ) : (
                   <div className="cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
@@ -477,19 +466,19 @@ export default function CoordinatorDashboard() {
                             </div>
 
                             <p style={{ margin: '8px 0', fontSize: '13px', color: '#cbd5e1' }}>
-                              <strong>{student.department || 'General Studies'}</strong> · CGPA: {student.cgpa || 'N/A'}
+                              <strong>{student.department ? translateDepartment(student.department) : t('coord.generalStudies')}</strong> · CGPA: {student.cgpa || t('common.na')}
                             </p>
                             <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: '#94a3b8' }}>
-                              Phone: {student.phone_number || 'Not provided'}
+                              {t('coord.phoneLabel')} {student.phone_number || t('coord.phoneNotProvided')}
                             </p>
                           </div>
 
                           <div style={{ borderTop: '1px solid #1e293b', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '4px', background: hasAdvisor ? 'rgba(56, 189, 248, 0.15)' : hasPlacement ? 'rgba(34, 197, 94, 0.15)' : 'rgba(148, 163, 184, 0.1)', color: hasAdvisor ? '#38bdf8' : hasPlacement ? '#4ade80' : '#94a3b8' }}>
-                              {hasAdvisor ? '👔 Advisor Assigned' : hasPlacement ? '🎓 Placed' : `${student.applications?.length || 0} Applications`}
+                              {hasAdvisor ? t('coord.advisorAssignedPill') : hasPlacement ? t('coord.placedPill') : t('coord.appsCountPill', { count: student.applications?.length || 0 })}
                             </span>
                             <span style={{ fontSize: '12px', color: '#38bdf8', fontWeight: 500 }}>
-                              Inspect Details →
+                              {t('coord.inspectDetails')}
                             </span>
                           </div>
                         </div>
@@ -500,7 +489,6 @@ export default function CoordinatorDashboard() {
               </>
             )}
 
-            {/* Selected Student: Comprehensive Profile + Advisor Delivery */}
             {selectedStudent && (
               <div style={{ marginTop: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
@@ -519,14 +507,13 @@ export default function CoordinatorDashboard() {
                       fontWeight: 500,
                     }}
                   >
-                    ← Return to Managed Students Directory
+                    {t('coord.backToDirectory')}
                   </button>
                   <span style={{ color: '#94a3b8', fontSize: '13px' }}>
-                    Student ID: #{selectedStudent.applicant_id}
+                    {t('coord.studentIdLabel', { id: selectedStudent.applicant_id })}
                   </span>
                 </div>
 
-                {/* Student Academic Card */}
                 <div style={{ background: '#131b2e', border: '1px solid #243354', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
@@ -534,38 +521,38 @@ export default function CoordinatorDashboard() {
                         {selectedStudent.first_name} {selectedStudent.last_name}
                       </h2>
                       <div style={{ color: '#38bdf8', fontSize: '14px', marginBottom: '10px' }}>
-                        {selectedStudent.university} · {selectedStudent.department}
+                        {translateUniversity(selectedStudent.university)} · {translateDepartment(selectedStudent.department)}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                       <div style={{ background: '#1e293b', padding: '8px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
-                        <small style={{ color: '#94a3b8', display: 'block' }}>Cumulative GPA</small>
-                        <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{selectedStudent.cgpa || 'N/A'}</strong>
+                        <small style={{ color: '#94a3b8', display: 'block' }}>{t('coord.cumGpa')}</small>
+                        <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{selectedStudent.cgpa || t('common.na')}</strong>
                       </div>
                       <div style={{ background: '#1e293b', padding: '8px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
-                        <small style={{ color: '#94a3b8', display: 'block' }}>Graduation Year</small>
-                        <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{selectedStudent.graduation_year || 'Ongoing'}</strong>
+                        <small style={{ color: '#94a3b8', display: 'block' }}>{t('coord.gradYear')}</small>
+                        <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{selectedStudent.graduation_year || t('comp.ongoing')}</strong>
                       </div>
                       <div style={{ background: '#1e293b', padding: '8px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
-                        <small style={{ color: '#94a3b8', display: 'block' }}>Applications</small>
+                        <small style={{ color: '#94a3b8', display: 'block' }}>{t('coord.appsLabel')}</small>
                         <strong style={{ fontSize: '16px', color: '#38bdf8' }}>{selectedStudent.applications?.length || 0}</strong>
                       </div>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', gap: '20px', marginTop: '12px', fontSize: '13px', color: '#94a3b8', flexWrap: 'wrap' }}>
-                    <span>📧 <strong>Email:</strong> {selectedStudent.email}</span>
-                    <span>📞 <strong>Phone:</strong> {selectedStudent.phone_number || 'Not provided'}</span>
+                    <span>📧 <strong>{t('coord.emailLabel')}</strong> {selectedStudent.email}</span>
+                    <span>📞 <strong>{t('coord.phoneLabel')}</strong> {selectedStudent.phone_number || t('coord.phoneNotProvided')}</span>
                   </div>
                 </div>
 
                 <h3 style={{ fontSize: '18px', color: '#f8fafc', marginBottom: '14px' }}>
-                  Supervised Applications & Company Advisor Deliverables
+                  {t('coord.supervisedHeading')}
                 </h3>
 
                 {(!selectedStudent.applications || selectedStudent.applications.length === 0) ? (
                   <div className="empty-state-box">
-                    <p>This student has not submitted any internship applications yet.</p>
+                    <p>{t('coord.noStudentApps')}</p>
                   </div>
                 ) : (
                   selectedStudent.applications.map((app) => (
@@ -579,7 +566,6 @@ export default function CoordinatorDashboard() {
                         marginBottom: '20px',
                       }}
                     >
-                      {/* Application & Company Header */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #1e293b', paddingBottom: '16px', marginBottom: '16px' }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -587,87 +573,87 @@ export default function CoordinatorDashboard() {
                               {app.internship_title}
                             </h4>
                             <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: '#1e293b', color: '#94a3b8' }}>
-                              {app.internship_type || 'on-site'}
+                              {translateStatus(app.internship_type || 'on-site')}
                             </span>
                           </div>
                           <div style={{ color: '#38bdf8', fontSize: '14px', fontWeight: 500 }}>
-                            🏢 Employing Organization: {app.company_name}
+                            {t('coord.employingOrg', { name: app.company_name })}
                           </div>
                           <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
-                            Contact: {app.company_email} · Phone: {app.company_phone || 'N/A'} · Address: {app.company_address || 'On file'}
+                            {t('coord.companyContact', {
+                              email: app.company_email,
+                              phone: app.company_phone || t('common.na'),
+                              address: app.company_address || t('coord.addressOnFile'),
+                            })}
                           </div>
                         </div>
 
                         <div style={{ textAlign: 'right' }}>
                           <span className={`status-badge ${app.status === 'coordinator_approved' ? 'status-approved' : app.status === 'coordinator_rejected' ? 'status-rejected' : 'status-pending'}`}>
-                            {app.status === 'coordinator_pending' ? 'Pending Approval' : app.status === 'coordinator_approved' ? 'Approved for Company' : app.status}
+                            {translateStatus(app.status)}
                           </span>
                           <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
-                            Applied: {app.applied_at ? new Date(app.applied_at).toLocaleDateString() : '—'}
+                            {t('coord.appliedDate', { date: app.applied_at ? new Date(app.applied_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined) : '—' })}
                           </div>
                         </div>
                       </div>
 
-                      {/* Cover Letter & Opportunity Details */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginBottom: '20px' }}>
                         <div style={{ background: '#0b1120', padding: '12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                          <strong style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Role Requirements</strong>
+                          <strong style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>{t('coord.roleReqs')}</strong>
                           <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', lineHeight: '1.5' }}>
-                            {app.requirements || 'No specific requirements listed.'}
+                            {app.requirements || t('coord.noReqs')}
                           </p>
                         </div>
                         <div style={{ background: '#0b1120', padding: '12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                          <strong style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Candidate Cover Letter</strong>
+                          <strong style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>{t('coord.candCoverLetter')}</strong>
                           <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
-                            {app.cover_letter || 'No cover letter provided.'}
+                            {app.cover_letter || t('coord.noCoverProvided')}
                           </p>
                         </div>
                       </div>
 
-                      {/* COMPANY ADVISOR DELIVERABLES */}
                       <div style={{ background: '#0b1120', border: '1px solid #1e293b', borderRadius: '10px', padding: '18px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ fontSize: '20px' }}>👔</span>
                             <div>
                               <strong style={{ fontSize: '15px', color: '#f8fafc' }}>
-                                Assigned Company Advisor: {app.company_advisor || 'Not assigned yet'}
+                                {t('coord.assignedAdvisor', { name: app.company_advisor || t('coord.notAssignedYet') })}
                               </strong>
                               {app.company_advisor && (
                                 <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                                  Advisor Email: {app.company_advisor_email} · Phone: {app.company_advisor_phone || 'Not provided'}
+                                  {t('coord.advisorContact', { email: app.company_advisor_email, phone: app.company_advisor_phone || t('coord.phoneNotProvided') })}
                                 </div>
                               )}
                             </div>
                           </div>
                           {!app.company_advisor && (
                             <span style={{ fontSize: '12px', color: '#f59e0b', background: 'rgba(245, 158, 11, 0.1)', padding: '4px 10px', borderRadius: '6px' }}>
-                              Awaiting Company Advisor Assignment
+                              {t('coord.awaitingAdvisor')}
                             </span>
                           )}
                         </div>
 
-                        {/* Deliverables Section: Attendance, Progress, Evaluations */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '12px' }}>
-                          {/* 1. Attendance Records */}
                           <div style={{ background: '#131b2e', borderRadius: '8px', padding: '14px', border: '1px solid #243354' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                               <strong style={{ fontSize: '13px', color: '#38bdf8' }}>
-                                📅 Attendance Records Delivered ({app.advisor_attendance?.length || 0})
+                                {t('coord.attDelivered', { count: app.advisor_attendance?.length || 0 })}
                               </strong>
                             </div>
                             {(!app.advisor_attendance || app.advisor_attendance.length === 0) ? (
                               <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-                                No attendance records have been logged yet by the company advisor for this placement.
+                                {t('coord.noAttLogged')}
                               </p>
                             ) : (
                               <div className="table-wrapper">
                                 <table className="dash-table" style={{ fontSize: '12px' }}>
                                   <thead>
                                     <tr>
-                                      <th>Date</th>
-                                      <th>Attendance Status</th>
-                                      <th>Advisor Remarks</th>
+                                      <th>{t('coord.colDate')}</th>
+                                      <th>{t('coord.colAttStatus')}</th>
+                                      <th>{t('coord.colAdvRemarks')}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -682,7 +668,7 @@ export default function CoordinatorDashboard() {
                                             background: att.status === 'present' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
                                             color: att.status === 'present' ? '#4ade80' : '#f87171',
                                           }}>
-                                            {att.status.toUpperCase()}
+                                            {translateStatus(att.status)}
                                           </span>
                                         </td>
                                         <td>{att.remarks || '—'}</td>
@@ -694,33 +680,32 @@ export default function CoordinatorDashboard() {
                             )}
                           </div>
 
-                          {/* 2. Progress Milestone Records */}
                           <div style={{ background: '#131b2e', borderRadius: '8px', padding: '14px', border: '1px solid #243354' }}>
                             <strong style={{ fontSize: '13px', color: '#38bdf8', display: 'block', marginBottom: '10px' }}>
-                              📈 Weekly Progress & Milestones Delivered ({app.advisor_progress?.length || 0})
+                              {t('coord.progDelivered', { count: app.advisor_progress?.length || 0 })}
                             </strong>
                             {(!app.advisor_progress || app.advisor_progress.length === 0) ? (
                               <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-                                No weekly progress logs submitted yet by the company advisor.
+                                {t('coord.noProgLogged')}
                               </p>
                             ) : (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                                 {app.advisor_progress.map((prog) => (
                                   <div key={prog.progress_id} style={{ background: '#0b1120', padding: '12px', borderRadius: '6px', border: '1px solid #1e293b' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                                      <strong style={{ fontSize: '12px', color: '#f8fafc' }}>Date: {prog.date}</strong>
+                                      <strong style={{ fontSize: '12px', color: '#f8fafc' }}>{t('coord.datePrefix', { date: prog.date })}</strong>
                                     </div>
                                     <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: '#cbd5e1' }}>
-                                      <strong>Work Description:</strong> {prog.description}
+                                      <strong>{t('coord.workDesc')}</strong> {prog.description}
                                     </p>
                                     {prog.achievements && (
                                       <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#4ade80' }}>
-                                        <strong>Achievements:</strong> {prog.achievements}
+                                        <strong>{t('coord.achievements')}</strong> {prog.achievements}
                                       </p>
                                     )}
                                     {prog.challenges && (
                                       <p style={{ margin: 0, fontSize: '12px', color: '#fb923c' }}>
-                                        <strong>Challenges / Blockers:</strong> {prog.challenges}
+                                        <strong>{t('coord.challenges')}</strong> {prog.challenges}
                                       </p>
                                     )}
                                   </div>
@@ -729,28 +714,27 @@ export default function CoordinatorDashboard() {
                             )}
                           </div>
 
-                          {/* 3. Performance Evaluations */}
                           <div style={{ background: '#131b2e', borderRadius: '8px', padding: '14px', border: '1px solid #243354' }}>
                             <strong style={{ fontSize: '13px', color: '#38bdf8', display: 'block', marginBottom: '10px' }}>
-                              ⭐ Performance Evaluations Delivered ({app.advisor_evaluations?.length || 0})
+                              {t('coord.evalDelivered', { count: app.advisor_evaluations?.length || 0 })}
                             </strong>
                             {(!app.advisor_evaluations || app.advisor_evaluations.length === 0) ? (
                               <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-                                No performance evaluations submitted yet by the company advisor.
+                                {t('coord.noEvalLogged')}
                               </p>
                             ) : (
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
                                 {app.advisor_evaluations.map((ev) => (
                                   <div key={ev.evaluation_id} style={{ background: '#0b1120', padding: '12px', borderRadius: '6px', border: '1px solid #1e293b' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                      <strong style={{ fontSize: '13px', color: '#f8fafc' }}>{ev.type}</strong>
+                                      <strong style={{ fontSize: '13px', color: '#f8fafc' }}>{translateStatus(ev.type)}</strong>
                                       <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#38bdf8' }}>
-                                        {ev.score !== null ? `${ev.score} / 100` : 'Ungraded'}
+                                        {ev.score !== null ? `${ev.score} / 100` : t('coord.ungraded')}
                                       </span>
                                     </div>
-                                    <small style={{ color: '#64748b', display: 'block', marginBottom: '6px' }}>Date: {ev.date}</small>
+                                    <small style={{ color: '#64748b', display: 'block', marginBottom: '6px' }}>{t('coord.datePrefix', { date: ev.date })}</small>
                                     <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', lineHeight: '1.4' }}>
-                                      <strong>Advisor Feedback:</strong> {ev.feedback || 'None provided.'}
+                                      <strong>{t('coord.advFeedback')}</strong> {ev.feedback || t('coord.noneProvided')}
                                     </p>
                                   </div>
                                 ))}
@@ -768,32 +752,31 @@ export default function CoordinatorDashboard() {
         )}
       </div>
 
-      {/* Review Modal for Approval / Rejection */}
       {selectedVerification && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>Review Student Application</h3>
+            <h3>{t('coord.reviewModalTitle')}</h3>
             <p className="modal-sub">
-              Evaluating candidate: <strong>{selectedVerification.student_name || selectedVerification.first_name}</strong> for <strong>{selectedVerification.company_name}</strong>
+              {t('coord.evaluatingSub', { name: selectedVerification.student_name || selectedVerification.first_name, company: selectedVerification.company_name })}
             </p>
 
             <form onSubmit={handleReviewSubmit} className="dash-form">
               <div className="form-field">
-                <label>Verification Decision</label>
+                <label>{t('coord.decisionLabel')}</label>
                 <select
                   value={reviewStatus}
                   onChange={(e) => setReviewStatus(e.target.value)}
                 >
-                  <option value="approved">Approve Application (Deliver to Company)</option>
-                  <option value="rejected">Reject Application (Ineligible)</option>
+                  <option value="approved">{t('coord.optApprove')}</option>
+                  <option value="rejected">{t('coord.optReject')}</option>
                 </select>
               </div>
 
               <div className="form-field">
-                <label>Official Coordinator Remarks</label>
+                <label>{t('coord.remarksLabel')}</label>
                 <textarea
                   rows={3}
-                  placeholder="e.g. Verified enrollment, academic standing, and eligibility."
+                  placeholder={t('coord.remarksPh')}
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   className="modal-textarea"
@@ -807,14 +790,14 @@ export default function CoordinatorDashboard() {
                   className="btn-cancel"
                   disabled={submitting}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   className="btn-confirm"
                   disabled={submitting}
                 >
-                  {submitting ? 'Submitting...' : 'Submit Decision ↗'}
+                  {submitting ? t('coord.submitting') : t('coord.submitDecision')}
                 </button>
               </div>
             </form>
@@ -822,13 +805,12 @@ export default function CoordinatorDashboard() {
         </div>
       )}
 
-      {/* Cover Letter Modal */}
       {viewCoverLetterApp && (
         <div className="modal-backdrop">
           <div className="modal-card" style={{ maxWidth: '650px' }}>
-            <h3>Cover Letter Submission</h3>
+            <h3>{t('coord.coverModalTitle')}</h3>
             <p className="modal-sub">
-              Applicant: <strong>{viewCoverLetterApp.student_name}</strong> · Target: <strong>{viewCoverLetterApp.company_name}</strong>
+              {t('coord.coverModalSub', { name: viewCoverLetterApp.student_name, company: viewCoverLetterApp.company_name })}
             </p>
             <div style={{ background: '#0b1120', padding: '16px', borderRadius: '8px', border: '1px solid #1e293b', whiteSpace: 'pre-wrap', lineHeight: '1.6', fontSize: '13px', color: '#e2e8f0', maxHeight: '350px', overflowY: 'auto', marginBottom: '20px' }}>
               {viewCoverLetterApp.cover_letter}
@@ -839,7 +821,7 @@ export default function CoordinatorDashboard() {
                 onClick={() => setViewCoverLetterApp(null)}
                 className="btn-confirm"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

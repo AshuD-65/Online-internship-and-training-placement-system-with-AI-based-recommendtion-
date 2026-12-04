@@ -2,27 +2,25 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import api from '../api/client'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function AdvisorDashboard() {
+  const { t, translateStatus } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [placements, setPlacements] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [openDropdownId, setOpenDropdownId] = useState(null)
   const dropdownRef = useRef(null)
 
-  // Active Action Modal
-  // { type: 'eval' | 'attendance' | 'progress' | 'history', placement: object }
   const [activeModal, setActiveModal] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [modalFeedback, setModalFeedback] = useState('')
 
-  // Form States
   const today = new Date().toISOString().split('T')[0]
   const [evalForm, setEvalForm] = useState({ score: '', feedback: '' })
   const [attForm, setAttForm] = useState({ attendance_date: today, status: 'present', remarks: '' })
   const [progForm, setProgForm] = useState({ progress_date: today, progress_description: '', achievements: '', challenges: '' })
 
-  // History State
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyData, setHistoryData] = useState({ evaluations: [], attendance: [], progress: [] })
 
@@ -82,7 +80,6 @@ export default function AdvisorDashboard() {
     }
   }
 
-  // Submit Evaluation
   const handleEvalSubmit = async (e) => {
     e.preventDefault()
     setSubmitting(true)
@@ -94,17 +91,16 @@ export default function AdvisorDashboard() {
         score: Number(evalForm.score),
         feedback: evalForm.feedback.trim(),
       })
-      alert('Performance evaluation delivered successfully to the University Coordinator!')
+      alert(t('adv.evalDelivered'))
       setActiveModal(null)
       loadAdvisorData()
     } catch (err) {
-      setModalFeedback(err.response?.data?.error || 'Failed to submit evaluation. Please check your inputs.')
+      setModalFeedback(err.response?.data?.error || t('adv.evalFailed'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  // Submit Attendance
   const handleAttendanceSubmit = async (e) => {
     e.preventDefault()
     setSubmitting(true)
@@ -116,17 +112,16 @@ export default function AdvisorDashboard() {
         status: attForm.status,
         remarks: attForm.remarks.trim() || null,
       })
-      alert('Attendance record saved and delivered!')
+      alert(t('adv.attSaved'))
       setActiveModal(null)
       loadAdvisorData()
     } catch (err) {
-      setModalFeedback(err.response?.data?.error || 'Failed to record attendance.')
+      setModalFeedback(err.response?.data?.error || t('adv.attFailed'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  // Submit Progress
   const handleProgressSubmit = async (e) => {
     e.preventDefault()
     setSubmitting(true)
@@ -139,11 +134,11 @@ export default function AdvisorDashboard() {
         achievements: progForm.achievements.trim() || null,
         challenges: progForm.challenges.trim() || null,
       })
-      alert('Milestone and progress log saved successfully!')
+      alert(t('adv.progSaved'))
       setActiveModal(null)
       loadAdvisorData()
     } catch (err) {
-      setModalFeedback(err.response?.data?.error || 'Failed to log progress.')
+      setModalFeedback(err.response?.data?.error || t('adv.progFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -164,22 +159,20 @@ export default function AdvisorDashboard() {
         <header className="dashboard-hero">
           <div className="dash-hero-info">
             <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-              ← Back to Home
+              {t('common.backHome')}
             </Link>
-            <span className="dash-badge">Company Advisor Portal</span>
-            <h1>Mentorship & Intern Oversight</h1>
-            <p className="dash-sub">
-              Oversee your assigned corporate interns, evaluate performance, and deliver supervision records to university coordinators.
-            </p>
+            <span className="dash-badge">{t('adv.badge')}</span>
+            <h1>{t('adv.title')}</h1>
+            <p className="dash-sub">{t('adv.subtitle')}</p>
           </div>
 
           <div className="dash-stats-grid">
             <div className="dash-stat-box">
-              <span className="stat-label">Assigned Interns</span>
+              <span className="stat-label">{t('adv.statAssigned')}</span>
               <strong className="stat-value">{placements.length}</strong>
             </div>
             <div className="dash-stat-box">
-              <span className="stat-label">Active Placements</span>
+              <span className="stat-label">{t('adv.statActive')}</span>
               <strong className="stat-value">
                 {placements.filter((p) => !p.actual_end_date || p.status === 'active').length}
               </strong>
@@ -187,12 +180,11 @@ export default function AdvisorDashboard() {
           </div>
         </header>
 
-        {/* Assigned Interns Directory */}
         <section className="dash-section">
           <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
             <div>
-              <h2>Assigned Corporate Interns</h2>
-              <p className="section-desc">Students directly assigned to your mentorship and organizational guidance.</p>
+              <h2>{t('adv.dirTitle')}</h2>
+              <p className="section-desc">{t('adv.dirDesc')}</p>
             </div>
 
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -200,7 +192,7 @@ export default function AdvisorDashboard() {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search interns by name, role, email..."
+                placeholder={t('adv.searchPh')}
                 style={{
                   padding: '8px 14px',
                   borderRadius: '8px',
@@ -211,26 +203,26 @@ export default function AdvisorDashboard() {
                   fontSize: '13px',
                 }}
               />
-              <button onClick={loadAdvisorData} className="refresh-btn">↻ Refresh</button>
+              <button onClick={loadAdvisorData} className="refresh-btn">{t('common.refresh')}</button>
             </div>
           </div>
 
           {loading ? (
-            <p className="loading-text">Loading assigned interns...</p>
+            <p className="loading-text">{t('adv.loading')}</p>
           ) : filteredPlacements.length === 0 ? (
             <div className="empty-state-box">
-              <p>{placements.length === 0 ? 'No interns are currently assigned to your mentorship.' : 'No interns match your search.'}</p>
+              <p>{placements.length === 0 ? t('adv.noInterns') : t('adv.noMatch')}</p>
             </div>
           ) : (
             <div className="table-wrapper" style={{ overflow: 'visible', minHeight: '280px' }}>
               <table className="dash-table" style={{ overflow: 'visible' }}>
                 <thead>
                   <tr>
-                    <th>Intern Candidate</th>
-                    <th>Assigned Role</th>
-                    <th>Contact Information</th>
-                    <th>Placement Period</th>
-                    <th>Mentorship Status & Actions</th>
+                    <th>{t('adv.colIntern')}</th>
+                    <th>{t('adv.colRole')}</th>
+                    <th>{t('adv.colContact')}</th>
+                    <th>{t('adv.colPeriod')}</th>
+                    <th>{t('adv.colActions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -238,7 +230,7 @@ export default function AdvisorDashboard() {
                     <tr key={p.placement_id}>
                       <td>
                         <strong>{p.intern_name}</strong>
-                        <div style={{ fontSize: '11px', color: '#8899b8' }}>Placement ID #{p.placement_id}</div>
+                        <div style={{ fontSize: '11px', color: '#8899b8' }}>{t('adv.placementNum', { id: p.placement_id })}</div>
                       </td>
                       <td>
                         <strong style={{ color: '#38bdf8' }}>{p.internship_title}</strong>
@@ -248,21 +240,20 @@ export default function AdvisorDashboard() {
                       </td>
                       <td>
                         <div>{p.intern_email}</div>
-                        <small style={{ color: '#8899b8' }}>{p.intern_phone || 'Phone not provided'}</small>
+                        <small style={{ color: '#8899b8' }}>{p.intern_phone || t('adv.phoneMissing')}</small>
                       </td>
                       <td>
                         <small>
-                          Start: {p.actual_start_date || 'Active'}<br />
-                          End: {p.actual_end_date || 'Ongoing'}
+                          {t('comp.startLabel', { val: p.actual_start_date || translateStatus('active') })}<br />
+                          {t('comp.endLabel', { val: p.actual_end_date || t('comp.ongoing') })}
                         </small>
                       </td>
                       <td style={{ position: 'relative' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                           <span className="status-badge status-approved" style={{ whiteSpace: 'nowrap' }}>
-                            {p.actual_end_date ? 'Completed' : 'Active Mentorship'}
+                            {p.actual_end_date ? translateStatus('completed') : t('adv.activeMentorship')}
                           </span>
 
-                          {/* Mentorship Dropdown Menu */}
                           <div ref={dropdownRef} style={{ position: 'relative' }}>
                             <button
                               type="button"
@@ -286,7 +277,7 @@ export default function AdvisorDashboard() {
                                 transition: 'all 0.15s ease',
                               }}
                             >
-                              Mentorship Actions ▾
+                              {t('adv.actionsBtn')}
                             </button>
 
                             {openDropdownId === p.placement_id && (
@@ -312,7 +303,7 @@ export default function AdvisorDashboard() {
                                   }}
                                   className="advisor-drop-item"
                                 >
-                                  ⭐ Submit Evaluation & Grade
+                                  {t('adv.actEval')}
                                 </button>
                                 <button
                                   type="button"
@@ -322,7 +313,7 @@ export default function AdvisorDashboard() {
                                   }}
                                   className="advisor-drop-item"
                                 >
-                                  📅 Record Daily Attendance
+                                  {t('adv.actAtt')}
                                 </button>
                                 <button
                                   type="button"
@@ -332,7 +323,7 @@ export default function AdvisorDashboard() {
                                   }}
                                   className="advisor-drop-item"
                                 >
-                                  📝 Log Milestone & Progress
+                                  {t('adv.actProg')}
                                 </button>
                                 <div style={{ height: '1px', background: '#1e293b', margin: '4px 0' }} />
                                 <button
@@ -344,7 +335,7 @@ export default function AdvisorDashboard() {
                                   className="advisor-drop-item"
                                   style={{ color: '#94a3b8' }}
                                 >
-                                  📋 View Delivered Records
+                                  {t('adv.actHistory')}
                                 </button>
                               </div>
                             )}
@@ -359,17 +350,16 @@ export default function AdvisorDashboard() {
           )}
         </section>
 
-        {/* Modal: Submit Evaluation */}
         {activeModal?.type === 'eval' && (
           <div className="modal-backdrop">
             <div className="modal-card">
-              <h3>⭐ Submit Performance Evaluation</h3>
+              <h3>{t('adv.evalModalTitle')}</h3>
               <p className="modal-sub">
-                Intern: <strong>{activeModal.placement.intern_name}</strong> • Placement #{activeModal.placement.placement_id}
+                {t('adv.internSub', { name: activeModal.placement.intern_name, id: activeModal.placement.placement_id })}
               </p>
 
               <div style={{ background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '6px', padding: '10px 12px', marginBottom: '16px', fontSize: '12px', color: '#7dd3fc' }}>
-                ℹ️ This evaluation is delivered directly to the student&apos;s University Coordinator for academic credit and grading.
+                {t('adv.evalInfo')}
               </div>
 
               {modalFeedback && (
@@ -380,12 +370,12 @@ export default function AdvisorDashboard() {
 
               <form onSubmit={handleEvalSubmit} className="dash-form">
                 <div className="form-field">
-                  <label>Evaluation Score (0 - 100) *</label>
+                  <label>{t('adv.evalScore')}</label>
                   <input
                     type="number"
                     min="0"
                     max="100"
-                    placeholder="e.g. 88"
+                    placeholder={t('adv.evalScorePh')}
                     value={evalForm.score}
                     onChange={(e) => setEvalForm({ ...evalForm, score: e.target.value })}
                     required
@@ -393,10 +383,10 @@ export default function AdvisorDashboard() {
                 </div>
 
                 <div className="form-field">
-                  <label>Advisor Feedback & Review *</label>
+                  <label>{t('adv.evalFeedback')}</label>
                   <textarea
                     rows="4"
-                    placeholder="Describe the intern's technical skills, punctuality, problem solving, teamwork, and overall workplace performance..."
+                    placeholder={t('adv.evalFeedbackPh')}
                     value={evalForm.feedback}
                     onChange={(e) => setEvalForm({ ...evalForm, feedback: e.target.value })}
                     required
@@ -405,10 +395,10 @@ export default function AdvisorDashboard() {
 
                 <div className="modal-buttons" style={{ marginTop: '16px' }}>
                   <button type="button" onClick={() => setActiveModal(null)} className="btn-cancel" disabled={submitting}>
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button type="submit" className="btn-confirm" disabled={submitting}>
-                    {submitting ? 'Submitting...' : 'Submit Evaluation ↗'}
+                    {submitting ? t('coord.submitting') : t('adv.submitEval')}
                   </button>
                 </div>
               </form>
@@ -416,13 +406,12 @@ export default function AdvisorDashboard() {
           </div>
         )}
 
-        {/* Modal: Record Attendance */}
         {activeModal?.type === 'attendance' && (
           <div className="modal-backdrop">
             <div className="modal-card">
-              <h3>📅 Record Attendance</h3>
+              <h3>{t('adv.attModalTitle')}</h3>
               <p className="modal-sub">
-                Intern: <strong>{activeModal.placement.intern_name}</strong>
+                {t('adv.internOnly', { name: activeModal.placement.intern_name })}
               </p>
 
               {modalFeedback && (
@@ -433,7 +422,7 @@ export default function AdvisorDashboard() {
 
               <form onSubmit={handleAttendanceSubmit} className="dash-form">
                 <div className="form-field">
-                  <label>Attendance Date *</label>
+                  <label>{t('adv.attDate')}</label>
                   <input
                     type="date"
                     value={attForm.attendance_date}
@@ -443,23 +432,23 @@ export default function AdvisorDashboard() {
                 </div>
 
                 <div className="form-field">
-                  <label>Attendance Status *</label>
+                  <label>{t('adv.attStatus')}</label>
                   <select
                     value={attForm.status}
                     onChange={(e) => setAttForm({ ...attForm, status: e.target.value })}
                     required
                   >
-                    <option value="present">Present</option>
-                    <option value="late">Late</option>
-                    <option value="excused">Excused Absence</option>
-                    <option value="absent">Unexcused Absence</option>
+                    <option value="present">{translateStatus('present')}</option>
+                    <option value="late">{translateStatus('late')}</option>
+                    <option value="excused">{translateStatus('excused')}</option>
+                    <option value="absent">{translateStatus('absent')}</option>
                   </select>
                 </div>
 
                 <div className="form-field">
-                  <label>Daily Activity Remarks (Optional)</label>
+                  <label>{t('adv.attRemarks')}</label>
                   <input
-                    placeholder="e.g. Completed module API integration task"
+                    placeholder={t('adv.attRemarksPh')}
                     value={attForm.remarks}
                     onChange={(e) => setAttForm({ ...attForm, remarks: e.target.value })}
                   />
@@ -467,10 +456,10 @@ export default function AdvisorDashboard() {
 
                 <div className="modal-buttons" style={{ marginTop: '16px' }}>
                   <button type="button" onClick={() => setActiveModal(null)} className="btn-cancel" disabled={submitting}>
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button type="submit" className="btn-confirm" disabled={submitting}>
-                    {submitting ? 'Recording...' : 'Record Attendance ↗'}
+                    {submitting ? t('adv.recording') : t('adv.recordAttBtn')}
                   </button>
                 </div>
               </form>
@@ -478,13 +467,12 @@ export default function AdvisorDashboard() {
           </div>
         )}
 
-        {/* Modal: Log Milestone & Progress */}
         {activeModal?.type === 'progress' && (
           <div className="modal-backdrop">
             <div className="modal-card">
-              <h3>📝 Log Milestone & Progress</h3>
+              <h3>{t('adv.progModalTitle')}</h3>
               <p className="modal-sub">
-                Intern: <strong>{activeModal.placement.intern_name}</strong>
+                {t('adv.internOnly', { name: activeModal.placement.intern_name })}
               </p>
 
               {modalFeedback && (
@@ -495,7 +483,7 @@ export default function AdvisorDashboard() {
 
               <form onSubmit={handleProgressSubmit} className="dash-form">
                 <div className="form-field">
-                  <label>Log Date *</label>
+                  <label>{t('adv.logDate')}</label>
                   <input
                     type="date"
                     value={progForm.progress_date}
@@ -505,10 +493,10 @@ export default function AdvisorDashboard() {
                 </div>
 
                 <div className="form-field">
-                  <label>Milestone / Work Description *</label>
+                  <label>{t('adv.workDesc')}</label>
                   <textarea
                     rows="3"
-                    placeholder="Key tasks, modules, and work items completed during this period..."
+                    placeholder={t('adv.workDescPh')}
                     value={progForm.progress_description}
                     onChange={(e) => setProgForm({ ...progForm, progress_description: e.target.value })}
                     required
@@ -516,18 +504,18 @@ export default function AdvisorDashboard() {
                 </div>
 
                 <div className="form-field">
-                  <label>Key Achievements (Optional)</label>
+                  <label>{t('adv.achievementsLabel')}</label>
                   <input
-                    placeholder="e.g. Mastered Docker containerization, built 3 REST endpoints"
+                    placeholder={t('adv.achievementsPh')}
                     value={progForm.achievements}
                     onChange={(e) => setProgForm({ ...progForm, achievements: e.target.value })}
                   />
                 </div>
 
                 <div className="form-field">
-                  <label>Challenges & Learning Notes (Optional)</label>
+                  <label>{t('adv.challengesLabel')}</label>
                   <input
-                    placeholder="e.g. Overcoming PostgreSQL indexing and query performance"
+                    placeholder={t('adv.challengesPh')}
                     value={progForm.challenges}
                     onChange={(e) => setProgForm({ ...progForm, challenges: e.target.value })}
                   />
@@ -535,10 +523,10 @@ export default function AdvisorDashboard() {
 
                 <div className="modal-buttons" style={{ marginTop: '16px' }}>
                   <button type="button" onClick={() => setActiveModal(null)} className="btn-cancel" disabled={submitting}>
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button type="submit" className="btn-confirm" disabled={submitting}>
-                    {submitting ? 'Saving...' : 'Save Progress ↗'}
+                    {submitting ? t('adv.saving') : t('adv.saveProgBtn')}
                   </button>
                 </div>
               </form>
@@ -546,36 +534,34 @@ export default function AdvisorDashboard() {
           </div>
         )}
 
-        {/* Modal: View Delivered Records */}
         {activeModal?.type === 'history' && (
           <div className="modal-backdrop">
             <div className="modal-card modal-wide">
-              <h3>📋 Mentorship Records Delivered</h3>
+              <h3>{t('adv.historyTitle')}</h3>
               <p className="modal-sub">
-                Intern: <strong>{activeModal.placement.intern_name}</strong> • Role: {activeModal.placement.internship_title}
+                {t('adv.historySub', { name: activeModal.placement.intern_name, role: activeModal.placement.internship_title })}
               </p>
 
               {historyLoading ? (
-                <p className="loading-text">Loading delivered supervision records...</p>
+                <p className="loading-text">{t('adv.loadingHistory')}</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '60vh', overflowY: 'auto' }}>
-                  {/* Evaluations */}
                   <div style={{ background: '#0b1120', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
                     <strong style={{ color: '#38bdf8', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
-                      ⭐ Performance Evaluations ({historyData.evaluations.length})
+                      {t('adv.evalHistory', { count: historyData.evaluations.length })}
                     </strong>
                     {historyData.evaluations.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>No evaluations recorded yet.</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{t('adv.noEvals')}</p>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {historyData.evaluations.map((ev, i) => (
                           <div key={i} style={{ background: '#131b2e', padding: '10px 12px', borderRadius: '6px', border: '1px solid #243354' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                              <span style={{ fontSize: '12px', color: '#94a3b8' }}>Date: {ev.evaluation_date}</span>
-                              <strong style={{ color: '#38bdf8', fontSize: '13px' }}>Score: {ev.score} / 100</strong>
+                              <span style={{ fontSize: '12px', color: '#94a3b8' }}>{t('coord.datePrefix', { date: ev.evaluation_date })}</span>
+                              <strong style={{ color: '#38bdf8', fontSize: '13px' }}>{t('adv.scoreOutOf', { score: ev.score })}</strong>
                             </div>
                             <p style={{ margin: 0, fontSize: '12px', color: '#e2e8f0', lineHeight: 1.4 }}>
-                              <strong>Feedback:</strong> {ev.feedback}
+                              <strong>{t('adv.feedbackPrefix')}</strong> {ev.feedback}
                             </p>
                           </div>
                         ))}
@@ -583,13 +569,12 @@ export default function AdvisorDashboard() {
                     )}
                   </div>
 
-                  {/* Attendance */}
                   <div style={{ background: '#0b1120', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
                     <strong style={{ color: '#4ade80', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
-                      📅 Attendance Logs ({historyData.attendance.length})
+                      {t('adv.attHistory', { count: historyData.attendance.length })}
                     </strong>
                     {historyData.attendance.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>No attendance logs recorded yet.</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{t('adv.noAtt')}</p>
                     ) : (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {historyData.attendance.map((att, i) => (
@@ -604,25 +589,24 @@ export default function AdvisorDashboard() {
                               border: '1px solid rgba(255,255,255,0.08)',
                             }}
                           >
-                            {att.attendance_date}: {att.status.toUpperCase()} {att.remarks ? `(${att.remarks})` : ''}
+                            {att.attendance_date}: {translateStatus(att.status)} {att.remarks ? `(${att.remarks})` : ''}
                           </span>
                         ))}
                       </div>
                     )}
                   </div>
 
-                  {/* Progress Logs */}
                   <div style={{ background: '#0b1120', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
                     <strong style={{ color: '#fbbf24', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
-                      📝 Progress & Milestone Logs ({historyData.progress.length})
+                      {t('adv.progHistory', { count: historyData.progress.length })}
                     </strong>
                     {historyData.progress.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>No progress logs recorded yet.</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{t('adv.noProg')}</p>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {historyData.progress.map((pr, i) => (
                           <div key={i} style={{ background: '#131b2e', padding: '10px 12px', borderRadius: '6px', border: '1px solid #243354' }}>
-                            <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>Date: {pr.progress_date}</div>
+                            <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>{t('coord.datePrefix', { date: pr.progress_date })}</div>
                             <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#e2e8f0' }}>{pr.progress_description}</p>
                             {pr.achievements && <small style={{ color: '#4ade80', display: 'block' }}>🏆 {pr.achievements}</small>}
                             {pr.challenges && <small style={{ color: '#f87171', display: 'block' }}>⚠️ {pr.challenges}</small>}
@@ -636,7 +620,7 @@ export default function AdvisorDashboard() {
 
               <div className="modal-buttons" style={{ marginTop: '16px' }}>
                 <button type="button" onClick={() => setActiveModal(null)} className="btn-confirm">
-                  Close Records
+                  {t('adv.closeRecords')}
                 </button>
               </div>
             </div>

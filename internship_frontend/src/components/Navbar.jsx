@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import api from '../api/client'
 
 export default function Navbar() {
   const { user, logout, getDashboardPath } = useAuth()
-  const navigate = useNavigate()
+  const { lang, toggleLang, t, translateRole } = useLanguage()
   const [notifications, setNotifications] = useState([])
   const [showNotifications, setShowNotifications] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -46,20 +47,29 @@ export default function Navbar() {
     <nav className="navbar">
       <Link to={user ? getDashboardPath(user.role) : '/'} className="brand">
         <span className="brand-mark">i</span>
-        <span>Intern</span>
-        <b>Connect</b>
+        <span>{t('brand.intern')}</span>
+        <b>{t('brand.connect')}</b>
       </Link>
 
       <div className="nav-links">
+        <button
+          type="button"
+          className="lang-toggle-btn"
+          onClick={toggleLang}
+          title={t('lang.toggleTitle')}
+        >
+          🌐 {t('lang.switchTo')}
+        </button>
+
         {user ? (
           <>
             <Link to="/" className="nav-link" style={{ color: '#94a3b8' }}>
-              Home
+              {t('nav.home')}
             </Link>
             <Link to={getDashboardPath(user.role)} className="nav-current">
-              Dashboard
+              {t('nav.dashboard')}
             </Link>
-            <div className="nav-role-badge">{user.role}</div>
+            <div className="nav-role-badge">{translateRole(user.role)}</div>
 
             {/* Notification Bell */}
             <div className="notif-wrapper">
@@ -67,7 +77,7 @@ export default function Navbar() {
                 type="button"
                 className="notif-bell-btn"
                 onClick={() => setShowNotifications(!showNotifications)}
-                title="Notifications"
+                title={t('nav.notifications')}
               >
                 🔔
                 {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
@@ -76,12 +86,12 @@ export default function Navbar() {
               {showNotifications && (
                 <div className="notif-dropdown">
                   <div className="notif-header">
-                    <strong>Notifications</strong>
+                    <strong>{t('nav.notifications')}</strong>
                     <button onClick={fetchNotifications} className="notif-refresh">↻</button>
                   </div>
                   <div className="notif-list">
                     {notifications.length === 0 ? (
-                      <p className="notif-empty">No notifications yet.</p>
+                      <p className="notif-empty">{t('nav.noNotifications')}</p>
                     ) : (
                       notifications.map((n) => (
                         <div
@@ -91,10 +101,10 @@ export default function Navbar() {
                         >
                           <div className="notif-item-top">
                             <strong>{n.title}</strong>
-                            <small>{new Date(n.created_at).toLocaleDateString()}</small>
+                            <small>{new Date(n.created_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined)}</small>
                           </div>
                           <p>{n.message}</p>
-                          {!n.is_read && <span className="notif-dot">● Unread</span>}
+                          {!n.is_read && <span className="notif-dot">{t('nav.unread')}</span>}
                         </div>
                       ))
                     )}
@@ -105,17 +115,17 @@ export default function Navbar() {
 
             <span className="user-email-label">{user.email}</span>
             <button onClick={logout} className="logout-btn">
-              Sign out
+              {t('nav.signOut')}
             </button>
           </>
         ) : (
           <>
-            <Link to="/" className="nav-current">Home</Link>
-            <a href="#features">Platform</a>
-            <a href="#how-it-works">How it works</a>
-            <Link to="/login" className="nav-login">Sign in</Link>
+            <Link to="/" className="nav-current">{t('nav.home')}</Link>
+            <a href="#features">{t('nav.platform')}</a>
+            <a href="#how-it-works">{t('nav.howItWorks')}</a>
+            <Link to="/login" className="nav-login">{t('nav.signIn')}</Link>
             <Link to="/register" className="nav-button">
-              Get started <span>↗</span>
+              {t('nav.getStarted')} <span>↗</span>
             </Link>
           </>
         )}

@@ -2,41 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import Navbar from '../components/Navbar'
+import { useLanguage } from '../context/LanguageContext'
 
-const features = [
-  {
-    number: '01',
-    icon: '⌕',
-    title: 'Discover opportunities',
-    description: 'Explore internship and training opportunities that align with your interests, goals, and career direction.',
-    tag: 'Opportunity discovery'
-  },
-  {
-    number: '02',
-    icon: '✳',
-    title: 'AI-powered matching',
-    description: 'Get intelligent recommendations based on your skills, interests, and profile—not just keyword searches.',
-    tag: 'Smart recommendations'
-  },
-  {
-    number: '03',
-    icon: '↗',
-    title: 'Track your progress',
-    description: 'Follow applications, placement activity, attendance, and progress from one organized workspace.',
-    tag: 'Progress tracking'
-  }
-]
-
-const steps = [
-  ['01', 'Build your profile', 'Add your education, skills, interests, and career goals.'],
-  ['02', 'Explore opportunities', 'Browse available internships and training placements.'],
-  ['03', 'Get matched with AI', 'Discover opportunities that fit your profile.'],
-  ['04', 'Apply and grow', 'Manage applications and follow your placement journey.']
-]
-
-function DashboardPreview({ reduceMotion }) {
+function DashboardPreview({ reduceMotion, t }) {
   return (
-    <div className="preview-scene" aria-label="Illustration of the InternConnect opportunity dashboard">
+    <div className="preview-scene" aria-label={t('home.previewAria')}>
       <div className="scene-glow" />
       <motion.div
         className="orbit orbit-a"
@@ -57,7 +27,9 @@ function DashboardPreview({ reduceMotion }) {
         whileHover={reduceMotion ? {} : { y: -7, rotateY: -2, rotateX: 1 }}
       >
         <div className="window-topbar">
-          <div className="window-brand"><span className="brand-mark">i</span> internconnect</div>
+          <div className="window-brand">
+            <span className="brand-mark">i</span> {t('brand.intern')}{t('brand.connect')}
+          </div>
           <div className="window-dots"><i /><i /><i /></div>
         </div>
         <div className="window-body">
@@ -68,24 +40,28 @@ function DashboardPreview({ reduceMotion }) {
           </aside>
           <div className="preview-main">
             <div className="preview-welcome">
-              <div><small>CAREER DASHBOARD</small><h3>Welcome back, Candidate <span>✦</span></h3><p>Here are AI recommendations picked for you.</p></div>
+              <div>
+                <small>{t('home.previewKicker')}</small>
+                <h3>{t('home.previewWelcome')} <span>✦</span></h3>
+                <p>{t('home.previewSub')}</p>
+              </div>
               <div className="preview-profile">C</div>
             </div>
             <div className="preview-stats">
-              <div><small>AI MATCH</small><strong>94%</strong><span className="stat-up">High compatibility</span></div>
-              <div><small>OPEN ROLES</small><strong>18</strong><span>Active postings</span></div>
-              <div><small>APPLICATIONS</small><strong>03</strong><span>In review</span></div>
+              <div><small>{t('home.previewAiMatch')}</small><strong>94%</strong><span className="stat-up">{t('home.previewHighCompat')}</span></div>
+              <div><small>{t('home.previewOpenRoles')}</small><strong>18</strong><span>{t('home.previewActivePostings')}</span></div>
+              <div><small>{t('home.previewApps')}</small><strong>03</strong><span>{t('home.previewInReview')}</span></div>
             </div>
-            <div className="preview-section-head"><strong>AI Recommendations</strong><span>View all ↗</span></div>
+            <div className="preview-section-head"><strong>{t('home.previewRecsTitle')}</strong><span>{t('home.previewViewAll')}</span></div>
             <div className="opportunity-row">
               <div className="company-symbol symbol-blue">T</div>
-              <div className="opportunity-info"><strong>Full Stack Intern</strong><small>EthioTech · Addis Ababa</small></div>
-              <b>94% <small>match</small></b>
+              <div className="opportunity-info"><strong>{t('home.previewJob1Title')}</strong><small>{t('home.previewJob1Meta')}</small></div>
+              <b>94% <small>{t('home.previewMatchWord')}</small></b>
             </div>
             <div className="opportunity-row">
               <div className="company-symbol symbol-violet">A</div>
-              <div className="opportunity-info"><strong>Data Science Trainee</strong><small>Apex Labs · Remote</small></div>
-              <b>89% <small>match</small></b>
+              <div className="opportunity-info"><strong>{t('home.previewJob2Title')}</strong><small>{t('home.previewJob2Meta')}</small></div>
+              <b>89% <small>{t('home.previewMatchWord')}</small></b>
             </div>
           </div>
         </div>
@@ -94,20 +70,52 @@ function DashboardPreview({ reduceMotion }) {
       <motion.div className="float-chip chip-match"
         animate={reduceMotion ? {} : { y: [0, -12, 0] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}>
-        <span className="chip-icon">✦</span><div><small>AI MATCH SCORE</small><strong>94% compatibility</strong></div>
+        <span className="chip-icon">✦</span><div><small>{t('home.chipMatchTitle')}</small><strong>{t('home.chipMatchSub')}</strong></div>
       </motion.div>
       <motion.div className="float-chip chip-opportunity"
         animate={reduceMotion ? {} : { y: [0, 10, 0] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}>
-        <span className="chip-icon chip-icon-green">↗</span><div><small>ACTIVE PLACEMENT</small><strong>Verified & supervised</strong></div>
+        <span className="chip-icon chip-icon-green">↗</span><div><small>{t('home.chipOppTitle')}</small><strong>{t('home.chipOppSub')}</strong></div>
       </motion.div>
     </div>
   )
 }
 
 export default function Home() {
+  const { t } = useLanguage()
   const reduceMotion = useReducedMotion()
   const [activeSection, setActiveSection] = useState(0)
+
+  const features = [
+    {
+      number: '01',
+      icon: '⌕',
+      title: t('home.feat1Title'),
+      description: t('home.feat1Desc'),
+      tag: t('home.feat1Tag'),
+    },
+    {
+      number: '02',
+      icon: '✳',
+      title: t('home.feat2Title'),
+      description: t('home.feat2Desc'),
+      tag: t('home.feat2Tag'),
+    },
+    {
+      number: '03',
+      icon: '↗',
+      title: t('home.feat3Title'),
+      description: t('home.feat3Desc'),
+      tag: t('home.feat3Tag'),
+    },
+  ]
+
+  const steps = [
+    ['01', t('home.step1Title'), t('home.step1Desc')],
+    ['02', t('home.step2Title'), t('home.step2Desc')],
+    ['03', t('home.step3Title'), t('home.step3Desc')],
+    ['04', t('home.step4Title'), t('home.step4Desc')],
+  ]
 
   useEffect(() => {
     if (reduceMotion) return
@@ -122,8 +130,8 @@ export default function Home() {
     visible: {
       opacity: 1,
       y: 0,
-      transition: { duration: reduceMotion ? 0 : 0.65 }
-    }
+      transition: { duration: reduceMotion ? 0 : 0.65 },
+    },
   }
 
   return (
@@ -140,29 +148,29 @@ export default function Home() {
                 initial={{ opacity: 0, x: -18 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.6 }}>
-                <span className="eyebrow-line" /> THE FUTURE OF CAREER CONNECTIONS
+                <span className="eyebrow-line" /> {t('home.eyebrow')}
               </motion.div>
 
               <motion.h1
                 initial={{ opacity: 0, y: 28 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.12 }}>
-                Turn your potential<br />into your <span>next opportunity.</span>
+                {t('home.heroTitle1')}<br />{t('home.heroTitle2')} <span>{t('home.heroTitleSpan')}</span>
               </motion.h1>
 
               <motion.p className="hero-description"
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.7, delay: 0.28 }}>
-                Find the right internship. Build real-world experience. Connect with organizations through intelligent AI recommendations and end-to-end placement tracking.
+                {t('home.heroDesc')}
               </motion.p>
 
               <motion.div className="hero-actions"
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.7, delay: 0.4 }}>
-                <Link to="/register" className="primary-button">Explore opportunities <span>↗</span></Link>
-                <Link to="/login" className="secondary-button"><span className="play-icon">→</span> Sign in to dashboard</Link>
+                <Link to="/register" className="primary-button">{t('home.exploreBtn')} <span>↗</span></Link>
+                <Link to="/login" className="secondary-button"><span className="play-icon">→</span> {t('home.signInBtn')}</Link>
               </motion.div>
 
               <motion.div
@@ -193,8 +201,8 @@ export default function Home() {
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🎓</span>
-                  <strong style={{ fontSize: '13px' }}>Candidate</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>Apply & AI matching</span>
+                  <strong style={{ fontSize: '13px' }}>{t('home.roleCandidate')}</strong>
+                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t('home.roleCandidateSub')}</span>
                 </Link>
 
                 <Link
@@ -212,8 +220,8 @@ export default function Home() {
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🏢</span>
-                  <strong style={{ fontSize: '13px' }}>Company</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>Post & hire talent</span>
+                  <strong style={{ fontSize: '13px' }}>{t('home.roleCompany')}</strong>
+                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t('home.roleCompanySub')}</span>
                 </Link>
 
                 <Link
@@ -231,14 +239,14 @@ export default function Home() {
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🏛️</span>
-                  <strong style={{ fontSize: '13px' }}>Coordinator</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>Accredit & monitor</span>
+                  <strong style={{ fontSize: '13px' }}>{t('home.roleCoordinator')}</strong>
+                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t('home.roleCoordinatorSub')}</span>
                 </Link>
               </motion.div>
             </div>
 
-            <DashboardPreview reduceMotion={reduceMotion} />
-            <div className="hero-bottom-note"><span /> A smarter way to start your career <span /></div>
+            <DashboardPreview reduceMotion={reduceMotion} t={t} />
+            <div className="hero-bottom-note"><span /> {t('home.bottomNote')} <span /></div>
           </main>
         </section>
 
@@ -246,9 +254,9 @@ export default function Home() {
         <section className={`presentation-slide ${activeSection === 1 ? 'active' : ''}`}>
           <section className="features" id="features">
             <motion.div className="section-heading" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }}>
-              <span className="section-kicker">THE INTERNCONNECT PLATFORM</span>
-              <h2>Everything moves forward<br />when the right pieces <em>connect.</em></h2>
-              <p>A unified experience connecting Candidates, Companies, University Coordinators, and Company Advisors.</p>
+              <span className="section-kicker">{t('home.featuresKicker')}</span>
+              <h2>{t('home.featuresTitle1')}<br />{t('home.featuresTitle2')} <em>{t('home.featuresTitleEm')}</em></h2>
+              <p>{t('home.featuresDesc')}</p>
             </motion.div>
 
             <div className="feature-grid">
@@ -273,10 +281,10 @@ export default function Home() {
           <section className="how-it-works" id="how-it-works">
             <div className="how-layout">
               <motion.div className="how-intro" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true }}>
-                <span className="section-kicker">A SIMPLE, CONNECTED JOURNEY</span>
-                <h2>From discovery<br />to <em>certified placement.</em></h2>
-                <p>From AI matching to supervised evaluation and completion certificates, InternConnect covers every milestone.</p>
-                <Link to="/register" className="text-link">Start your journey <span>↗</span></Link>
+                <span className="section-kicker">{t('home.howKicker')}</span>
+                <h2>{t('home.howTitle1')}<br />{t('home.howTitle2')} <em>{t('home.howTitleEm')}</em></h2>
+                <p>{t('home.howDesc')}</p>
+                <Link to="/register" className="text-link">{t('home.howLink')} <span>↗</span></Link>
               </motion.div>
 
               <div className="steps-grid">
@@ -300,18 +308,18 @@ export default function Home() {
           <section className="final-cta">
             <div className="cta-orb cta-orb-one" /><div className="cta-orb cta-orb-two" />
             <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true }}>
-              <span className="section-kicker">YOUR NEXT CHAPTER STARTS HERE</span>
-              <h2>Ready to make your<br /><em>next move?</em></h2>
-              <p>Build your profile, discover AI matches, and launch your career with InternConnect.</p>
+              <span className="section-kicker">{t('home.ctaKicker')}</span>
+              <h2>{t('home.ctaTitle1')}<br /><em>{t('home.ctaTitleEm')}</em></h2>
+              <p>{t('home.ctaDesc')}</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center', marginTop: '24px' }}>
                 <Link to="/register?type=candidate" className="primary-button" style={{ margin: 0 }}>
-                  🎓 Candidate Sign Up <span>↗</span>
+                  {t('home.ctaCandidate')} <span>↗</span>
                 </Link>
                 <Link to="/register?type=company" className="secondary-button" style={{ margin: 0 }}>
-                  🏢 Company Sign Up <span>↗</span>
+                  {t('home.ctaCompany')} <span>↗</span>
                 </Link>
                 <Link to="/register?type=coordinator" className="secondary-button" style={{ margin: 0 }}>
-                  🏛️ University Coordinator <span>↗</span>
+                  {t('home.ctaCoordinator')} <span>↗</span>
                 </Link>
               </div>
             </motion.div>
@@ -319,14 +327,14 @@ export default function Home() {
         </section>
 
         {/* Carousel indicator controls */}
-        <div className="slide-navigation" aria-label="Slide navigation">
+        <div className="slide-navigation" aria-label={t('home.slideNavAria')}>
           {[0, 1, 2, 3].map((index) => (
             <button
               type="button"
               key={index}
               className={activeSection === index ? 'active' : ''}
               onClick={() => setActiveSection(index)}
-              aria-label={`Go to section ${index + 1}`}
+              aria-label={t('home.goToSlide', { n: index + 1 })}
             />
           ))}
         </div>
@@ -334,10 +342,10 @@ export default function Home() {
 
       <footer className="site-footer">
         <Link to="/" className="brand">
-          <span className="brand-mark">i</span><span>Intern</span><b>Connect</b>
+          <span className="brand-mark">i</span><span>{t('brand.intern')}</span><b>{t('brand.connect')}</b>
         </Link>
-        <p>Connecting potential with opportunity through AI.</p>
-        <small>© 2026 InternConnect. All rights reserved.</small>
+        <p>{t('home.footerDesc')}</p>
+        <small>{t('home.footerCopy')}</small>
       </footer>
     </div>
   )
