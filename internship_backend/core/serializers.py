@@ -1,5 +1,6 @@
 
 import re
+from decimal import Decimal
 from django.utils import timezone
 from rest_framework import serializers
 from .models import Internships
@@ -79,10 +80,14 @@ class CandidateRegistrationSerializer(serializers.Serializer):
     cgpa = serializers.DecimalField(
         max_digits=4,
         decimal_places=2,
-        min_value=0,
-        max_value=4,
+        min_value=Decimal('1.50'),
+        max_value=Decimal('4.00'),
         required=True,
         allow_null=False,
+        error_messages={
+            'min_value': 'CGPA must be between 1.50 and 4.00.',
+            'max_value': 'CGPA must be between 1.50 and 4.00.',
+        },
     )
     graduation_year = serializers.IntegerField(
         required=True,
