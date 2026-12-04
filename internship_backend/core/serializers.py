@@ -1,45 +1,99 @@
 
+import re
+from django.utils import timezone
 from rest_framework import serializers
 from .models import Internships
 from .models import Offers, Placements, Notifications
 
 
+def _validate_person_name(value, label):
+    cleaned = (value or "").strip()
+    if len(cleaned) < 2:
+        raise serializers.ValidationError(f"{label} must be at least 2 characters.")
+    if not re.fullmatch(r"[A-Za-z][A-Za-z\s'.-]*", cleaned):
+        raise serializers.ValidationError(f"{label} must contain valid letters only.")
+    return cleaned
+
+
+def _validate_non_empty_text(value, label, min_len=2):
+    cleaned = (value or "").strip()
+    if len(cleaned) < min_len:
+        raise serializers.ValidationError(f"{label} must be at least {min_len} characters.")
+    return cleaned
+
+
+def _validate_phone_number_field(value):
+    cleaned = (value or "").strip()
+    if not cleaned:
+        raise serializers.ValidationError("Phone number is required.")
+    if not re.fullmatch(r"\+?[0-9\s\-()]+", cleaned):
+        raise serializers.ValidationError("Enter a valid phone number.")
+    digits = re.sub(r"\D", "", cleaned)
+    if len(digits) < 9 or len(digits) > 15:
+        raise serializers.ValidationError("Phone number must contain between 9 and 15 digits.")
+    from core.models import Users, Organizations
+    for existing in Users.objects.exclude(phone_number__isnull=True).exclude(phone_number="").values_list("phone_number", flat=True):
+        if re.sub(r"\D", "", existing) == digits:
+            raise serializers.ValidationError("This phone number is already registered.")
+    for existing in Organizations.objects.exclude(phone__isnull=True).exclude(phone="").values_list("phone", flat=True):
+        if re.sub(r"\D", "", existing) == digits:
+            raise serializers.ValidationError("This phone number is already registered.")
+    return cleaned
+
+
+def _validate_password_strength(value):
+    if not value or len(value) < 8:
+        raise serializers.ValidationError("Password must be at least 8 characters long.")
+    if not value.strip():
+        raise serializers.ValidationError("Password cannot be blank spaces.")
+    if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
+        raise serializers.ValidationError("Password must include at least one letter and one number.")
+    return value
+
 
 class CandidateRegistrationSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=100)
     last_name = serializers.CharField(max_length=100)
-    email = serializers.EmailField()
+    email = serializers.EmailField(max_length=255)
     password = serializers.CharField(
         write_only=True,
         min_length=8,
         trim_whitespace=False,
     )
     phone_number = serializers.CharField(
-        max_length=30,
-        required=False,
-        allow_blank=True,
+        max_length=20,
+        required=True,
+        allow_blank=False,
     )
     category_id = serializers.IntegerField(min_value=1)
     university = serializers.CharField(
         max_length=255,
-        required=False,
-        allow_blank=True,
+        required=True,
+        allow_blank=False,
     )
     department = serializers.CharField(
         max_length=255,
-        required=False,
-        allow_blank=True,
+        required=True,
+        allow_blank=False,
     )
     cgpa = serializers.DecimalField(
         max_digits=4,
         decimal_places=2,
-        required=False,
-        allow_null=True,
+        min_value=0,
+        max_value=4,
+        required=True,
+        allow_null=False,
     )
     graduation_year = serializers.IntegerField(
-        required=False,
-        allow_null=True,
+        required=True,
+        allow_null=False,
     )
+
+    def validate_first_name(self, value):
+        return _validate_person_name(value, "First name")
+
+    def validate_last_name(self, value):
+        return _validate_person_name(value, "Last name")
 
     def validate_email(self, value):
         value = value.strip().lower()
@@ -49,11 +103,16 @@ class CandidateRegistrationSerializer(serializers.Serializer):
         return value
 
     def validate_phone_number(self, value):
-        from core.models import Users
-        value = value.strip()
-        if value and Users.objects.filter(phone_number__iexact=value).exists():
-            raise serializers.ValidationError("This phone number is already registered.")
-        return value
+        return _validate_phone_number_field(value)
+
+    def validate_university(self, value):
+        return _validate_non_empty_text(value, "University", min_len=2)
+
+    def validate_department(self, value):
+        return _validate_non_empty_text(value, "Department / Major", min_len=2)
+
+    def validate_password(self, value):
+        return _validate_password_strength(value)
 
     def validate_category_id(self, value):
         from core.models import CandidateCategories
@@ -66,6 +125,22 @@ class CandidateRegistrationSerializer(serializers.Serializer):
             )
 
         return value
+
+    def validate(self, attrs):
+        category_id = attrs.get("category_id")
+        grad_year = attrs.get("graduation_year")
+        current_year = timezone.now().year
+        if category_id == 1:
+            if grad_year < current_year - 1 or grad_year > current_year + 8:
+                raise serializers.ValidationError({
+                    "graduation_year": f"Expected graduation year must be between {current_year - 1} and {current_year + 8}."
+                })
+        else:
+            if grad_year < 1970 or grad_year > current_year + 1:
+                raise serializers.ValidationError({
+                    "graduation_year": f"Graduation year must be between 1970 and {current_year + 1}."
+                })
+        return attrs
 
 
 class CandidateLoginSerializer(serializers.Serializer):
@@ -430,28 +505,77 @@ class NotificationSerializer(serializers.ModelSerializer):
 class OrganizationRegistrationSerializer(serializers.Serializer):
     organization_name = serializers.CharField(max_length=255)
     org_email = serializers.EmailField(max_length=255)
-    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    website = serializers.CharField(max_length=255, required=False, allow_blank=True)
-    address = serializers.CharField(required=False, allow_blank=True)
-    description = serializers.CharField(required=False, allow_blank=True)
-    admin_password = serializers.CharField(min_length=8, write_only=True)
+    phone = serializers.CharField(max_length=20, required=True, allow_blank=False)
+    website = serializers.CharField(max_length=255, required=False, allow_blank=True, allow_null=True)
+    address = serializers.CharField(required=True, allow_blank=False)
+    description = serializers.CharField(max_length=2000, required=False, allow_blank=True, allow_null=True)
+    admin_password = serializers.CharField(min_length=8, write_only=True, trim_whitespace=False)
+
+    def validate_organization_name(self, value):
+        return _validate_non_empty_text(value, "Company name", min_len=2)
+
+    def validate_org_email(self, value):
+        return value.strip().lower()
+
+    def validate_phone(self, value):
+        return _validate_phone_number_field(value)
+
+    def validate_address(self, value):
+        return _validate_non_empty_text(value, "Company location", min_len=2)
+
+    def validate_website(self, value):
+        cleaned = (value or "").strip()
+        if not cleaned:
+            return ""
+        if not re.match(r"^https?://[^\s/$.?#].[^\s]*$", cleaned, re.IGNORECASE):
+            raise serializers.ValidationError("Enter a valid website URL starting with http:// or https://.")
+        return cleaned
+
+    def validate_description(self, value):
+        return (value or "").strip()
+
+    def validate_admin_password(self, value):
+        return _validate_password_strength(value)
 
 
 class CoordinatorRegistrationSerializer(serializers.Serializer):
+    staff_id = serializers.CharField(max_length=100, required=True, allow_blank=False)
     first_name = serializers.CharField(max_length=100)
     last_name = serializers.CharField(max_length=100)
     email = serializers.EmailField(max_length=255)
-    password = serializers.CharField(min_length=8, write_only=True)
-    phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    university_name = serializers.CharField(max_length=255)
-    department = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    password = serializers.CharField(min_length=8, write_only=True, trim_whitespace=False)
+    phone_number = serializers.CharField(max_length=20, required=True, allow_blank=False)
+    university_name = serializers.CharField(max_length=255, required=True, allow_blank=False)
+    department = serializers.CharField(max_length=255, required=True, allow_blank=False)
+
+    def validate_staff_id(self, value):
+        cleaned = (value or "").strip()
+        if len(cleaned) < 2:
+            raise serializers.ValidationError("Coordinator ID must be at least 2 characters.")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/_-]*", cleaned):
+            raise serializers.ValidationError("Coordinator ID may only contain letters, numbers, '/', '-', and '_'.")
+        from core.models import UniversityCoordinators
+        if UniversityCoordinators.objects.filter(staff_id__iexact=cleaned).exists():
+            raise serializers.ValidationError("This coordinator ID is already registered.")
+        return cleaned
+
+    def validate_first_name(self, value):
+        return _validate_person_name(value, "First name")
+
+    def validate_last_name(self, value):
+        return _validate_person_name(value, "Last name")
 
     def validate_email(self, value):
         return value.strip().lower()
 
     def validate_phone_number(self, value):
-        from core.models import Users
-        value = value.strip()
-        if value and Users.objects.filter(phone_number__iexact=value).exists():
-            raise serializers.ValidationError("This phone number is already registered.")
-        return value
+        return _validate_phone_number_field(value)
+
+    def validate_university_name(self, value):
+        return _validate_non_empty_text(value, "University name", min_len=2)
+
+    def validate_department(self, value):
+        return _validate_non_empty_text(value, "Department", min_len=2)
+
+    def validate_password(self, value):
+        return _validate_password_strength(value)

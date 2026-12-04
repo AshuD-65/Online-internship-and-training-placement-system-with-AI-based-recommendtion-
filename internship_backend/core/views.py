@@ -2342,6 +2342,7 @@ def platform_coordinator_list(request):
         verifications_count = StudentVerifications.objects.filter(coordinator=c).count()
         data.append({
             "coordinator_id": c.coordinator_id,
+            "staff_id": c.staff_id,
             "user_id": c.user.user_id,
             "first_name": c.user.first_name,
             "last_name": c.user.last_name,
@@ -3000,13 +3001,16 @@ def coordinator_register(request):
     phone = data.get('phone_number', '').strip()
     if phone_number_in_use(phone):
         return Response({'phone_number': ['This phone number is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
+    staff_id = data['staff_id'].strip()
+    if UniversityCoordinators.objects.filter(staff_id__iexact=staff_id).exists():
+        return Response({'staff_id': ['This coordinator ID is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
     role = Roles.objects.filter(role_name='University Coordinator').first()
     if not role:
         return Response({'error': 'University Coordinator role is not configured.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     now = timezone.now()
     with transaction.atomic():
-        user = Users.objects.create(role=role, first_name=data['first_name'], last_name=data['last_name'], email=data['email'], password_hash=bcrypt.hashpw(data['password'].encode(), bcrypt.gensalt()).decode(), phone_number=phone or None, created_at=now, updated_at=now)
-        coordinator = UniversityCoordinators.objects.create(user=user, university_name=data['university_name'], department=data.get('department') or None)
+        user = Users.objects.create(role=role, first_name=data['first_name'], last_name=data['last_name'], email=data['email'], password_hash=bcrypt.hashpw(data['password'].encode(), bcrypt.gensalt()).decode(), phone_number=phone, created_at=now, updated_at=now)
+        coordinator = UniversityCoordinators.objects.create(user=user, staff_id=staff_id, university_name=data['university_name'], department=data['department'])
         q_univ = get_coordinator_university_q(coordinator.university_name, prefix="applicant__")
         waiting = Applications.objects.filter(
             status='coordinator_pending', applicant__category_id=1,

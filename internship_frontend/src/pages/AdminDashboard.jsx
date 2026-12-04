@@ -454,6 +454,7 @@ export default function AdminDashboard() {
                 <table className="dash-table">
                   <thead>
                     <tr>
+                      <th>Coordinator ID</th>
                       <th>University Name</th>
                       <th>Department</th>
                       <th>Coordinator Name</th>
@@ -466,6 +467,7 @@ export default function AdminDashboard() {
                   <tbody>
                     {coordinators.map((c) => (
                       <tr key={c.coordinator_id}>
+                        <td><code>{c.staff_id || '—'}</code></td>
                         <td><strong>{c.university_name}</strong></td>
                         <td>{c.department || 'General / Academic'}</td>
                         <td>{c.first_name} {c.last_name}</td>

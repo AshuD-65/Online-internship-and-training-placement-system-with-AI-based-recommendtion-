@@ -172,14 +172,14 @@ export default function Home() {
                 transition={{ duration: 0.7, delay: 0.52 }}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
                   gap: '10px',
                   marginTop: '24px',
-                  maxWidth: '520px',
+                  maxWidth: '560px',
                 }}
               >
                 <Link
-                  to="/register?type=candidate"
+                  to="/register?type=student"
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -193,12 +193,31 @@ export default function Home() {
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🎓</span>
-                  <strong style={{ fontSize: '13px' }}>Candidate</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>Apply & AI matching</span>
+                  <strong style={{ fontSize: '13px' }}>University Student</strong>
+                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>Academic placements</span>
                 </Link>
 
                 <Link
-                  to="/register?type=organization"
+                  to="/register?type=independent"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.04)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    textDecoration: 'none',
+                    color: '#e2e8f0',
+                  }}
+                >
+                  <span style={{ fontSize: '18px' }}>🚀</span>
+                  <strong style={{ fontSize: '13px' }}>Independent</strong>
+                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>Graduate & open roles</span>
+                </Link>
+
+                <Link
+                  to="/register?type=company"
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -212,7 +231,7 @@ export default function Home() {
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🏢</span>
-                  <strong style={{ fontSize: '13px' }}>Organization</strong>
+                  <strong style={{ fontSize: '13px' }}>Company</strong>
                   <span style={{ fontSize: '11px', color: '#94a3b8' }}>Post & hire talent</span>
                 </Link>
 
@@ -224,14 +243,14 @@ export default function Home() {
                     gap: '4px',
                     padding: '12px 14px',
                     borderRadius: '10px',
-                    background: 'rgba(56, 189, 248, 0.08)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(255, 255, 255, 0.04)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
                     textDecoration: 'none',
                     color: '#e2e8f0',
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🏛️</span>
-                  <strong style={{ fontSize: '13px', color: '#38bdf8' }}>Coordinator</strong>
+                  <strong style={{ fontSize: '13px' }}>Coordinator</strong>
                   <span style={{ fontSize: '11px', color: '#94a3b8' }}>Accredit & monitor</span>
                 </Link>
               </motion.div>
@@ -304,13 +323,16 @@ export default function Home() {
               <h2>Ready to make your<br /><em>next move?</em></h2>
               <p>Build your profile, discover AI matches, and launch your career with InternConnect.</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center', marginTop: '24px' }}>
-                <Link to="/register?type=candidate" className="primary-button" style={{ margin: 0 }}>
-                  🎓 Candidate Sign Up <span>↗</span>
+                <Link to="/register?type=student" className="primary-button" style={{ margin: 0 }}>
+                  🎓 University Student <span>↗</span>
                 </Link>
-                <Link to="/register?type=organization" className="secondary-button" style={{ margin: 0 }}>
-                  🏢 Employer Sign Up <span>↗</span>
+                <Link to="/register?type=independent" className="secondary-button" style={{ margin: 0 }}>
+                  🚀 Independent Applicant <span>↗</span>
                 </Link>
-                <Link to="/register?type=coordinator" className="secondary-button" style={{ margin: 0, borderColor: '#38bdf8', color: '#38bdf8' }}>
+                <Link to="/register?type=company" className="secondary-button" style={{ margin: 0 }}>
+                  🏢 Company Sign Up <span>↗</span>
+                </Link>
+                <Link to="/register?type=coordinator" className="secondary-button" style={{ margin: 0 }}>
                   🏛️ University Coordinator <span>↗</span>
                 </Link>
               </div>

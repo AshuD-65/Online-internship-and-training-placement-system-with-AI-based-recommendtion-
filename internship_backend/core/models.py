@@ -343,6 +343,7 @@ class StudentVerifications(models.Model):
 class UniversityCoordinators(models.Model):
     coordinator_id = models.BigAutoField(primary_key=True)
     user = models.OneToOneField('Users', models.DO_NOTHING)
+    staff_id = models.CharField(max_length=100, blank=True, null=True)
     university_name = models.CharField(max_length=255)
     department = models.CharField(max_length=255, blank=True, null=True)
 

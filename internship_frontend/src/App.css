@@ -1376,7 +1376,7 @@ input[type="date"] {
 }
 
 .register-wide {
-  max-width: 620px;
+  max-width: 700px;
 }
 
 @media (max-width: 850px) {
@@ -1400,35 +1400,61 @@ input[type="date"] {
 /* Role Switcher in Registration */
 .role-switch-wrapper {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 18px 0 24px;
-  padding: 4px;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.03);
   border-radius: 12px;
-  border: 1px solid rgba(160, 183, 231, 0.12);
+  border: 1px solid rgba(160, 183, 231, 0.14);
 }
 
-.role-switch-btn {
-  flex: 1;
-  padding: 10px 14px;
-  border: none;
+.auth-card .role-switch-btn {
+  flex: 1 1 auto;
+  padding: 10px 12px;
+  margin-top: 0;
+  border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
-  color: #8da4ca;
+  color: #94a3b8;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
+  box-shadow: none;
   cursor: pointer;
   transition: all 0.2s ease;
+  white-space: nowrap;
 }
 
-.role-switch-btn:hover {
-  color: #fff;
+.auth-card .role-switch-btn:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.04);
 }
 
-.role-switch-btn.active {
+.auth-card .role-switch-btn.active {
   background: linear-gradient(110deg, #397ff7, #7659ed);
-  color: #fff;
+  color: #ffffff;
+  font-weight: 700;
   box-shadow: 0 4px 14px rgba(65, 111, 240, 0.35);
+}
+
+.auth-card .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-card .form-group .field-error {
+  color: #fca5a5;
+  font-size: 11.5px;
+  line-height: 1.35;
+  margin-top: -2px;
+}
+
+.auth-card .form-group input.input-invalid,
+.auth-card .form-group select.input-invalid,
+.auth-card .form-group textarea.input-invalid {
+  border-color: #f87171;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.18);
 }
 
 .advisor-drop-item {
