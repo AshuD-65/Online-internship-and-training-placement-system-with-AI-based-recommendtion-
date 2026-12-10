@@ -122,7 +122,7 @@ class CandidateRegistrationSerializer(serializers.Serializer):
     def validate_category_id(self, value):
         from core.models import CandidateCategories
 
-        if not CandidateCategories.objects.filter(
+        if value not in (1, 2) or not CandidateCategories.objects.filter(
             category_id=value
         ).exists():
             raise serializers.ValidationError(

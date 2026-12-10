@@ -83,17 +83,14 @@ export default function CandidateDashboard() {
     e.preventDefault()
     setProfileMsg('')
     try {
-      const isIndependent = (profile?.category || '').toLowerCase().includes('independent')
       const payload = {
         first_name: profileForm.first_name,
         last_name: profileForm.last_name,
         phone_number: profileForm.phone_number || null,
-        ...(isIndependent ? {} : {
-          university: profileForm.university || null,
-          department: profileForm.department || null,
-          cgpa: profileForm.cgpa ? parseFloat(profileForm.cgpa) : null,
-          graduation_year: profileForm.graduation_year ? parseInt(profileForm.graduation_year, 10) : null,
-        }),
+        university: profileForm.university || null,
+        department: profileForm.department || null,
+        cgpa: profileForm.cgpa ? parseFloat(profileForm.cgpa) : null,
+        graduation_year: profileForm.graduation_year ? parseInt(profileForm.graduation_year, 10) : null,
       }
       const response = await api.patch('/profile/update/', payload)
       setProfileMsg(t('cand.profileUpdated'))
@@ -198,8 +195,7 @@ export default function CandidateDashboard() {
             <h1>{t('cand.welcome', { name: profile?.first_name || user?.email })}</h1>
             <p className="dash-sub">
               {profile?.category ? translateRole(profile.category) : t('cand.studentDefault')}
-              {!(profile?.category || '').toLowerCase().includes('independent') &&
-                ` • ${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
+              {` • ${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
             </p>
           </div>
 
@@ -479,52 +475,48 @@ export default function CandidateDashboard() {
                     />
                   </div>
 
-                  {!(profile?.category || '').toLowerCase().includes('independent') && (
-                    <>
-                      <div className="form-row">
-                        <div className="form-field">
-                          <label>{t('cand.university')}</label>
-                          <input
-                            value={profileForm.university}
-                            onChange={(e) => setProfileForm({ ...profileForm, university: e.target.value })}
-                            placeholder="Addis Ababa University"
-                          />
-                        </div>
-                        <div className="form-field">
-                          <label>{t('cand.department')}</label>
-                          <input
-                            value={profileForm.department}
-                            onChange={(e) => setProfileForm({ ...profileForm, department: e.target.value })}
-                            placeholder="Software Engineering"
-                          />
-                        </div>
-                      </div>
+                  <div className="form-row">
+                    <div className="form-field">
+                      <label>{t('cand.university')}</label>
+                      <input
+                        value={profileForm.university}
+                        onChange={(e) => setProfileForm({ ...profileForm, university: e.target.value })}
+                        placeholder="Addis Ababa University"
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label>{t('cand.department')}</label>
+                      <input
+                        value={profileForm.department}
+                        onChange={(e) => setProfileForm({ ...profileForm, department: e.target.value })}
+                        placeholder="Software Engineering"
+                      />
+                    </div>
+                  </div>
 
-                      <div className="form-row">
-                        <div className="form-field">
-                          <label>{t('cand.cgpa')}</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="1.5"
-                            max="4"
-                            value={profileForm.cgpa}
-                            onChange={(e) => setProfileForm({ ...profileForm, cgpa: e.target.value })}
-                            placeholder="3.75"
-                          />
-                        </div>
-                        <div className="form-field">
-                          <label>{t('cand.gradYear')}</label>
-                          <input
-                            type="number"
-                            value={profileForm.graduation_year}
-                            onChange={(e) => setProfileForm({ ...profileForm, graduation_year: e.target.value })}
-                            placeholder="2026"
-                          />
-                        </div>
-                      </div>
-                    </>
-                  )}
+                  <div className="form-row">
+                    <div className="form-field">
+                      <label>{t('cand.cgpa')}</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1.5"
+                        max="4"
+                        value={profileForm.cgpa}
+                        onChange={(e) => setProfileForm({ ...profileForm, cgpa: e.target.value })}
+                        placeholder="3.75"
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label>{t('cand.gradYear')}</label>
+                      <input
+                        type="number"
+                        value={profileForm.graduation_year}
+                        onChange={(e) => setProfileForm({ ...profileForm, graduation_year: e.target.value })}
+                        placeholder="2026"
+                      />
+                    </div>
+                  </div>
 
                   <button type="submit" className="primary-button" style={{ marginTop: '12px' }}>
                     {t('cand.saveProfileBtn')}

@@ -7,7 +7,6 @@ import { useLanguage } from '../context/LanguageContext'
 const ROLE_PARAM_MAP = {
   candidate: 'candidate',
   student: 'candidate',
-  independent: 'candidate',
   company: 'company',
   organization: 'company',
   coordinator: 'coordinator',
@@ -46,12 +45,12 @@ const emptyCandidateFields = () => ({
   lastName: '',
   email: '',
   phoneNumber: '',
+  password: '',
+  confirmPassword: '',
   university: '',
   department: '',
   cgpa: '',
   graduationYear: '',
-  password: '',
-  confirmPassword: '',
 })
 
 export default function Register() {
@@ -67,11 +66,10 @@ export default function Register() {
   const initialRawType = (new URLSearchParams(window.location.search).get('type') || 'candidate').toLowerCase()
   const [accountType, setAccountType] = useState(() => ROLE_PARAM_MAP[initialRawType] || 'candidate')
   const [candidateCategory, setCandidateCategory] = useState(() =>
-    initialRawType === 'independent' ? '3' : '1'
+    initialRawType === 'student' ? '1' : ''
   )
 
-  const [studentData, setStudentData] = useState(emptyCandidateFields)
-  const [independentData, setIndependentData] = useState(emptyCandidateFields)
+  const [candidateData, setCandidateData] = useState(emptyCandidateFields)
 
   const [companyData, setCompanyData] = useState({
     organizationName: '',
@@ -179,34 +177,6 @@ export default function Register() {
     setFieldErrors({})
   }
 
-  const handleCategoryChange = (e) => {
-    const nextCategory = e.target.value
-    const prevIsStudent = candidateCategory === '1'
-    const nextIsStudent = nextCategory === '1'
-
-    if (prevIsStudent && !nextIsStudent) {
-      setIndependentData((prev) => ({
-        ...prev,
-        firstName: prev.firstName || studentData.firstName,
-        lastName: prev.lastName || studentData.lastName,
-        email: prev.email || studentData.email,
-        phoneNumber: prev.phoneNumber || studentData.phoneNumber,
-      }))
-    } else if (!prevIsStudent && nextIsStudent) {
-      setStudentData((prev) => ({
-        ...prev,
-        firstName: prev.firstName || independentData.firstName,
-        lastName: prev.lastName || independentData.lastName,
-        email: prev.email || independentData.email,
-        phoneNumber: prev.phoneNumber || independentData.phoneNumber,
-      }))
-    }
-
-    setCandidateCategory(nextCategory)
-    setError('')
-    setFieldErrors({})
-  }
-
   const clearFieldError = (name) => {
     if (fieldErrors[name]) {
       setFieldErrors((prev) => {
@@ -216,6 +186,13 @@ export default function Register() {
       })
     }
     if (error) setError('')
+  }
+
+  const handleCategoryChange = (e) => {
+    setCandidateCategory(e.target.value)
+    setCandidateData((prev) => ({ ...prev, graduationYear: '' }))
+    setError('')
+    setFieldErrors({})
   }
 
   const validateCandidateSingleField = (name, value, isStudent) => {
@@ -230,11 +207,11 @@ export default function Register() {
     return ''
   }
 
-  const handleStudentChange = (e) => {
+  const handleCandidateChange = (e) => {
     const { name, value } = e.target
-    setStudentData((prev) => ({ ...prev, [name]: value }))
-    if (name === 'graduationYear' && value.trim().length >= 4) {
-      const msg = validateCandidateSingleField(name, value, true)
+    setCandidateData((prev) => ({ ...prev, [name]: value }))
+    if (name === 'graduationYear' && candidateCategory && value.trim().length >= 4) {
+      const msg = validateCandidateSingleField(name, value, candidateCategory === '1')
       setFieldErrors((prev) => {
         const next = { ...prev }
         if (msg) next.graduationYear = msg
@@ -246,26 +223,10 @@ export default function Register() {
     clearFieldError(name)
   }
 
-  const handleIndependentChange = (e) => {
+  const handleCandidateBlur = (e) => {
     const { name, value } = e.target
-    setIndependentData((prev) => ({ ...prev, [name]: value }))
-    if (name === 'graduationYear' && value.trim().length >= 4) {
-      const msg = validateCandidateSingleField(name, value, false)
-      setFieldErrors((prev) => {
-        const next = { ...prev }
-        if (msg) next.graduationYear = msg
-        else delete next.graduationYear
-        return next
-      })
-      return
-    }
-    clearFieldError(name)
-  }
-
-  const handleCandidateBlur = (isStudent) => (e) => {
-    const { name, value } = e.target
-    if (name === 'graduationYear' || name === 'cgpa') {
-      const msg = validateCandidateSingleField(name, value, isStudent)
+    if ((name === 'graduationYear' || name === 'cgpa') && candidateCategory) {
+      const msg = validateCandidateSingleField(name, value, candidateCategory === '1')
       setFieldErrors((prev) => {
         const next = { ...prev }
         if (msg) next[name] = msg
@@ -287,35 +248,42 @@ export default function Register() {
     clearFieldError(name)
   }
 
-  const validateCandidateForm = (formState, isStudent) => {
+  const validateCandidateForm = () => {
     const errs = {}
-    const fn = validatePersonName(formState.firstName, t('lbl.firstName'))
+    const fn = validatePersonName(candidateData.firstName, t('lbl.firstName'))
     if (fn) errs.firstName = fn
-    const ln = validatePersonName(formState.lastName, t('lbl.lastName'))
+    const ln = validatePersonName(candidateData.lastName, t('lbl.lastName'))
     if (ln) errs.lastName = ln
-    const em = validateEmailField(formState.email, t('lbl.email'))
+    const em = validateEmailField(candidateData.email, t('lbl.email'))
     if (em) errs.email = em
-    const ph = validatePhoneField(formState.phoneNumber, t('lbl.phone'))
+    const ph = validatePhoneField(candidateData.phoneNumber, t('lbl.phone'))
     if (ph) errs.phoneNumber = ph
 
-    if (!formState.university || !ETHIOPIAN_UNIVERSITIES.includes(formState.university)) {
+    const pwErrs = validatePasswordPair(candidateData.password, candidateData.confirmPassword)
+    if (pwErrs.password) errs.password = pwErrs.password
+    if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
+
+    if (!['1', '2'].includes(candidateCategory)) {
+      errs.categoryId = t('val.selectCategory')
+      return errs
+    }
+
+    const isStudent = candidateCategory === '1'
+    if (!candidateData.university || !ETHIOPIAN_UNIVERSITIES.includes(candidateData.university)) {
       errs.university = t('val.selectUniversity')
     }
-    if (!formState.department || !UNIVERSITY_DEPARTMENTS.includes(formState.department)) {
+    if (!candidateData.department || !UNIVERSITY_DEPARTMENTS.includes(candidateData.department)) {
       errs.department = t('val.selectDepartment')
     }
 
-    const cgpa = validateCgpaField(formState.cgpa)
+    const cgpa = validateCgpaField(candidateData.cgpa)
     if (cgpa) errs.cgpa = cgpa
 
     const yr = isStudent
-      ? validateYearField(formState.graduationYear, t('lbl.expectedGradYear'), CURRENT_YEAR, CURRENT_YEAR + 8)
-      : validateYearField(formState.graduationYear, t('lbl.gradYear'), 1995, CURRENT_YEAR)
+      ? validateYearField(candidateData.graduationYear, t('lbl.expectedGradYear'), CURRENT_YEAR, CURRENT_YEAR + 8)
+      : validateYearField(candidateData.graduationYear, t('lbl.gradYear'), 1995, CURRENT_YEAR)
     if (yr) errs.graduationYear = yr
 
-    const pwErrs = validatePasswordPair(formState.password, formState.confirmPassword)
-    if (pwErrs.password) errs.password = pwErrs.password
-    if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
     return errs
   }
 
@@ -325,6 +293,9 @@ export default function Register() {
     if (name) errs.organizationName = name
     const em = validateEmailField(companyData.orgEmail, t('lbl.companyEmail'))
     if (em) errs.orgEmail = em
+    const pwErrs = validatePasswordPair(companyData.adminPassword, companyData.adminConfirmPassword)
+    if (pwErrs.password) errs.adminPassword = pwErrs.password
+    if (pwErrs.confirmPassword) errs.adminConfirmPassword = pwErrs.confirmPassword
     const ph = validatePhoneField(companyData.phone, t('lbl.companyPhone'))
     if (ph) errs.phone = ph
     const loc = validateTextField(companyData.address, t('lbl.location'))
@@ -336,9 +307,6 @@ export default function Register() {
     if (companyData.description.trim().length > 2000) {
       errs.description = t('val.maxLen', { label: t('reg.companyDesc'), max: 2000 })
     }
-    const pwErrs = validatePasswordPair(companyData.adminPassword, companyData.adminConfirmPassword)
-    if (pwErrs.password) errs.adminPassword = pwErrs.password
-    if (pwErrs.confirmPassword) errs.adminConfirmPassword = pwErrs.confirmPassword
     return errs
   }
 
@@ -352,6 +320,9 @@ export default function Register() {
     if (em) errs.email = em
     const ph = validatePhoneField(coordinatorData.phone_number, t('lbl.phone'))
     if (ph) errs.phone_number = ph
+    const pwErrs = validatePasswordPair(coordinatorData.password, coordinatorData.confirmPassword)
+    if (pwErrs.password) errs.password = pwErrs.password
+    if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
     const sid = coordinatorData.staff_id.trim()
     if (!sid) {
       errs.staff_id = t('val.staffIdReq')
@@ -366,18 +337,13 @@ export default function Register() {
     if (!coordinatorData.department || !UNIVERSITY_DEPARTMENTS.includes(coordinatorData.department)) {
       errs.department = t('val.selectDepartment')
     }
-    const pwErrs = validatePasswordPair(coordinatorData.password, coordinatorData.confirmPassword)
-    if (pwErrs.password) errs.password = pwErrs.password
-    if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
     return errs
   }
 
   const handleCandidateSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    const isStudent = candidateCategory === '1'
-    const formState = isStudent ? studentData : independentData
-    const errs = validateCandidateForm(formState, isStudent)
+    const errs = validateCandidateForm()
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs)
       setError(t('reg.fixErrors'))
@@ -386,16 +352,16 @@ export default function Register() {
     setSubmitting(true)
     try {
       await api.post('/register/', {
-        first_name: formState.firstName.trim(),
-        last_name: formState.lastName.trim(),
-        email: formState.email.trim(),
-        phone_number: formState.phoneNumber.trim(),
+        first_name: candidateData.firstName.trim(),
+        last_name: candidateData.lastName.trim(),
+        email: candidateData.email.trim(),
+        phone_number: candidateData.phoneNumber.trim(),
         category_id: Number(candidateCategory),
-        university: formState.university,
-        department: formState.department,
-        cgpa: parseFloat(formState.cgpa),
-        graduation_year: parseInt(formState.graduationYear, 10),
-        password: formState.password,
+        university: candidateData.university,
+        department: candidateData.department,
+        cgpa: parseFloat(candidateData.cgpa),
+        graduation_year: parseInt(candidateData.graduationYear, 10),
+        password: candidateData.password,
       })
       setSuccess('candidate')
     } catch (err) {
@@ -406,6 +372,7 @@ export default function Register() {
         ...(parsed.fields.first_name ? { firstName: parsed.fields.first_name } : {}),
         ...(parsed.fields.last_name ? { lastName: parsed.fields.last_name } : {}),
         ...(parsed.fields.phone_number ? { phoneNumber: parsed.fields.phone_number } : {}),
+        ...(parsed.fields.category_id ? { categoryId: parsed.fields.category_id } : {}),
         ...(parsed.fields.graduation_year ? { graduationYear: parsed.fields.graduation_year } : {}),
       }
       setFieldErrors(mappedFields)
@@ -486,8 +453,7 @@ export default function Register() {
 
   const inputClass = (name) => (fieldErrors[name] ? 'input-invalid' : '')
   const isStudentCategory = candidateCategory === '1'
-  const activeCandidateData = isStudentCategory ? studentData : independentData
-  const handleActiveCandidateChange = isStudentCategory ? handleStudentChange : handleIndependentChange
+  const hasChosenCategory = candidateCategory === '1' || candidateCategory === '2'
 
   return (
     <div className="auth-page">
@@ -588,8 +554,8 @@ export default function Register() {
               <input
                 name="firstName"
                 className={inputClass('firstName')}
-                value={activeCandidateData.firstName}
-                onChange={handleActiveCandidateChange}
+                value={candidateData.firstName}
+                onChange={handleCandidateChange}
                 placeholder="Abebe"
                 required
               />
@@ -601,8 +567,8 @@ export default function Register() {
               <input
                 name="lastName"
                 className={inputClass('lastName')}
-                value={activeCandidateData.lastName}
-                onChange={handleActiveCandidateChange}
+                value={candidateData.lastName}
+                onChange={handleCandidateChange}
                 placeholder="Kebede"
                 required
               />
@@ -615,9 +581,9 @@ export default function Register() {
                 type="email"
                 name="email"
                 className={inputClass('email')}
-                value={activeCandidateData.email}
-                onChange={handleActiveCandidateChange}
-                placeholder={isStudentCategory ? 'student@university.edu.et' : 'applicant@example.com'}
+                value={candidateData.email}
+                onChange={handleCandidateChange}
+                placeholder="student@university.edu.et"
                 required
               />
               {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
@@ -629,37 +595,67 @@ export default function Register() {
                 type="tel"
                 name="phoneNumber"
                 className={inputClass('phoneNumber')}
-                value={activeCandidateData.phoneNumber}
-                onChange={handleActiveCandidateChange}
+                value={candidateData.phoneNumber}
+                onChange={handleCandidateChange}
                 placeholder="+251 91 123 4567"
                 required
               />
               {fieldErrors.phoneNumber && <span className="field-error">{fieldErrors.phoneNumber}</span>}
             </div>
 
+            <div className="form-group">
+              <label>{t('reg.password')}</label>
+              <input
+                type="password"
+                name="password"
+                className={inputClass('password')}
+                value={candidateData.password}
+                onChange={handleCandidateChange}
+                minLength={8}
+                required
+              />
+              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+            </div>
+
+            <div className="form-group">
+              <label>{t('reg.confirmPassword')}</label>
+              <input
+                type="password"
+                name="confirmPassword"
+                className={inputClass('confirmPassword')}
+                value={candidateData.confirmPassword}
+                onChange={handleCandidateChange}
+                minLength={8}
+                required
+              />
+              {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
+            </div>
+
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
               <label>{t('reg.categoryLabel')}</label>
               <select
                 name="categoryId"
+                className={inputClass('categoryId')}
                 value={candidateCategory}
                 onChange={handleCategoryChange}
                 required
               >
+                <option value="">{t('reg.selectCategory')}</option>
                 <option value="1">{t('reg.catStudent')}</option>
-                <option value="3">{t('reg.catIndependent')}</option>
                 <option value="2">{t('reg.catGraduate')}</option>
               </select>
+              {fieldErrors.categoryId && <span className="field-error">{fieldErrors.categoryId}</span>}
             </div>
 
-            {isStudentCategory ? (
+            {hasChosenCategory && (
               <>
                 <div className="form-group">
                   <label>{t('reg.university')}</label>
                   <select
                     name="university"
                     className={inputClass('university')}
-                    value={studentData.university}
-                    onChange={handleStudentChange}
+                    value={candidateData.university}
+                    onChange={handleCandidateChange}
                     required
                   >
                     <option value="">{t('reg.selectUniversity')}</option>
@@ -677,8 +673,8 @@ export default function Register() {
                   <select
                     name="department"
                     className={inputClass('department')}
-                    value={studentData.department}
-                    onChange={handleStudentChange}
+                    value={candidateData.department}
+                    onChange={handleCandidateChange}
                     required
                   >
                     <option value="">{t('reg.selectDeptMajor')}</option>
@@ -700,9 +696,9 @@ export default function Register() {
                     max="4.00"
                     name="cgpa"
                     className={inputClass('cgpa')}
-                    value={studentData.cgpa}
-                    onChange={handleStudentChange}
-                    onBlur={handleCandidateBlur(true)}
+                    value={candidateData.cgpa}
+                    onChange={handleCandidateChange}
+                    onBlur={handleCandidateBlur}
                     placeholder="3.50"
                     required
                   />
@@ -710,153 +706,26 @@ export default function Register() {
                 </div>
 
                 <div className="form-group">
-                  <label>{t('reg.expectedGradYear', { min: CURRENT_YEAR, max: CURRENT_YEAR + 8 })}</label>
+                  <label>
+                    {isStudentCategory
+                      ? t('reg.expectedGradYear', { min: CURRENT_YEAR, max: CURRENT_YEAR + 8 })
+                      : t('reg.gradYear', { max: CURRENT_YEAR })}
+                  </label>
                   <input
                     type="number"
                     name="graduationYear"
                     className={inputClass('graduationYear')}
-                    value={studentData.graduationYear}
-                    onChange={handleStudentChange}
-                    onBlur={handleCandidateBlur(true)}
-                    placeholder={String(CURRENT_YEAR + 1)}
-                    min={CURRENT_YEAR}
-                    max={CURRENT_YEAR + 8}
+                    value={candidateData.graduationYear}
+                    onChange={handleCandidateChange}
+                    onBlur={handleCandidateBlur}
+                    placeholder={isStudentCategory ? String(CURRENT_YEAR + 1) : String(CURRENT_YEAR - 1)}
+                    min={isStudentCategory ? CURRENT_YEAR : 1995}
+                    max={isStudentCategory ? CURRENT_YEAR + 8 : CURRENT_YEAR}
                     required
                   />
                   {fieldErrors.graduationYear && (
                     <span className="field-error">{fieldErrors.graduationYear}</span>
                   )}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.password')}</label>
-                  <input
-                    type="password"
-                    name="password"
-                    className={inputClass('password')}
-                    value={studentData.password}
-                    onChange={handleStudentChange}
-                    minLength={8}
-                    required
-                  />
-                  {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.confirmPassword')}</label>
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    className={inputClass('confirmPassword')}
-                    value={studentData.confirmPassword}
-                    onChange={handleStudentChange}
-                    minLength={8}
-                    required
-                  />
-                  {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="form-group">
-                  <label>{t('reg.universityName')}</label>
-                  <select
-                    name="university"
-                    className={inputClass('university')}
-                    value={independentData.university}
-                    onChange={handleIndependentChange}
-                    required
-                  >
-                    <option value="">{t('reg.selectUniSimple')}</option>
-                    {ETHIOPIAN_UNIVERSITIES.map((uni) => (
-                      <option key={uni} value={uni}>
-                        {translateUniversity(uni)}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.departmentMajor')}</label>
-                  <select
-                    name="department"
-                    className={inputClass('department')}
-                    value={independentData.department}
-                    onChange={handleIndependentChange}
-                    required
-                  >
-                    <option value="">{t('reg.selectDeptMajor')}</option>
-                    {UNIVERSITY_DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {translateDepartment(dept)}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.department && <span className="field-error">{fieldErrors.department}</span>}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.cgpa')}</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1.5"
-                    max="4.00"
-                    name="cgpa"
-                    className={inputClass('cgpa')}
-                    value={independentData.cgpa}
-                    onChange={handleIndependentChange}
-                    onBlur={handleCandidateBlur(false)}
-                    placeholder="3.50"
-                    required
-                  />
-                  {fieldErrors.cgpa && <span className="field-error">{fieldErrors.cgpa}</span>}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.gradYear', { max: CURRENT_YEAR })}</label>
-                  <input
-                    type="number"
-                    name="graduationYear"
-                    className={inputClass('graduationYear')}
-                    value={independentData.graduationYear}
-                    onChange={handleIndependentChange}
-                    onBlur={handleCandidateBlur(false)}
-                    placeholder={String(CURRENT_YEAR - 1)}
-                    min={1995}
-                    max={CURRENT_YEAR}
-                    required
-                  />
-                  {fieldErrors.graduationYear && <span className="field-error">{fieldErrors.graduationYear}</span>}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.password')}</label>
-                  <input
-                    type="password"
-                    name="password"
-                    className={inputClass('password')}
-                    value={independentData.password}
-                    onChange={handleIndependentChange}
-                    minLength={8}
-                    required
-                  />
-                  {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-                </div>
-
-                <div className="form-group">
-                  <label>{t('reg.confirmPassword')}</label>
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    className={inputClass('confirmPassword')}
-                    value={independentData.confirmPassword}
-                    onChange={handleIndependentChange}
-                    minLength={8}
-                    required
-                  />
-                  {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
                 </div>
               </>
             )}
@@ -897,6 +766,36 @@ export default function Register() {
                 required
               />
               {fieldErrors.orgEmail && <span className="field-error">{fieldErrors.orgEmail}</span>}
+            </div>
+
+            <div className="form-group">
+              <label>{t('reg.passwordReq')}</label>
+              <input
+                type="password"
+                name="adminPassword"
+                className={inputClass('adminPassword')}
+                value={companyData.adminPassword}
+                onChange={handleCompanyChange}
+                minLength={8}
+                required
+              />
+              {fieldErrors.adminPassword && <span className="field-error">{fieldErrors.adminPassword}</span>}
+            </div>
+
+            <div className="form-group">
+              <label>{t('reg.confirmPassword')}</label>
+              <input
+                type="password"
+                name="adminConfirmPassword"
+                className={inputClass('adminConfirmPassword')}
+                value={companyData.adminConfirmPassword}
+                onChange={handleCompanyChange}
+                minLength={8}
+                required
+              />
+              {fieldErrors.adminConfirmPassword && (
+                <span className="field-error">{fieldErrors.adminConfirmPassword}</span>
+              )}
             </div>
 
             <div className="form-group">
@@ -951,36 +850,6 @@ export default function Register() {
                 style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', background: 'var(--panel)', color: 'var(--text)', border: '1px solid var(--line)', font: 'inherit' }}
               />
               {fieldErrors.description && <span className="field-error">{fieldErrors.description}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>{t('reg.passwordReq')}</label>
-              <input
-                type="password"
-                name="adminPassword"
-                className={inputClass('adminPassword')}
-                value={companyData.adminPassword}
-                onChange={handleCompanyChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.adminPassword && <span className="field-error">{fieldErrors.adminPassword}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>{t('reg.confirmPassword')}</label>
-              <input
-                type="password"
-                name="adminConfirmPassword"
-                className={inputClass('adminConfirmPassword')}
-                value={companyData.adminConfirmPassword}
-                onChange={handleCompanyChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.adminConfirmPassword && (
-                <span className="field-error">{fieldErrors.adminConfirmPassword}</span>
-              )}
             </div>
 
             {error && <p className="auth-error">{error}</p>}
@@ -1048,6 +917,34 @@ export default function Register() {
               {fieldErrors.phone_number && <span className="field-error">{fieldErrors.phone_number}</span>}
             </div>
 
+            <div className="form-group">
+              <label>{t('reg.password')}</label>
+              <input
+                type="password"
+                name="password"
+                className={inputClass('password')}
+                value={coordinatorData.password}
+                onChange={handleCoordinatorChange}
+                minLength={8}
+                required
+              />
+              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+            </div>
+
+            <div className="form-group">
+              <label>{t('reg.confirmPassword')}</label>
+              <input
+                type="password"
+                name="confirmPassword"
+                className={inputClass('confirmPassword')}
+                value={coordinatorData.confirmPassword}
+                onChange={handleCoordinatorChange}
+                minLength={8}
+                required
+              />
+              {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
+            </div>
+
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
               <label>{t('reg.staffId')}</label>
               <input
@@ -1097,34 +994,6 @@ export default function Register() {
                 ))}
               </select>
               {fieldErrors.department && <span className="field-error">{fieldErrors.department}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>{t('reg.password')}</label>
-              <input
-                type="password"
-                name="password"
-                className={inputClass('password')}
-                value={coordinatorData.password}
-                onChange={handleCoordinatorChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-            </div>
-
-            <div className="form-group">
-              <label>{t('reg.confirmPassword')}</label>
-              <input
-                type="password"
-                name="confirmPassword"
-                className={inputClass('confirmPassword')}
-                value={coordinatorData.confirmPassword}
-                onChange={handleCoordinatorChange}
-                minLength={8}
-                required
-              />
-              {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
             </div>
 
             {error && <p className="auth-error">{error}</p>}
