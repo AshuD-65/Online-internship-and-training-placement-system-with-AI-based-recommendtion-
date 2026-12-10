@@ -26,19 +26,8 @@ export default function Login() {
     setSubmitting(true)
 
     try {
-      const res = await api.post('/login/', {
-        email: email.trim(),
-        password,
-      })
-
-      const data = res.data
-      login(data.access, data.refresh, {
-        user_id: data.user_id,
-        email: data.email,
-        role: data.role,
-      })
-
-      const targetPath = getDashboardPath(data.role)
+      const userInfo = await login(email.trim(), password)
+      const targetPath = getDashboardPath(userInfo.role)
       navigate(targetPath, { replace: true })
     } catch (err) {
       const msg =
