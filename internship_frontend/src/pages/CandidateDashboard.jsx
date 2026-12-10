@@ -5,6 +5,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { downloadAuthenticatedFile } from '../utils/downloadFile'
+import RecommendationChatMessages from '../components/RecommendationChatMessages'
 
 export default function CandidateDashboard() {
   const { user } = useAuth()
@@ -159,6 +160,30 @@ export default function CandidateDashboard() {
       setChatError(err.response?.data?.error || err.message)
     } finally {
       setChatSending(false)
+    }
+  }
+
+  const handleEditChatMessage = async (msg, newText) => {
+    if (!chatThread?.thread_id) return
+    setChatError('')
+    try {
+      await api.patch(`/recommendation-chat/threads/${chatThread.thread_id}/messages/${msg.message_id}/`, {
+        message_text: newText,
+      })
+      await loadChatMessages(chatThread.thread_id)
+    } catch (err) {
+      setChatError(err.response?.data?.error || err.message)
+    }
+  }
+
+  const handleDeleteChatMessage = async (msg) => {
+    if (!chatThread?.thread_id) return
+    setChatError('')
+    try {
+      await api.delete(`/recommendation-chat/threads/${chatThread.thread_id}/messages/${msg.message_id}/`)
+      await loadChatMessages(chatThread.thread_id)
+    } catch (err) {
+      setChatError(err.response?.data?.error || err.message)
     }
   }
 
@@ -1073,75 +1098,19 @@ export default function CandidateDashboard() {
 
             <div className="dash-card">
               {chatError && <div className="feedback-banner">{chatError}</div>}
-              {chatLoading ? (
-                <p className="loading-text">{t('cand.loadingRecs')}</p>
-              ) : (
-                <div
-                  style={{
-                    maxHeight: '380px',
-                    overflowY: 'auto',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                    padding: '12px',
-                    background: 'rgba(15, 23, 42, 0.55)',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(148, 163, 184, 0.16)',
-                    marginBottom: '14px',
-                  }}
-                >
-                  {chatMessages.length === 0 ? (
-                    <p style={{ color: '#94a3b8', fontSize: '13px', textAlign: 'center', margin: '24px 0' }}>
-                      {t('cand.chatEmpty')}
-                    </p>
-                  ) : (
-                    chatMessages.map((msg) => (
-                      <div
-                        key={msg.message_id}
-                        style={{
-                          alignSelf: msg.is_mine ? 'flex-end' : 'flex-start',
-                          maxWidth: '78%',
-                          background: msg.is_recommendation_letter
-                            ? 'rgba(16, 185, 129, 0.18)'
-                            : msg.is_mine
-                              ? 'rgba(57, 120, 246, 0.22)'
-                              : 'rgba(30, 41, 59, 0.9)',
-                          border: msg.is_recommendation_letter
-                            ? '1px solid rgba(16, 185, 129, 0.5)'
-                            : '1px solid rgba(148, 163, 184, 0.2)',
-                          borderRadius: '10px',
-                          padding: '10px 14px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '4px', fontSize: '11px', color: '#94a3b8' }}>
-                          <strong>{msg.sender_name}</strong>
-                          <span>{new Date(msg.created_at).toLocaleString(lang === 'am' ? 'am-ET' : undefined)}</span>
-                        </div>
-                        {msg.is_recommendation_letter && (
-                          <div style={{ marginBottom: '6px' }}>
-                            <span className="status-badge status-approved">{t('cand.officialLetterBadge')}</span>
-                          </div>
-                        )}
-                        {msg.message_text && (
-                          <p style={{ margin: '0 0 6px', fontSize: '14px', color: '#f1f5f9', whiteSpace: 'pre-wrap' }}>
-                            {msg.message_text}
-                          </p>
-                        )}
-                        {msg.has_attachment && (
-                          <button
-                            type="button"
-                            onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${msg.message_id}/download/`, msg.attachment_name)}
-                            className="btn-sm btn-accept"
-                            style={{ marginTop: '4px' }}
-                          >
-                            📎 {t('cand.downloadFile', { name: msg.attachment_name })}
-                          </button>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
+              <RecommendationChatMessages
+                messages={chatMessages}
+                loading={chatLoading}
+                emptyText={t('cand.chatEmpty')}
+                lang={lang}
+                t={t}
+                onDownload={(msg) =>
+                  downloadAuthenticatedFile(`/recommendation-chat/attachments/${msg.message_id}/download/`, msg.attachment_name)
+                }
+                onEditMessage={handleEditChatMessage}
+                onDeleteMessage={handleDeleteChatMessage}
+                maxHeight="380px"
+              />
 
               <form onSubmit={handleSendChatMessage} className="dash-form">
                 <textarea

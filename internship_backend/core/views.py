@@ -3988,6 +3988,67 @@ def recommendation_chat_send(request, thread_id):
     }, status=status.HTTP_201_CREATED)
 
 
+@api_view(["PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def recommendation_chat_message_detail(request, thread_id, message_id):
+    thread, _, err = _get_authorized_chat_thread(request.user, thread_id)
+    if err:
+        return err
+
+    msg = RecommendationMessages.objects.filter(
+        thread=thread,
+        message_id=message_id,
+    ).first()
+    if not msg:
+        return Response({"error": "Message not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    if msg.sender_user_id != request.user.user_id:
+        return Response(
+            {"error": "You can only edit or delete your own messages."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if request.method == "PATCH":
+        new_text = (request.data.get("message_text") or "").strip()
+        if not new_text and not msg.attachment_data:
+            return Response(
+                {"error": "Message text cannot be empty."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        msg.message_text = new_text or None
+        msg.save(update_fields=["message_text"])
+        thread.updated_at = timezone.now()
+        thread.save(update_fields=["updated_at"])
+        return Response({
+            "message_id": msg.message_id,
+            "message_text": msg.message_text,
+            "thread_status": thread.status,
+        }, status=status.HTTP_200_OK)
+
+    if Applications.objects.filter(recommendation_message=msg).exists():
+        return Response(
+            {"error": "This recommendation letter is already linked to a submitted application and cannot be deleted."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    msg.delete()
+    if RecommendationMessages.objects.filter(thread=thread, is_recommendation_letter=True).exists():
+        new_status = "letter_issued"
+    elif RecommendationMessages.objects.filter(thread=thread).exclude(sender_user_id=thread.applicant.user_id).exists():
+        new_status = "in_discussion"
+    else:
+        new_status = "requested"
+
+    thread.status = new_status
+    thread.updated_at = timezone.now()
+    thread.save(update_fields=["status", "updated_at"])
+    return Response({
+        "deleted": True,
+        "message_id": message_id,
+        "thread_status": thread.status,
+    }, status=status.HTTP_200_OK)
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def recommendation_chat_download(request, message_id):
