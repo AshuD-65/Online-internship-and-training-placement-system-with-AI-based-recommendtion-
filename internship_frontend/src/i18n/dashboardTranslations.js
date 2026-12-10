@@ -137,6 +137,10 @@ export const dashboardTranslations = {
     'cand.noRecsSimpleDesc': 'Add your skills, CV, and recommendation letter to view AI matches.',
     'cand.shortUploadCv': 'Upload CV ↗',
     'cand.shortUploadLetter': 'Upload Recommendation Letter ↗',
+    'cand.goToSkillsProfile': 'Go to Skills & Profile ↗',
+    'cand.docsReadyCount': '{done}/2 Ready',
+    'cand.docReadyLabel': '✓ Ready',
+    'cand.docPendingLabel': 'Required',
 
     // Company Dashboard
     'comp.rejectedTitle': 'Access Denied: Organization Rejected',
@@ -738,6 +742,10 @@ export const dashboardTranslations = {
     'cand.noRecsSimpleDesc': 'የAI ተስማሚነቶችን ለማየት ክህሎቶችዎን፣ CV እና የድጋፍ ደብዳቤዎን ያክሉ።',
     'cand.shortUploadCv': 'CV ስቀል ↗',
     'cand.shortUploadLetter': 'የድጋፍ ደብዳቤ ስቀል ↗',
+    'cand.goToSkillsProfile': 'ወደ ክህሎቶች እና መገለጫ ሂድ ↗',
+    'cand.docsReadyCount': '{done}/2 ዝግጁ',
+    'cand.docReadyLabel': '✓ ዝግጁ',
+    'cand.docPendingLabel': 'ያስፈልጋል',
 
     // Company Dashboard
     'comp.rejectedTitle': 'መግባት አይፈቀድም: ኩባንያው ውድቅ ተደርጓል',

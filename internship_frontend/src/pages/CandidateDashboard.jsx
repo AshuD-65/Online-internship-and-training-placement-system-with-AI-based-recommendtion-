@@ -500,67 +500,14 @@ export default function CandidateDashboard() {
                 <span className="empty-icon">🔍</span>
                 <h3>{t('cand.noRecsTitle')}</h3>
                 <p>{t('cand.noRecsSimpleDesc')}</p>
-                {docMsg && <div className="feedback-banner" style={{ marginTop: '12px' }}>{docMsg}</div>}
-                <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '16px' }}>
-                  <button onClick={() => setActiveTab('skills')} className="primary-button">
-                    {!recMeta.needs_skills && currentSkills.length > 0 ? '✓ ' : ''}{t('cand.addSkillsBtn')}
-                  </button>
-                  <label
-                    className="primary-button"
-                    style={{
-                      cursor: 'pointer',
-                      opacity: documentsStatus?.has_cv ? 0.85 : 1,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {documentsStatus?.has_cv ? '✓ ' : ''}
-                    {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.shortUploadCv')}
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                      style={{ display: 'none' }}
-                      disabled={Boolean(docUploading)}
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
-                      }}
-                    />
-                  </label>
-                  {isNonAcademic ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('chat')
-                        loadChatThreadAndMessages()
-                      }}
-                      className="primary-button"
-                    >
-                      {hasRecommendationLetter ? '✓ ' : ''}{t('cand.goToChatBtn')}
-                    </button>
-                  ) : (
-                    <label
-                      className="primary-button"
-                      style={{
-                        cursor: 'pointer',
-                        opacity: documentsStatus?.has_recommendation_letter ? 0.85 : 1,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                      }}
-                    >
-                      {documentsStatus?.has_recommendation_letter ? '✓ ' : ''}
-                      {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.shortUploadLetter')}
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                        style={{ display: 'none' }}
-                        disabled={Boolean(docUploading)}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
-                        }}
-                      />
-                    </label>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('skills')}
+                  className="primary-button"
+                  style={{ marginTop: '16px' }}
+                >
+                  {t('cand.goToSkillsProfile')}
+                </button>
               </div>
             ) : (
               <>
@@ -754,14 +701,21 @@ export default function CandidateDashboard() {
         {/* Tab 3: Skills & Profile */}
         {activeTab === 'skills' && (
           <section className="dash-section">
-            <div className="dash-two-col">
+            <div className="dash-two-col" style={{ alignItems: 'start' }}>
               <div className="dash-card">
-                <h3>{t('cand.profileTitle')}</h3>
-                <p className="dash-sub">{t('cand.profileDesc')}</p>
+                <div className="dash-card-head">
+                  <div className="dash-card-title-row">
+                    <span className="dash-card-icon">👤</span>
+                    <div>
+                      <h3>{t('cand.profileTitle')}</h3>
+                      <p className="dash-sub">{t('cand.profileDesc')}</p>
+                    </div>
+                  </div>
+                </div>
 
                 {profileMsg && <div className="feedback-banner">{profileMsg}</div>}
 
-                <form onSubmit={handleProfileUpdate} className="dash-form">
+                <form onSubmit={handleProfileUpdate} className="dash-form" style={{ marginTop: 0 }}>
                   <div className="form-row">
                     <div className="form-field">
                       <label>{t('cand.regEmail')}</label>
@@ -858,214 +812,240 @@ export default function CandidateDashboard() {
                 </form>
               </div>
 
-              <div className="dash-card">
-                <h3>{t('cand.skillsTitle')}</h3>
-                <p className="dash-sub">{t('cand.skillsDesc')}</p>
-
-                {skillMsg && (
-                  <div className="feedback-banner" style={{ marginBottom: '14px' }}>
-                    {skillMsg}
+              <div className="dash-right-stack">
+                <div className="dash-card">
+                  <div className="dash-card-head">
+                    <div className="dash-card-title-row">
+                      <span className="dash-card-icon">✨</span>
+                      <div>
+                        <h3>{t('cand.skillsTitle')}</h3>
+                        <p className="dash-sub">{t('cand.skillsDesc')}</p>
+                      </div>
+                    </div>
+                    <span className="doc-status-pill ready" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#7dd3fc', borderColor: 'rgba(56, 189, 248, 0.3)' }}>
+                      {t('cand.savedSkills', { count: currentSkills.length })}
+                    </span>
                   </div>
-                )}
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    handleAddSkill(skillInput)
-                  }}
-                  style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}
-                >
-                  <input
-                    type="text"
-                    value={skillInput}
-                    onChange={(e) => setSkillInput(e.target.value)}
-                    placeholder={t('cand.skillPlaceholder')}
-                    style={{
-                      flex: 1,
-                      padding: '10px 14px',
-                      borderRadius: '8px',
-                      background: '#131b2e',
-                      border: '1px solid #243354',
-                      color: '#f8fafc',
-                      fontSize: '13px',
+                  {skillMsg && (
+                    <div className="feedback-banner" style={{ marginBottom: '14px' }}>
+                      {skillMsg}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      handleAddSkill(skillInput)
                     }}
-                  />
-                  <button
-                    type="submit"
-                    className="btn-confirm"
-                    style={{ padding: '0 18px', whiteSpace: 'nowrap' }}
+                    style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}
                   >
-                    {t('cand.addSkillBtn')}
-                  </button>
-                </form>
+                    <input
+                      type="text"
+                      value={skillInput}
+                      onChange={(e) => setSkillInput(e.target.value)}
+                      placeholder={t('cand.skillPlaceholder')}
+                      style={{
+                        flex: 1,
+                        padding: '10px 14px',
+                        borderRadius: '8px',
+                        background: '#0b1326',
+                        border: '1px solid #243354',
+                        color: '#f8fafc',
+                        fontSize: '13px',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      className="btn-confirm"
+                      style={{ padding: '0 18px', whiteSpace: 'nowrap' }}
+                    >
+                      {t('cand.addSkillBtn')}
+                    </button>
+                  </form>
 
-                <div style={{ marginBottom: '18px' }}>
-                  <small style={{ color: '#94a3b8', display: 'block', marginBottom: '8px', fontSize: '12px' }}>
-                    {t('cand.quickSuggestions')}
-                  </small>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {popularSkills
-                      .filter((ps) => !currentSkills.some((s) => s.skill_name?.toLowerCase() === ps.toLowerCase()))
-                      .slice(0, 8)
-                      .map((ps) => (
-                        <button
-                          key={ps}
-                          type="button"
-                          onClick={() => handleAddSkill(ps)}
-                          style={{
-                            background: '#1e293b',
-                            border: '1px solid #334155',
-                            color: '#93c5fd',
-                            padding: '4px 10px',
-                            borderRadius: '16px',
-                            fontSize: '11px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          + {ps}
-                        </button>
-                      ))}
+                  <div style={{ marginBottom: '16px' }}>
+                    <small style={{ color: '#94a3b8', display: 'block', marginBottom: '8px', fontSize: '12px' }}>
+                      {t('cand.quickSuggestions')}
+                    </small>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
+                      {popularSkills
+                        .filter((ps) => !currentSkills.some((s) => s.skill_name?.toLowerCase() === ps.toLowerCase()))
+                        .slice(0, 8)
+                        .map((ps) => (
+                          <button
+                            key={ps}
+                            type="button"
+                            onClick={() => handleAddSkill(ps)}
+                            className="skill-suggest-btn"
+                          >
+                            + {ps}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+
+                  <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.12)', paddingTop: '14px' }}>
+                    <div className="skills-badge-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {currentSkills.length === 0 ? (
+                        <p style={{ color: '#fbbf24', fontSize: '12.5px', margin: 0 }}>
+                          {t('cand.noSkillsWarn')}
+                        </p>
+                      ) : (
+                        currentSkills.map((s) => (
+                          <span
+                            key={s.skill_id || s.skill_name}
+                            className="skill-pill-active"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '6px 12px',
+                              borderRadius: '20px',
+                              background: 'rgba(56, 189, 248, 0.15)',
+                              border: '1px solid rgba(56, 189, 248, 0.4)',
+                              color: '#38bdf8',
+                              fontSize: '12px',
+                              fontWeight: 500,
+                            }}
+                          >
+                            {s.skill_name}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSkill(s)}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#94a3b8',
+                                cursor: 'pointer',
+                                padding: 0,
+                                fontSize: '13px',
+                                lineHeight: 1,
+                              }}
+                              title={t('cand.removeSkillTitle')}
+                            >
+                              ✕
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div style={{ borderTop: '1px solid #1e293b', paddingTop: '14px' }}>
-                  <strong style={{ fontSize: '13px', color: '#f8fafc', display: 'block', marginBottom: '8px' }}>
-                    {t('cand.savedSkills', { count: currentSkills.length })}
-                  </strong>
-                  <div className="skills-badge-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
-                    {currentSkills.length === 0 ? (
-                      <p style={{ color: '#fbbf24', fontSize: '13px', margin: 0 }}>
-                        {t('cand.noSkillsWarn')}
-                      </p>
-                    ) : (
-                      currentSkills.map((s) => (
-                        <span
-                          key={s.skill_id || s.skill_name}
-                          className="skill-pill-active"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '6px 12px',
-                            borderRadius: '20px',
-                            background: 'rgba(56, 189, 248, 0.15)',
-                            border: '1px solid rgba(56, 189, 248, 0.4)',
-                            color: '#38bdf8',
-                            fontSize: '12px',
-                            fontWeight: 500,
-                          }}
-                        >
-                          {s.skill_name}
+                <div className="dash-card">
+                  <div className="dash-card-head">
+                    <div className="dash-card-title-row">
+                      <span className="dash-card-icon">📄</span>
+                      <div>
+                        <h3>{t('cand.docsCardTitle')}</h3>
+                        <p className="dash-sub">{t('cand.docsCardDesc')}</p>
+                      </div>
+                    </div>
+                    <span className={`doc-status-pill ${documentsStatus?.has_cv && documentsStatus?.has_recommendation_letter ? 'ready' : 'missing'}`}>
+                      {t('cand.docsReadyCount', {
+                        done: (documentsStatus?.has_cv ? 1 : 0) + (documentsStatus?.has_recommendation_letter ? 1 : 0),
+                      })}
+                    </span>
+                  </div>
+
+                  {docMsg && <div className="feedback-banner" style={{ marginBottom: '14px' }}>{docMsg}</div>}
+
+                  <div className="doc-upload-grid">
+                    <div className={`doc-upload-card ${documentsStatus?.has_cv ? 'ready' : ''}`}>
+                      <div>
+                        <div className="doc-card-top">
+                          <strong style={{ fontSize: '13.5px', color: '#f8fafc' }}>📋 {t('cand.reqCvItem')}</strong>
+                          <span className={`doc-status-pill ${documentsStatus?.has_cv ? 'ready' : 'missing'}`}>
+                            {documentsStatus?.has_cv ? t('cand.docReadyLabel') : t('cand.docPendingLabel')}
+                          </span>
+                        </div>
+                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.cv_document ? '#cbd5e1' : '#64748b' }}>
+                          {documentsStatus?.cv_document
+                            ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
+                            : t('cand.docStatusMissing')}
+                        </p>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <label className="doc-upload-btn">
+                          {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.uploadCvBtn')}
+                          <input
+                            type="file"
+                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                            style={{ display: 'none' }}
+                            disabled={Boolean(docUploading)}
+                            onChange={(e) => {
+                              if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
+                            }}
+                          />
+                        </label>
+                        {documentsStatus?.cv_document && (
                           <button
                             type="button"
-                            onClick={() => handleRemoveSkill(s)}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: '#94a3b8',
-                              cursor: 'pointer',
-                              padding: 0,
-                              fontSize: '13px',
-                              lineHeight: 1,
-                            }}
-                            title={t('cand.removeSkillTitle')}
+                            onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.cv_document.document_id}/download/`, documentsStatus.cv_document.file_name)}
+                            className="btn-sm secondary"
                           >
-                            ✕
+                            ↓ {t('cand.downloadFile', { name: documentsStatus.cv_document.file_name })}
                           </button>
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+                        )}
+                      </div>
+                    </div>
 
-            <div className="dash-card" style={{ marginTop: '20px' }}>
-              <h3>{t('cand.docsCardTitle')}</h3>
-              <p className="dash-sub">{t('cand.docsCardDesc')}</p>
-              {docMsg && <div className="feedback-banner" style={{ marginBottom: '14px' }}>{docMsg}</div>}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
-                <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                  <strong style={{ display: 'block', fontSize: '14px', color: '#f8fafc', marginBottom: '6px' }}>
-                    {documentsStatus?.has_cv ? '✓' : '⏳'} {t('cand.reqCvItem')}
-                  </strong>
-                  <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 10px' }}>
-                    {documentsStatus?.cv_document
-                      ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
-                      : t('cand.docStatusMissing')}
-                  </p>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '7px 12px' }}>
-                      {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.uploadCvBtn')}
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                        style={{ display: 'none' }}
-                        disabled={Boolean(docUploading)}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
-                        }}
-                      />
-                    </label>
-                    {documentsStatus?.cv_document && (
-                      <button
-                        type="button"
-                        onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.cv_document.document_id}/download/`, documentsStatus.cv_document.file_name)}
-                        className="btn-sm secondary"
-                      >
-                        {t('cand.downloadFile', { name: documentsStatus.cv_document.file_name })}
-                      </button>
-                    )}
-                  </div>
-                </div>
+                    <div className={`doc-upload-card ${documentsStatus?.has_recommendation_letter ? 'ready' : ''}`}>
+                      <div>
+                        <div className="doc-card-top">
+                          <strong style={{ fontSize: '13.5px', color: '#f8fafc' }}>📜 {t('cand.reqLetterItem')}</strong>
+                          <span className={`doc-status-pill ${documentsStatus?.has_recommendation_letter ? 'ready' : 'missing'}`}>
+                            {documentsStatus?.has_recommendation_letter ? t('cand.docReadyLabel') : t('cand.docPendingLabel')}
+                          </span>
+                        </div>
+                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.recommendation_document ? '#cbd5e1' : '#64748b' }}>
+                          {documentsStatus?.recommendation_document
+                            ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
+                            : isNonAcademic
+                              ? t('cand.reqLetterViaChatNote')
+                              : t('cand.docStatusMissing')}
+                        </p>
+                      </div>
 
-                <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                  <strong style={{ display: 'block', fontSize: '14px', color: '#f8fafc', marginBottom: '6px' }}>
-                    {documentsStatus?.has_recommendation_letter ? '✓' : '⏳'} {t('cand.reqLetterItem')}
-                  </strong>
-                  <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 10px' }}>
-                    {documentsStatus?.recommendation_document
-                      ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
-                      : isNonAcademic
-                        ? t('cand.reqLetterViaChatNote')
-                        : t('cand.docStatusMissing')}
-                  </p>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {isNonAcademic ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab('chat')
-                          loadChatThreadAndMessages()
-                        }}
-                        className="btn-sm btn-accept"
-                        style={{ padding: '7px 12px' }}
-                      >
-                        {t('cand.goToChatBtn')}
-                      </button>
-                    ) : (
-                      <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '7px 12px' }}>
-                        {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
-                        <input
-                          type="file"
-                          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                          style={{ display: 'none' }}
-                          disabled={Boolean(docUploading)}
-                          onChange={(e) => {
-                            if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
-                          }}
-                        />
-                      </label>
-                    )}
-                    {documentsStatus?.recommendation_document?.document_id && (
-                      <button
-                        type="button"
-                        onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.recommendation_document.document_id}/download/`, documentsStatus.recommendation_document.file_name)}
-                        className="btn-sm secondary"
-                      >
-                        {t('cand.downloadFile', { name: documentsStatus.recommendation_document.file_name })}
-                      </button>
-                    )}
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {isNonAcademic ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('chat')
+                              loadChatThreadAndMessages()
+                            }}
+                            className="doc-upload-btn"
+                          >
+                            {t('cand.goToChatBtn')}
+                          </button>
+                        ) : (
+                          <label className="doc-upload-btn">
+                            {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
+                            <input
+                              type="file"
+                              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                              style={{ display: 'none' }}
+                              disabled={Boolean(docUploading)}
+                              onChange={(e) => {
+                                if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
+                              }}
+                            />
+                          </label>
+                        )}
+                        {documentsStatus?.recommendation_document?.document_id && (
+                          <button
+                            type="button"
+                            onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.recommendation_document.document_id}/download/`, documentsStatus.recommendation_document.file_name)}
+                            className="btn-sm secondary"
+                          >
+                            ↓ {t('cand.downloadFile', { name: documentsStatus.recommendation_document.file_name })}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
