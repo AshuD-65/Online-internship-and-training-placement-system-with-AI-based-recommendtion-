@@ -4,9 +4,10 @@ import Navbar from '../components/Navbar'
 import api from '../api/client'
 import FreeDateInput from '../components/FreeDateInput'
 import { useLanguage } from '../context/LanguageContext'
+import { downloadAuthenticatedFile } from '../utils/downloadFile'
 
 export default function CompanyDashboard() {
-  const { t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
+  const { t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('internships')
   const [loading, setLoading] = useState(true)
 
@@ -23,6 +24,10 @@ export default function CompanyDashboard() {
     start_date: '',
     end_date: '',
     available_positions: 1,
+    accepts_non_academic: true,
+    requires_recommendation_letter: true,
+    requires_cv: true,
+    min_cgpa: '',
   })
 
   const [applications, setApplications] = useState([])
@@ -105,6 +110,10 @@ export default function CompanyDashboard() {
       application_deadline: createForm.application_deadline || null,
       start_date: createForm.start_date || null,
       end_date: createForm.end_date || null,
+      accepts_non_academic: Boolean(createForm.accepts_non_academic),
+      requires_recommendation_letter: Boolean(createForm.requires_recommendation_letter),
+      requires_cv: Boolean(createForm.requires_cv),
+      min_cgpa: createForm.min_cgpa ? Number(createForm.min_cgpa) : null,
     }
 
     if (payload.start_date && payload.end_date && payload.end_date < payload.start_date) {
@@ -132,6 +141,10 @@ export default function CompanyDashboard() {
         start_date: '',
         end_date: '',
         available_positions: 1,
+        accepts_non_academic: true,
+        requires_recommendation_letter: true,
+        requires_cv: true,
+        min_cgpa: '',
       })
       loadCompanyData()
     } catch (err) {
@@ -387,6 +400,8 @@ export default function CompanyDashboard() {
                       <span>📍 {intn.location || 'Addis Ababa'}</span>
                       <span>{t('comp.positionsLabel', { count: intn.available_positions })}</span>
                       <span>{t('comp.deadlineLabel', { date: intn.application_deadline || t('cand.open') })}</span>
+                      {intn.min_cgpa && <span>{t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}</span>}
+                      <span>{intn.accepts_non_academic === false ? t('cand.nonAcademicNotAccepted') : t('cand.acceptsNonAcademicTag')}</span>
                     </div>
 
                     <div className="job-card-actions" style={{ marginTop: '15px' }}>
@@ -457,14 +472,56 @@ export default function CompanyDashboard() {
                           <div style={{ fontSize: '11px', color: '#8ea5ca' }}>
                             {app.applicant?.user?.email}
                           </div>
+                          {app.applicant?.category && (
+                            <span className="job-type-pill" style={{ marginTop: '4px', display: 'inline-block', fontSize: '10px' }}>
+                              {translateRole(app.applicant.category)}
+                            </span>
+                          )}
                         </td>
                         <td>{app.internship?.title || t('cand.internshipNum', { id: app.internship_id })}</td>
                         <td>
                           {app.applicant?.university ? translateUniversity(app.applicant.university) : t('common.na')}<br />
                           <small style={{ color: '#8899b8' }}>{app.applicant?.department ? translateDepartment(app.applicant.department) : ''} (CGPA: {app.applicant?.cgpa || t('common.na')})</small>
                         </td>
-                        <td style={{ maxWidth: '240px', fontSize: '12px', color: '#c5d3ea' }}>
-                          {app.cover_letter || t('comp.noCoverLetter')}
+                        <td style={{ maxWidth: '260px', fontSize: '12px', color: '#c5d3ea' }}>
+                          <div>{app.cover_letter || t('comp.noCoverLetter')}</div>
+                          {(app.preferred_start_date || app.availability_duration) && (
+                            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>
+                              {t('comp.availabilityMeta', { date: app.preferred_start_date || t('common.na'), duration: app.availability_duration || t('common.na') })}
+                            </div>
+                          )}
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                            {app.recommendation_message_id && (
+                              <button
+                                type="button"
+                                onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')}
+                                className="btn-sm btn-accept"
+                                style={{ fontSize: '11px', padding: '4px 8px' }}
+                              >
+                                {t('comp.downloadLetter')}
+                              </button>
+                            )}
+                            {app.has_cv && (
+                              <button
+                                type="button"
+                                onClick={() => downloadAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')}
+                                className="btn-sm secondary"
+                                style={{ fontSize: '11px', padding: '4px 8px' }}
+                              >
+                                {t('comp.downloadCv')}
+                              </button>
+                            )}
+                            {app.portfolio_url && (
+                              <a
+                                href={app.portfolio_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{ fontSize: '11px', color: '#38bdf8', textDecoration: 'underline', alignSelf: 'center' }}
+                              >
+                                {t('comp.portfolioLink')}
+                              </a>
+                            )}
+                          </div>
                         </td>
                         <td>
                           <span className={`status-badge status-${app.status}`}>
@@ -750,6 +807,60 @@ export default function CompanyDashboard() {
                   value={createForm.end_date}
                   onChange={(val) => setCreateForm({ ...createForm, end_date: val })}
                 />
+              </div>
+
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  background: 'rgba(15, 23, 42, 0.55)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                }}
+              >
+                <strong style={{ display: 'block', fontSize: '13px', color: '#7dd3fc', marginBottom: '8px' }}>
+                  {t('comp.nonAcadSectionTitle')}
+                </strong>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', marginBottom: '8px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={createForm.accepts_non_academic}
+                    onChange={(e) => setCreateForm({ ...createForm, accepts_non_academic: e.target.checked })}
+                  />
+                  {t('comp.acceptsNonAcad')}
+                </label>
+                {createForm.accepts_non_academic && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={createForm.requires_recommendation_letter}
+                        onChange={(e) => setCreateForm({ ...createForm, requires_recommendation_letter: e.target.checked })}
+                      />
+                      {t('comp.reqRecLetter')}
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={createForm.requires_cv}
+                        onChange={(e) => setCreateForm({ ...createForm, requires_cv: e.target.checked })}
+                      />
+                      {t('comp.reqCv')}
+                    </label>
+                    <div className="form-field" style={{ marginTop: '4px' }}>
+                      <label style={{ fontSize: '12px' }}>{t('comp.minCgpa')}</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1.50"
+                        max="4.00"
+                        placeholder="2.50"
+                        value={createForm.min_cgpa}
+                        onChange={(e) => setCreateForm({ ...createForm, min_cgpa: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="modal-buttons" style={{ marginTop: '20px' }}>

@@ -6,6 +6,7 @@ export const ROLE_LABELS = {
     'University Coordinator': 'University Coordinator',
     'Platform Admin': 'Platform Admin',
     'University Student': 'University Student',
+    'Non-Academic Student': 'Non-Academic Student',
     'Graduate Intern': 'Graduate Intern',
   },
   am: {
@@ -15,6 +16,7 @@ export const ROLE_LABELS = {
     'University Coordinator': 'የዩኒቨርሲቲ አስተባባሪ',
     'Platform Admin': 'የስርዓት አስተዳዳሪ',
     'University Student': 'የዩኒቨርሲቲ ተማሪ',
+    'Non-Academic Student': 'ከትምህርት ውጭ ልምምድ ተማሪ',
     'Graduate Intern': 'ተመራቂ ሰልጣኝ',
   },
 }
@@ -53,6 +55,9 @@ export const STATUS_LABELS = {
     hybrid: 'Hybrid',
     advisor: 'Advisor',
     academic_final: 'Academic Final',
+    requested: 'Requested',
+    in_discussion: 'In Discussion',
+    letter_issued: 'Letter Issued',
   },
   am: {
     pending: 'በመጠባበቅ ላይ',
@@ -87,6 +92,9 @@ export const STATUS_LABELS = {
     hybrid: 'ቅይጥ (Hybrid)',
     advisor: 'የአማካሪ ግምገማ',
     academic_final: 'የመጨረሻ የትምህርት ግምገማ',
+    requested: 'ተጠይቋል',
+    in_discussion: 'በውይይት ላይ',
+    letter_issued: 'ደብዳቤ ተሰጥቷል',
   },
 }
 
@@ -342,6 +350,8 @@ export const baseTranslations = {
     'reg.categoryLabel': 'Applicant Category *',
     'reg.selectCategory': 'Select applicant category...',
     'reg.catStudent': 'University Student',
+    'reg.catNonAcademic': 'Non-Academic Student (Recommendation Letter)',
+    'reg.nonAcademicHint': 'Same student details. After signing in, chat with your University Coordinator to receive a recommendation letter before applying.',
     'reg.catGraduate': 'Graduate Intern',
     'reg.firstName': 'First Name *',
     'reg.lastName': 'Last Name *',
@@ -570,6 +580,8 @@ export const baseTranslations = {
     'reg.categoryLabel': 'የአመልካች ምድብ *',
     'reg.selectCategory': 'የአመልካች ምድብ ይምረጡ...',
     'reg.catStudent': 'የዩኒቨርሲቲ ተማሪ',
+    'reg.catNonAcademic': 'ከትምህርት ውጭ ልምምድ ተማሪ (የድጋፍ ደብዳቤ)',
+    'reg.nonAcademicHint': 'ተመሳሳይ የተማሪ መረጃ። ከገቡ በኋላ ከማመልከትዎ በፊት ከዩኒቨርሲቲ አስተባባሪዎ ጋር በቻት የድጋፍ ደብዳቤ ይጠይቁ።',
     'reg.catGraduate': 'ተመራቂ ሰልጣኝ',
     'reg.firstName': 'የመጀመሪያ ስም *',
     'reg.lastName': 'የአባት ስም *',

@@ -122,7 +122,7 @@ class CandidateRegistrationSerializer(serializers.Serializer):
     def validate_category_id(self, value):
         from core.models import CandidateCategories
 
-        if value not in (1, 2) or not CandidateCategories.objects.filter(
+        if value not in (1, 2, 4) or not CandidateCategories.objects.filter(
             category_id=value
         ).exists():
             raise serializers.ValidationError(
@@ -135,7 +135,7 @@ class CandidateRegistrationSerializer(serializers.Serializer):
         category_id = attrs.get("category_id")
         grad_year = attrs.get("graduation_year")
         current_year = timezone.now().year
-        if category_id == 1:
+        if category_id in (1, 4):
             if grad_year < current_year or grad_year > current_year + 8:
                 raise serializers.ValidationError({
                     "graduation_year": f"Expected graduation year must be between {current_year} and {current_year + 8}."
@@ -235,6 +235,15 @@ class FlexibleDateField(serializers.DateField):
 class InternshipCreateSerializer(serializers.ModelSerializer):
     description = serializers.CharField(required=False, allow_blank=True)
     requirements = serializers.CharField(required=True, allow_blank=False)
+    accepts_non_academic = serializers.BooleanField(required=False, default=True)
+    requires_recommendation_letter = serializers.BooleanField(required=False, default=True)
+    requires_cv = serializers.BooleanField(required=False, default=True)
+    min_cgpa = serializers.DecimalField(
+        max_digits=3,
+        decimal_places=2,
+        required=False,
+        allow_null=True,
+    )
     application_deadline = FlexibleDateField(
         required=False,
         allow_null=True,
@@ -263,7 +272,16 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
             "start_date",
             "end_date",
             "available_positions",
+            "accepts_non_academic",
+            "requires_recommendation_letter",
+            "requires_cv",
+            "min_cgpa",
         ]
+
+    def validate_min_cgpa(self, value):
+        if value is not None and (value < 1.5 or value > 4.0):
+            raise serializers.ValidationError("Minimum CGPA must be between 1.50 and 4.00.")
+        return value
 
     def validate_available_positions(self, value):
         if value < 1:
@@ -317,6 +335,15 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
 
 
 class InternshipUpdateSerializer(serializers.ModelSerializer):
+    accepts_non_academic = serializers.BooleanField(required=False)
+    requires_recommendation_letter = serializers.BooleanField(required=False)
+    requires_cv = serializers.BooleanField(required=False)
+    min_cgpa = serializers.DecimalField(
+        max_digits=3,
+        decimal_places=2,
+        required=False,
+        allow_null=True,
+    )
     application_deadline = FlexibleDateField(
         required=False,
         allow_null=True,
@@ -345,12 +372,21 @@ class InternshipUpdateSerializer(serializers.ModelSerializer):
             "start_date",
             "end_date",
             "available_positions",
+            "accepts_non_academic",
+            "requires_recommendation_letter",
+            "requires_cv",
+            "min_cgpa",
         ]
         extra_kwargs = {
             "title": {"required": False},
             "description": {"required": False},
             "available_positions": {"required": False},
         }
+
+    def validate_min_cgpa(self, value):
+        if value is not None and (value < 1.5 or value > 4.0):
+            raise serializers.ValidationError("Minimum CGPA must be between 1.50 and 4.00.")
+        return value
 
     def validate_available_positions(self, value):
         if value < 1:

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
+import { downloadAuthenticatedFile } from '../utils/downloadFile'
 
 export default function CoordinatorDashboard() {
   const { lang, t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
@@ -23,17 +24,93 @@ export default function CoordinatorDashboard() {
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
+  const [chatThreads, setChatThreads] = useState([])
+  const [selectedThreadId, setSelectedThreadId] = useState(null)
+  const [chatMessages, setChatMessages] = useState([])
+  const [chatReply, setChatReply] = useState('')
+  const [chatFile, setChatFile] = useState(null)
+  const [markAsOfficialLetter, setMarkAsOfficialLetter] = useState(true)
+  const [chatSending, setChatSending] = useState(false)
+  const [chatError, setChatError] = useState('')
+
   useEffect(() => {
     loadCoordinatorData()
   }, [])
+
+  useEffect(() => {
+    if (activeTab !== 'chat' || !selectedThreadId) return undefined
+    const timer = setInterval(() => {
+      loadThreadMessages(selectedThreadId, true)
+    }, 6000)
+    return () => clearInterval(timer)
+  }, [activeTab, selectedThreadId])
+
+  const loadChatThreads = async () => {
+    try {
+      const res = await api.get('/recommendation-chat/threads/')
+      const list = res.data.threads || []
+      setChatThreads(list)
+      const targetId = selectedThreadId || list[0]?.thread_id || null
+      if (targetId) {
+        setSelectedThreadId(targetId)
+        await loadThreadMessages(targetId, true)
+      }
+    } catch (err) {
+      setChatError(err.response?.data?.error || err.message)
+    }
+  }
+
+  const loadThreadMessages = async (threadId, silent = false) => {
+    if (!threadId) return
+    try {
+      const res = await api.get(`/recommendation-chat/threads/${threadId}/messages/`)
+      setChatMessages(res.data.messages || [])
+      if (res.data.thread) {
+        setChatThreads((prev) =>
+          prev.map((th) => (th.thread_id === res.data.thread.thread_id ? res.data.thread : th))
+        )
+      }
+    } catch (err) {
+      if (!silent) {
+        setChatError(err.response?.data?.error || err.message)
+      }
+    }
+  }
+
+  const sendCoordinatorChatAction = async ({ generateOfficial = false }) => {
+    if (!selectedThreadId) return
+    if (!generateOfficial && !chatReply.trim() && !chatFile) return
+    setChatSending(true)
+    setChatError('')
+    try {
+      const formData = new FormData()
+      if (chatReply.trim()) formData.append('message_text', chatReply.trim())
+      if (generateOfficial) {
+        formData.append('generate_official_letter', 'true')
+      } else if (chatFile) {
+        formData.append('attachment', chatFile)
+        formData.append('is_recommendation_letter', markAsOfficialLetter ? 'true' : 'false')
+      }
+      await api.post(`/recommendation-chat/threads/${selectedThreadId}/send/`, formData)
+      setChatReply('')
+      setChatFile(null)
+      await loadChatThreads()
+      await loadThreadMessages(selectedThreadId, true)
+    } catch (err) {
+      setChatError(err.response?.data?.error || err.message)
+    } finally {
+      setChatSending(false)
+    }
+  }
 
   const loadCoordinatorData = async () => {
     setLoading(true)
     setErrorMsg('')
     try {
-      const [vRes, pRes] = await Promise.allSettled([
+      const [vRes, pRes, cRes] = await Promise.allSettled([
         api.get('/coordinator/student-verifications/'),
         api.get('/coordinator/placements/'),
+        api.get('/recommendation-chat/threads/'),
       ])
 
       if (vRes.status === 'fulfilled') {
@@ -64,6 +141,13 @@ export default function CoordinatorDashboard() {
 
       if (pRes.status === 'fulfilled') {
         setPlacements(pRes.value.data.placements || [])
+      }
+      if (cRes.status === 'fulfilled') {
+        const tList = cRes.value.data.threads || []
+        setChatThreads(tList)
+        if (!selectedThreadId && tList.length > 0) {
+          setSelectedThreadId(tList[0].thread_id)
+        }
       }
     } catch (err) {
       console.error('Failed to load coordinator data', err)
@@ -197,6 +281,16 @@ export default function CoordinatorDashboard() {
             onClick={() => setActiveTab('students')}
           >
             {t('coord.tabStudents', { count: safeList.length })}
+          </button>
+          <button
+            className={`dash-tab ${activeTab === 'chat' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('chat')
+              setSelectedStudent(null)
+              loadChatThreads()
+            }}
+          >
+            {t('coord.tabRecChat', { count: chatThreads.length })}
           </button>
         </div>
 
@@ -746,6 +840,221 @@ export default function CoordinatorDashboard() {
                     </div>
                   ))
                 )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Tab 4: Recommendation Letter Chat (Non-Academic Students) */}
+        {activeTab === 'chat' && (
+          <section className="dash-section">
+            <div className="section-header-row">
+              <div>
+                <h2>{t('coord.recChatTitle')}</h2>
+                <p className="section-desc">
+                  {t('coord.recChatDesc', { uni: translatedCoordUni || t('coord.yourInstitution') })}
+                </p>
+              </div>
+              <button onClick={loadChatThreads} className="refresh-btn">
+                {t('cand.refreshMatches')}
+              </button>
+            </div>
+
+            {chatError && <div className="feedback-banner">{chatError}</div>}
+
+            {chatThreads.length === 0 ? (
+              <div className="empty-state-box">
+                <p>{t('coord.noChatThreads')}</p>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '18px', alignItems: 'start' }}>
+                <div className="dash-card" style={{ padding: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {chatThreads.map((th) => {
+                      const active = th.thread_id === selectedThreadId
+                      return (
+                        <button
+                          key={th.thread_id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedThreadId(th.thread_id)
+                            loadThreadMessages(th.thread_id)
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '12px',
+                            borderRadius: '8px',
+                            background: active ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 23, 42, 0.55)',
+                            border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.18)',
+                            color: '#f1f5f9',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                            <strong style={{ fontSize: '14px' }}>{th.student?.name}</strong>
+                            {th.unread_count > 0 && (
+                              <span className="status-badge status-offered" style={{ fontSize: '11px', padding: '2px 7px' }}>
+                                {t('coord.unreadBadge', { count: th.unread_count })}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
+                            {th.student?.department ? translateDepartment(th.student.department) : ''} · CGPA: {th.student?.cgpa || t('common.na')}
+                          </div>
+                          <div style={{ marginTop: '6px' }}>
+                            <span className={`status-badge status-${th.status === 'letter_issued' ? 'approved' : 'pending'}`}>
+                              {translateStatus(th.status)}
+                            </span>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="dash-card">
+                  {!selectedThreadId ? (
+                    <p style={{ color: '#94a3b8', fontSize: '14px' }}>{t('coord.selectThreadPrompt')}</p>
+                  ) : (
+                    <>
+                      {(() => {
+                        const activeThread = chatThreads.find((x) => x.thread_id === selectedThreadId)
+                        if (!activeThread) return null
+                        return (
+                          <div style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.2)', paddingBottom: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                            <div>
+                              <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{activeThread.student?.name}</strong>
+                              <div style={{ fontSize: '12px', color: '#94a3b8' }}>
+                                {activeThread.student?.email} · {activeThread.student?.department ? translateDepartment(activeThread.student.department) : ''} · CGPA {activeThread.student?.cgpa || t('common.na')} · {activeThread.student?.graduation_year || ''}
+                              </div>
+                            </div>
+                            <span className={`status-badge status-${activeThread.has_received_letter ? 'approved' : 'pending'}`}>
+                              {translateStatus(activeThread.status)}
+                            </span>
+                          </div>
+                        )
+                      })()}
+
+                      <div
+                        style={{
+                          maxHeight: '360px',
+                          overflowY: 'auto',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px',
+                          padding: '12px',
+                          background: 'rgba(15, 23, 42, 0.55)',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(148, 163, 184, 0.16)',
+                          marginBottom: '14px',
+                        }}
+                      >
+                        {chatMessages.length === 0 ? (
+                          <p style={{ color: '#94a3b8', fontSize: '13px', textAlign: 'center', margin: '20px 0' }}>
+                            {t('cand.chatEmpty')}
+                          </p>
+                        ) : (
+                          chatMessages.map((msg) => (
+                            <div
+                              key={msg.message_id}
+                              style={{
+                                alignSelf: msg.is_mine ? 'flex-end' : 'flex-start',
+                                maxWidth: '78%',
+                                background: msg.is_recommendation_letter
+                                  ? 'rgba(16, 185, 129, 0.18)'
+                                  : msg.is_mine
+                                    ? 'rgba(57, 120, 246, 0.22)'
+                                    : 'rgba(30, 41, 59, 0.9)',
+                                border: msg.is_recommendation_letter
+                                  ? '1px solid rgba(16, 185, 129, 0.5)'
+                                  : '1px solid rgba(148, 163, 184, 0.2)',
+                                borderRadius: '10px',
+                                padding: '10px 14px',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '4px', fontSize: '11px', color: '#94a3b8' }}>
+                                <strong>{msg.sender_name}</strong>
+                                <span>{new Date(msg.created_at).toLocaleString(lang === 'am' ? 'am-ET' : undefined)}</span>
+                              </div>
+                              {msg.is_recommendation_letter && (
+                                <div style={{ marginBottom: '6px' }}>
+                                  <span className="status-badge status-approved">{t('cand.officialLetterBadge')}</span>
+                                </div>
+                              )}
+                              {msg.message_text && (
+                                <p style={{ margin: '0 0 6px', fontSize: '14px', color: '#f1f5f9', whiteSpace: 'pre-wrap' }}>
+                                  {msg.message_text}
+                                </p>
+                              )}
+                              {msg.has_attachment && (
+                                <button
+                                  type="button"
+                                  onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${msg.message_id}/download/`, msg.attachment_name)}
+                                  className="btn-sm btn-accept"
+                                >
+                                  📎 {t('cand.downloadFile', { name: msg.attachment_name })}
+                                </button>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <div className="dash-form">
+                        <textarea
+                          rows={3}
+                          placeholder={t('coord.replyPlaceholder')}
+                          value={chatReply}
+                          onChange={(e) => setChatReply(e.target.value)}
+                        />
+                        <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                            <div>
+                              <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                                {t('coord.attachFileLabel')}
+                              </label>
+                              <input
+                                type="file"
+                                accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                                onChange={(e) => setChatFile(e.target.files?.[0] || null)}
+                              />
+                            </div>
+                            {chatFile && (
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#6ee7b7', cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={markAsOfficialLetter}
+                                  onChange={(e) => setMarkAsOfficialLetter(e.target.checked)}
+                                />
+                                {t('coord.markOfficialLetter')}
+                              </label>
+                            )}
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => sendCoordinatorChatAction({ generateOfficial: true })}
+                              className="btn-sm btn-accept"
+                              style={{ padding: '10px 14px', fontSize: '13px' }}
+                              disabled={chatSending}
+                            >
+                              {t('coord.generatePdfLetterBtn')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => sendCoordinatorChatAction({ generateOfficial: false })}
+                              className="primary-button"
+                              disabled={chatSending}
+                            >
+                              {chatSending ? t('cand.chatSending') : t('coord.sendReplyBtn')}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </section>

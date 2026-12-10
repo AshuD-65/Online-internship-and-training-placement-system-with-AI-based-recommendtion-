@@ -111,6 +111,11 @@ def generate_recommendations(applicant_id, limit=10):
             "recommendation_id": recommendation.recommendation_id,
             "internship_id": item["internship"].internship_id,
             "title": item["internship"].title,
+            "requirements": item["internship"].requirements,
+            "accepts_non_academic": bool(item["internship"].accepts_non_academic),
+            "requires_recommendation_letter": bool(item["internship"].requires_recommendation_letter),
+            "requires_cv": bool(item["internship"].requires_cv),
+            "min_cgpa": str(item["internship"].min_cgpa) if item["internship"].min_cgpa is not None else None,
             "similarity_score": item["score"],
             "matched_skills": item["matched_skills"],
         })

@@ -61,6 +61,14 @@ class Applications(models.Model):
     status = models.CharField(max_length=20)
     applied_at = models.DateTimeField()
     updated_at = models.DateTimeField()
+    recommendation_message = models.ForeignKey('RecommendationMessages', models.SET_NULL, blank=True, null=True)
+    cv_file_name = models.CharField(max_length=255, blank=True, null=True)
+    cv_file_mime = models.CharField(max_length=120, blank=True, null=True)
+    cv_file_data = models.BinaryField(blank=True, null=True)
+    portfolio_url = models.TextField(blank=True, null=True)
+    preferred_start_date = models.DateField(blank=True, null=True)
+    availability_duration = models.CharField(max_length=100, blank=True, null=True)
+    contact_phone = models.CharField(max_length=30, blank=True, null=True)
 
     class Meta:
         managed = False
@@ -207,6 +215,10 @@ class Internships(models.Model):
     available_positions = models.IntegerField()
     status = models.CharField(max_length=20)
     created_at = models.DateTimeField()
+    accepts_non_academic = models.BooleanField(default=True)
+    requires_recommendation_letter = models.BooleanField(default=True)
+    requires_cv = models.BooleanField(default=True)
+    min_cgpa = models.DecimalField(max_digits=3, decimal_places=2, blank=True, null=True)
 
     class Meta:
         managed = False
@@ -307,6 +319,37 @@ class Recommendations(models.Model):
         managed = False
         db_table = 'recommendations'
         unique_together = (('applicant', 'internship'),)
+
+
+class RecommendationThreads(models.Model):
+    thread_id = models.BigAutoField(primary_key=True)
+    applicant = models.OneToOneField(Applicants, models.CASCADE)
+    coordinator = models.ForeignKey('UniversityCoordinators', models.SET_NULL, blank=True, null=True)
+    university_name = models.CharField(max_length=255)
+    status = models.CharField(max_length=30)
+    created_at = models.DateTimeField()
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = 'recommendation_threads'
+
+
+class RecommendationMessages(models.Model):
+    message_id = models.BigAutoField(primary_key=True)
+    thread = models.ForeignKey(RecommendationThreads, models.CASCADE)
+    sender_user = models.ForeignKey('Users', models.CASCADE, db_column='sender_user_id')
+    message_text = models.TextField(blank=True, null=True)
+    attachment_name = models.CharField(max_length=255, blank=True, null=True)
+    attachment_mime = models.CharField(max_length=120, blank=True, null=True)
+    attachment_data = models.BinaryField(blank=True, null=True)
+    is_recommendation_letter = models.BooleanField(default=False)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = 'recommendation_messages'
 
 
 class Roles(models.Model):

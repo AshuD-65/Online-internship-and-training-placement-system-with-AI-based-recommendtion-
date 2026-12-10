@@ -59,6 +59,11 @@ from .views import (
     coordinator_review_application,
     password_reset_request,
     password_reset_confirm,
+    recommendation_chat_threads,
+    recommendation_chat_messages,
+    recommendation_chat_send,
+    recommendation_chat_download,
+    application_cv_download,
 )
 
 urlpatterns = [
@@ -120,4 +125,9 @@ urlpatterns = [
     path('candidate/verification/request/', candidate_request_verification, name='candidate-request-verification'),
     path('advisor/placements/', advisor_placements, name='advisor-placements'),
     path('coordinator/placements/', coordinator_placements, name='coordinator-placements'),
+    path('recommendation-chat/threads/', recommendation_chat_threads, name='recommendation-chat-threads'),
+    path('recommendation-chat/threads/<int:thread_id>/messages/', recommendation_chat_messages, name='recommendation-chat-messages'),
+    path('recommendation-chat/threads/<int:thread_id>/send/', recommendation_chat_send, name='recommendation-chat-send'),
+    path('recommendation-chat/attachments/<int:message_id>/download/', recommendation_chat_download, name='recommendation-chat-download'),
+    path('applications/<int:application_id>/cv/', application_cv_download, name='application-cv-download'),
 ]

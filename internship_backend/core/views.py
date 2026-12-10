@@ -1,6 +1,10 @@
 import os
 import uuid
 
+import mimetypes
+from decimal import Decimal
+from datetime import date
+from django.http import HttpResponse
 from django.utils import timezone
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -23,7 +27,6 @@ from core.recommendation_engine import generate_recommendations
 import bcrypt
 
 from django.db import transaction
-from django.utils import timezone
 from rest_framework import status
 from .models import (
     Users,
@@ -47,6 +50,8 @@ from .models import (
     Notifications,
     Organizations,
     AuditLogs,
+    RecommendationThreads,
+    RecommendationMessages,
     
 )
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -185,20 +190,27 @@ def api_home(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def internship_list(request):
-    internships = Internships.objects.all().order_by('-created_at')
+    internships = Internships.objects.select_related('organization').all().order_by('-created_at')
 
     results = []
     for internship in internships:
         results.append({
             'internship_id': internship.internship_id,
+            'organization_name': internship.organization.organization_name if internship.organization else None,
             'title': internship.title,
             'description': internship.description,
             'requirements': internship.requirements,
             'location': internship.location,
             'internship_type': internship.internship_type,
             'application_deadline': internship.application_deadline,
+            'start_date': internship.start_date,
+            'end_date': internship.end_date,
             'available_positions': internship.available_positions,
             'status': internship.status,
+            'accepts_non_academic': bool(internship.accepts_non_academic),
+            'requires_recommendation_letter': bool(internship.requires_recommendation_letter),
+            'requires_cv': bool(internship.requires_cv),
+            'min_cgpa': str(internship.min_cgpa) if internship.min_cgpa is not None else None,
         })
 
     return Response(results)
@@ -561,6 +573,114 @@ def submit_application(request):
 
     now = timezone.now()
 
+    rec_letter_msg = None
+    cv_file_name = None
+    cv_file_mime = None
+    cv_file_data = None
+    portfolio_url = (request.data.get("portfolio_url") or "").strip() or None
+    preferred_start_date = None
+    availability_duration = (request.data.get("availability_duration") or "").strip() or None
+    contact_phone = (request.data.get("contact_phone") or "").strip() or None
+
+    if applicant.category_id == 4:
+        if not internship.accepts_non_academic:
+            return Response(
+                {"error": "This internship does not accept Non-Academic Student applications."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if internship.min_cgpa is not None:
+            if applicant.cgpa is None or Decimal(str(applicant.cgpa)) < internship.min_cgpa:
+                return Response(
+                    {"error": f"This internship requires a minimum CGPA of {internship.min_cgpa}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        letters_qs = RecommendationMessages.objects.filter(
+            thread__applicant=applicant,
+            is_recommendation_letter=True,
+        ).order_by("-created_at")
+        if not letters_qs.exists():
+            return Response(
+                {"error": "You must request and receive a Recommendation Letter from your University Coordinator via Chat before applying."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        letter_id_raw = request.data.get("recommendation_message_id")
+        if letter_id_raw:
+            try:
+                rec_letter_msg = letters_qs.filter(message_id=int(letter_id_raw)).first()
+            except (ValueError, TypeError):
+                rec_letter_msg = None
+            if not rec_letter_msg:
+                return Response(
+                    {"error": "Selected recommendation letter was not found for your account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        elif internship.requires_recommendation_letter:
+            rec_letter_msg = letters_qs.first()
+
+        if internship.requires_recommendation_letter and not rec_letter_msg:
+            return Response(
+                {"error": "A coordinator-issued Recommendation Letter is required for this internship."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not (cover_letter or "").strip():
+            return Response(
+                {"error": "Please provide a motivation / cover letter."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        pref_start_raw = (request.data.get("preferred_start_date") or "").strip()
+        if not pref_start_raw:
+            return Response(
+                {"error": "Preferred start date is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            preferred_start_date = date.fromisoformat(pref_start_raw)
+        except ValueError:
+            return Response(
+                {"error": "Preferred start date must be a valid YYYY-MM-DD date."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not availability_duration:
+            return Response(
+                {"error": "Availability duration is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(availability_duration) > 100:
+            return Response(
+                {"error": "Availability duration must be at most 100 characters."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not contact_phone or len(re.sub(r'\D', '', contact_phone)) < 9:
+            return Response(
+                {"error": "A valid contact phone number is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if portfolio_url and not (portfolio_url.startswith("http://") or portfolio_url.startswith("https://")):
+            return Response(
+                {"error": "Portfolio / LinkedIn URL must start with http:// or https://."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cv_upload = request.FILES.get("cv_file")
+        if internship.requires_cv and not cv_upload:
+            return Response(
+                {"error": "A CV / Resume upload is required for this internship."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if cv_upload:
+            try:
+                cv_file_name, cv_file_mime, cv_file_data = _read_validated_upload(cv_upload)
+            except ValueError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
     coordinator_review = applicant.category_id == 1
     coordinator = None
     if coordinator_review:
@@ -577,6 +697,14 @@ def submit_application(request):
         status="coordinator_pending" if coordinator_review else "pending",
         applied_at=now,
         updated_at=now,
+        recommendation_message=rec_letter_msg,
+        cv_file_name=cv_file_name,
+        cv_file_mime=cv_file_mime,
+        cv_file_data=cv_file_data,
+        portfolio_url=portfolio_url,
+        preferred_start_date=preferred_start_date,
+        availability_duration=availability_duration,
+        contact_phone=contact_phone,
     )
 
     create_audit_log(
@@ -627,7 +755,7 @@ def candidate_applications(request):
 
     applications = Applications.objects.filter(
         applicant=applicant
-    ).select_related("internship", "internship__organization").order_by("-applied_at")
+    ).select_related("internship", "internship__organization", "recommendation_message").order_by("-applied_at")
 
     offers_by_app = {o.application_id: o for o in Offers.objects.filter(application__in=applications)}
 
@@ -660,6 +788,14 @@ def candidate_applications(request):
             },
             "status": application.status,
             "cover_letter": application.cover_letter,
+            "recommendation_message_id": application.recommendation_message_id,
+            "recommendation_letter_name": application.recommendation_message.attachment_name if application.recommendation_message else None,
+            "has_cv": bool(application.cv_file_data),
+            "cv_file_name": application.cv_file_name,
+            "portfolio_url": application.portfolio_url,
+            "preferred_start_date": str(application.preferred_start_date) if application.preferred_start_date else None,
+            "availability_duration": application.availability_duration,
+            "contact_phone": application.contact_phone,
             "applied_at": application.applied_at,
             "updated_at": application.updated_at,
             "offer": offer_data,
@@ -713,25 +849,56 @@ def company_applications(request):
         status__in=['coordinator_pending', 'coordinator_rejected']
     ).select_related(
         "applicant__user",
+        "applicant__category",
         "internship",
+        "recommendation_message",
     ).order_by("-applied_at")
 
     results = []
 
     for application in applications:
-        candidate = application.applicant.user
+        applicant = application.applicant
+        candidate = applicant.user
 
         results.append({
             "application_id": application.application_id,
-            "candidate_id": application.applicant.applicant_id,
+            "candidate_id": applicant.applicant_id,
             "candidate_name": (
                 f"{candidate.first_name} {candidate.last_name}"
             ),
             "candidate_email": candidate.email,
             "internship_id": application.internship.internship_id,
             "internship_title": application.internship.title,
+            "internship": {
+                "internship_id": application.internship.internship_id,
+                "title": application.internship.title,
+            },
+            "applicant": {
+                "applicant_id": applicant.applicant_id,
+                "category_id": applicant.category_id,
+                "category": applicant.category.category_name if applicant.category else None,
+                "university": applicant.university,
+                "department": applicant.department,
+                "cgpa": str(applicant.cgpa) if applicant.cgpa is not None else None,
+                "graduation_year": applicant.graduation_year,
+                "user": {
+                    "user_id": candidate.user_id,
+                    "first_name": candidate.first_name,
+                    "last_name": candidate.last_name,
+                    "email": candidate.email,
+                    "phone_number": candidate.phone_number,
+                },
+            },
             "status": application.status,
             "cover_letter": application.cover_letter,
+            "recommendation_message_id": application.recommendation_message_id,
+            "recommendation_letter_name": application.recommendation_message.attachment_name if application.recommendation_message else None,
+            "has_cv": bool(application.cv_file_data),
+            "cv_file_name": application.cv_file_name,
+            "portfolio_url": application.portfolio_url,
+            "preferred_start_date": str(application.preferred_start_date) if application.preferred_start_date else None,
+            "availability_duration": application.availability_duration,
+            "contact_phone": application.contact_phone,
             "applied_at": application.applied_at,
         })
 
@@ -860,6 +1027,10 @@ def company_internships(request):
             "end_date": internship.end_date,
             "available_positions": internship.available_positions,
             "status": internship.status,
+            "accepts_non_academic": bool(internship.accepts_non_academic),
+            "requires_recommendation_letter": bool(internship.requires_recommendation_letter),
+            "requires_cv": bool(internship.requires_cv),
+            "min_cgpa": str(internship.min_cgpa) if internship.min_cgpa is not None else None,
             "created_at": internship.created_at,
         })
 
@@ -1078,7 +1249,6 @@ def coordinator_student_verifications(request):
 @api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def review_student_verification(request, verification_id):
-    from django.utils import timezone
     from .models import UniversityCoordinators, StudentVerifications
     from .serializers import StudentVerificationReviewSerializer
 
@@ -1138,7 +1308,6 @@ def review_student_verification(request, verification_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_offer(request):
-    from django.utils import timezone
     from core.models import Applications, Offers, OrganizationAdmins
 
     user_id = request.user.user_id
@@ -1246,7 +1415,6 @@ def create_offer(request):
 @api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def respond_to_offer(request, offer_id):
-    from django.utils import timezone
     from django.db import transaction
     from core.models import Offers, Placements
 
@@ -3022,6 +3190,19 @@ def coordinator_register(request):
                 message=f"{application.applicant.user.first_name} {application.applicant.user.last_name} applied for {application.internship.title} at {application.internship.organization.organization_name}.",
                 notification_type='application_approval',
             )
+        q_thread_univ = get_coordinator_university_q(coordinator.university_name, field="university_name")
+        unassigned_threads = RecommendationThreads.objects.filter(
+            q_thread_univ, coordinator__isnull=True
+        ).select_related('applicant__user')
+        for thread in unassigned_threads:
+            thread.coordinator = coordinator
+            thread.save(update_fields=['coordinator'])
+            create_user_notification(
+                user=user,
+                title='Recommendation Letter Request',
+                message=f"{thread.applicant.user.first_name} {thread.applicant.user.last_name} requested a recommendation letter via chat.",
+                notification_type='recommendation_chat',
+            )
     return Response({'message': 'University Coordinator account created.', 'coordinator_id': coordinator.coordinator_id}, status=status.HTTP_201_CREATED)
 
 
@@ -3167,11 +3348,42 @@ def candidate_verification_status(request):
     except Applicants.DoesNotExist:
         return Response({"error": "Applicant profile not found."}, status=status.HTTP_404_NOT_FOUND)
 
+    if applicant.category_id == 4:
+        letters = list(
+            RecommendationMessages.objects.filter(
+                thread__applicant=applicant,
+                is_recommendation_letter=True,
+            )
+            .select_related("sender_user")
+            .order_by("-created_at")
+        )
+        return Response({
+            "category_id": applicant.category_id,
+            "is_university_student": False,
+            "is_non_academic_student": True,
+            "status": "letter_received" if letters else "letter_pending",
+            "category": applicant.category.category_name,
+            "has_recommendation_letter": bool(letters),
+            "recommendation_letters": [
+                {
+                    "message_id": msg.message_id,
+                    "file_name": msg.attachment_name or f"recommendation_letter_{msg.message_id}.pdf",
+                    "issued_by": f"{msg.sender_user.first_name} {msg.sender_user.last_name}",
+                    "issued_at": msg.created_at,
+                }
+                for msg in letters
+            ],
+        }, status=status.HTTP_200_OK)
+
     if applicant.category_id != 1:
         return Response({
+            "category_id": applicant.category_id,
             "is_university_student": False,
+            "is_non_academic_student": False,
             "status": "not_required",
             "category": applicant.category.category_name,
+            "has_recommendation_letter": False,
+            "recommendation_letters": [],
         }, status=status.HTTP_200_OK)
 
     verification = StudentVerifications.objects.select_related("coordinator__user").filter(applicant=applicant).order_by("-verification_id").first()
@@ -3305,3 +3517,468 @@ def coordinator_placements(request):
             "end_date": p.actual_end_date,
         })
     return Response({"count": len(data), "placements": data}, status=status.HTTP_200_OK)
+
+
+_CHAT_ALLOWED_EXTS = {'.pdf', '.png', '.jpg', '.jpeg', '.doc', '.docx'}
+_MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+def _read_validated_upload(uploaded_file, allowed_exts=None):
+    """Validate file extension and size (max 5 MB) and return (name, mime, bytes)."""
+    allowed = allowed_exts or _CHAT_ALLOWED_EXTS
+    filename = os.path.basename((uploaded_file.name or 'document').strip())
+    _, ext = os.path.splitext(filename.lower())
+    if ext not in allowed:
+        allowed_str = ', '.join(sorted(allowed))
+        raise ValueError(f"Unsupported file format. Allowed formats: {allowed_str}.")
+    if uploaded_file.size > _MAX_UPLOAD_BYTES:
+        raise ValueError("Uploaded file must not exceed 5 MB.")
+    raw = uploaded_file.read()
+    mime = (
+        getattr(uploaded_file, 'content_type', None)
+        or mimetypes.guess_type(filename)[0]
+        or 'application/octet-stream'
+    )
+    return filename, mime, raw
+
+
+def _pdf_escape_ascii(text):
+    clean = str(text or '').encode('ascii', 'replace').decode('ascii')
+    return clean.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+
+
+def _build_recommendation_pdf_bytes(applicant, coordinator, custom_note=''):
+    """Generate a clean single-page official PDF recommendation letter without external deps."""
+    today_str = timezone.localdate().isoformat()
+    student_name = f"{applicant.user.first_name} {applicant.user.last_name}".strip()
+    coord_name = f"{coordinator.user.first_name} {coordinator.user.last_name}".strip()
+    uni_name = coordinator.university_name or applicant.university or 'University'
+    dept_name = applicant.department or coordinator.department or 'Academic Department'
+    cgpa_str = str(applicant.cgpa) if applicant.cgpa is not None else 'N/A'
+    grad_str = str(applicant.graduation_year) if applicant.graduation_year else 'N/A'
+
+    raw_lines = [
+        f"{uni_name} - Office of the University Coordinator",
+        "OFFICIAL INTERNSHIP RECOMMENDATION LETTER (NON-ACADEMIC TRACK)",
+        f"Date Issued: {today_str}",
+        "------------------------------------------------------------------------",
+        "To Whom It May Concern,",
+        "",
+        f"This letter confirms that {student_name} (Email: {applicant.user.email})",
+        f"is a registered student at {uni_name} in the",
+        f"{dept_name} department (Expected Graduation: {grad_str}, CGPA: {cgpa_str}).",
+        "",
+        "The student is applying for a personal/non-academic internship opportunity",
+        "to gain practical industry experience outside mandatory academic credit.",
+        "Our office verifies their enrollment status and recommends them for",
+        "consideration based on your organization's internship requirements.",
+    ]
+    if custom_note and custom_note.strip():
+        note = custom_note.strip()
+        raw_lines.append("")
+        raw_lines.append("Coordinator Remarks:")
+        for start in range(0, min(len(note), 320), 74):
+            raw_lines.append(note[start:start + 74])
+
+    raw_lines.extend([
+        "",
+        "Sincerely,",
+        coord_name,
+        f"University Coordinator ({coordinator.staff_id or 'Verified Staff'})",
+        uni_name,
+    ])
+
+    stream_cmds = ["BT", "/F1 11 Tf", "56 760 Td", "16 TL"]
+    for idx, line in enumerate(raw_lines):
+        if idx == 0:
+            stream_cmds.append("/F1 13 Tf")
+        elif idx == 1:
+            stream_cmds.append("/F1 11 Tf")
+        stream_cmds.append(f"({_pdf_escape_ascii(line)}) Tj T*")
+    stream_cmds.append("ET")
+    content_bytes = "\n".join(stream_cmds).encode('ascii')
+
+    objects = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        (
+            b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n"
+        ),
+        b"4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+        (
+            f"5 0 obj << /Length {len(content_bytes)} >>\nstream\n".encode('ascii')
+            + content_bytes
+            + b"\nendstream\nendobj\n"
+        ),
+    ]
+
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for obj in objects:
+        offsets.append(len(pdf))
+        pdf.extend(obj)
+    xref_pos = len(pdf)
+    pdf.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode('ascii'))
+    for off in offsets:
+        pdf.extend(f"{off:010d} 00000 n \n".encode('ascii'))
+    pdf.extend(
+        f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode('ascii')
+    )
+    return bytes(pdf)
+
+
+def _serialize_thread_summary(thread, viewer_user_id):
+    last_msg = (
+        RecommendationMessages.objects.filter(thread=thread)
+        .select_related('sender_user')
+        .order_by('-created_at')
+        .first()
+    )
+    unread_count = RecommendationMessages.objects.filter(
+        thread=thread,
+        is_read=False,
+    ).exclude(sender_user_id=viewer_user_id).count()
+    letters = list(
+        RecommendationMessages.objects.filter(
+            thread=thread,
+            is_recommendation_letter=True,
+        )
+        .select_related('sender_user')
+        .order_by('-created_at')
+    )
+    applicant = thread.applicant
+    student_user = applicant.user
+    coord = thread.coordinator
+    return {
+        "thread_id": thread.thread_id,
+        "status": thread.status,
+        "university_name": thread.university_name,
+        "created_at": thread.created_at,
+        "updated_at": thread.updated_at,
+        "unread_count": unread_count,
+        "has_received_letter": bool(letters),
+        "recommendation_letters": [
+            {
+                "message_id": msg.message_id,
+                "file_name": msg.attachment_name or f"recommendation_letter_{msg.message_id}.pdf",
+                "issued_by": f"{msg.sender_user.first_name} {msg.sender_user.last_name}",
+                "issued_at": msg.created_at,
+            }
+            for msg in letters
+        ],
+        "student": {
+            "applicant_id": applicant.applicant_id,
+            "user_id": student_user.user_id,
+            "name": f"{student_user.first_name} {student_user.last_name}",
+            "email": student_user.email,
+            "phone_number": student_user.phone_number,
+            "university": applicant.university,
+            "department": applicant.department,
+            "cgpa": str(applicant.cgpa) if applicant.cgpa is not None else None,
+            "graduation_year": applicant.graduation_year,
+        },
+        "coordinator": (
+            {
+                "coordinator_id": coord.coordinator_id,
+                "user_id": coord.user_id,
+                "name": f"{coord.user.first_name} {coord.user.last_name}",
+                "email": coord.user.email,
+                "university_name": coord.university_name,
+                "department": coord.department,
+            }
+            if coord
+            else None
+        ),
+        "last_message": (
+            {
+                "message_id": last_msg.message_id,
+                "message_text": last_msg.message_text,
+                "attachment_name": last_msg.attachment_name,
+                "is_recommendation_letter": last_msg.is_recommendation_letter,
+                "sender_name": f"{last_msg.sender_user.first_name} {last_msg.sender_user.last_name}",
+                "created_at": last_msg.created_at,
+            }
+            if last_msg
+            else None
+        ),
+    }
+
+
+def _get_authorized_chat_thread(user, thread_id):
+    thread = (
+        RecommendationThreads.objects.select_related(
+            'applicant__user',
+            'applicant__category',
+            'coordinator__user',
+        )
+        .filter(thread_id=thread_id)
+        .first()
+    )
+    if not thread:
+        return None, None, Response({"error": "Chat thread not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    if thread.applicant.user_id == user.user_id and thread.applicant.category_id == 4:
+        return thread, "student", None
+
+    coordinator = UniversityCoordinators.objects.select_related('user').filter(user_id=user.user_id).first()
+    if coordinator:
+        q_univ = get_coordinator_university_q(coordinator.university_name, field="university_name")
+        if RecommendationThreads.objects.filter(thread_id=thread.thread_id).filter(q_univ).exists():
+            return thread, "coordinator", None
+
+    return None, None, Response({"error": "You are not authorized to access this chat thread."}, status=status.HTTP_403_FORBIDDEN)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def recommendation_chat_threads(request):
+    applicant = Applicants.objects.select_related('user', 'category').filter(user_id=request.user.user_id).first()
+    if applicant:
+        if applicant.category_id != 4:
+            return Response(
+                {"error": "Recommendation letter chat is only for Non-Academic Students."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        uni_name = (applicant.university or '').strip()
+        q_coord = get_coordinator_university_q(uni_name, field="university_name")
+        matched_coord = UniversityCoordinators.objects.select_related('user').filter(q_coord).first() if uni_name else None
+        now = timezone.now()
+        thread, created = RecommendationThreads.objects.get_or_create(
+            applicant=applicant,
+            defaults={
+                "coordinator": matched_coord,
+                "university_name": uni_name or "University",
+                "status": "requested",
+                "created_at": now,
+                "updated_at": now,
+            },
+        )
+        if not created and matched_coord and thread.coordinator_id is None:
+            thread.coordinator = matched_coord
+            thread.save(update_fields=['coordinator'])
+        thread = RecommendationThreads.objects.select_related(
+            'applicant__user', 'coordinator__user'
+        ).get(thread_id=thread.thread_id)
+        return Response({"threads": [_serialize_thread_summary(thread, request.user.user_id)]}, status=status.HTTP_200_OK)
+
+    coordinator = UniversityCoordinators.objects.select_related('user').filter(user_id=request.user.user_id).first()
+    if coordinator:
+        q_univ = get_coordinator_university_q(coordinator.university_name, field="university_name")
+        threads = (
+            RecommendationThreads.objects.select_related('applicant__user', 'coordinator__user')
+            .filter(q_univ)
+            .order_by('-updated_at')
+        )
+        return Response(
+            {"threads": [_serialize_thread_summary(t, request.user.user_id) for t in threads]},
+            status=status.HTTP_200_OK,
+        )
+
+    return Response(
+        {"error": "Chat is only available for Non-Academic Students and University Coordinators."},
+        status=status.HTTP_403_FORBIDDEN,
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def recommendation_chat_messages(request, thread_id):
+    thread, actor_role, err = _get_authorized_chat_thread(request.user, thread_id)
+    if err:
+        return err
+
+    RecommendationMessages.objects.filter(
+        thread=thread,
+        is_read=False,
+    ).exclude(sender_user_id=request.user.user_id).update(is_read=True)
+
+    messages = (
+        RecommendationMessages.objects.filter(thread=thread)
+        .select_related('sender_user__role')
+        .order_by('created_at', 'message_id')
+    )
+    return Response({
+        "thread": _serialize_thread_summary(thread, request.user.user_id),
+        "actor_role": actor_role,
+        "messages": [
+            {
+                "message_id": msg.message_id,
+                "sender_user_id": msg.sender_user_id,
+                "sender_name": f"{msg.sender_user.first_name} {msg.sender_user.last_name}",
+                "sender_role": msg.sender_user.role.role_name,
+                "is_mine": msg.sender_user_id == request.user.user_id,
+                "message_text": msg.message_text,
+                "has_attachment": bool(msg.attachment_data),
+                "attachment_name": msg.attachment_name,
+                "attachment_mime": msg.attachment_mime,
+                "is_recommendation_letter": bool(msg.is_recommendation_letter),
+                "is_read": bool(msg.is_read),
+                "created_at": msg.created_at,
+            }
+            for msg in messages
+        ],
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def recommendation_chat_send(request, thread_id):
+    thread, actor_role, err = _get_authorized_chat_thread(request.user, thread_id)
+    if err:
+        return err
+
+    message_text = (request.data.get('message_text') or '').strip()
+    uploaded = request.FILES.get('attachment')
+    generate_official_pdf = str(request.data.get('generate_official_letter', '')).lower() in ('1', 'true', 'yes')
+    mark_letter_flag = str(request.data.get('is_recommendation_letter', '')).lower() in ('1', 'true', 'yes')
+
+    att_name = None
+    att_mime = None
+    att_bytes = None
+    is_letter = False
+
+    if actor_role == "coordinator":
+        coordinator = UniversityCoordinators.objects.select_related('user').get(user_id=request.user.user_id)
+        if thread.coordinator_id is None:
+            thread.coordinator = coordinator
+        if generate_official_pdf:
+            att_bytes = _build_recommendation_pdf_bytes(thread.applicant, coordinator, custom_note=message_text)
+            safe_student = re.sub(r'[^a-zA-Z0-9_-]+', '_', f"{thread.applicant.user.first_name}_{thread.applicant.user.last_name}").strip('_') or 'student'
+            att_name = f"Recommendation_Letter_{safe_student}.pdf"
+            att_mime = "application/pdf"
+            is_letter = True
+            if not message_text:
+                message_text = "Official recommendation letter issued. You may now apply for internships."
+        elif uploaded:
+            try:
+                att_name, att_mime, att_bytes = _read_validated_upload(uploaded)
+            except ValueError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            is_letter = mark_letter_flag
+    else:
+        if uploaded:
+            try:
+                att_name, att_mime, att_bytes = _read_validated_upload(uploaded)
+            except ValueError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not message_text and not att_bytes:
+        return Response({"error": "Please enter a message or attach a file."}, status=status.HTTP_400_BAD_REQUEST)
+
+    now = timezone.now()
+    with transaction.atomic():
+        msg = RecommendationMessages.objects.create(
+            thread=thread,
+            sender_user=request.user,
+            message_text=message_text or None,
+            attachment_name=att_name,
+            attachment_mime=att_mime,
+            attachment_data=att_bytes,
+            is_recommendation_letter=is_letter,
+            is_read=False,
+            created_at=now,
+        )
+        if is_letter:
+            thread.status = 'letter_issued'
+        elif actor_role == 'coordinator' and thread.status == 'requested':
+            thread.status = 'in_discussion'
+        thread.updated_at = now
+        thread.save(update_fields=['coordinator', 'status', 'updated_at'])
+
+    if actor_role == 'student':
+        q_coord = get_coordinator_university_q(thread.university_name, field="university_name")
+        coords = UniversityCoordinators.objects.filter(q_coord).select_related('user')
+        for coord in coords:
+            create_user_notification(
+                user=coord.user,
+                title='Recommendation Letter Message',
+                message=f"{thread.applicant.user.first_name} {thread.applicant.user.last_name}: {message_text[:120] or 'Sent an attachment'}",
+                notification_type='recommendation_chat',
+            )
+    else:
+        notif_title = 'Recommendation Letter Received' if is_letter else 'Coordinator Chat Reply'
+        notif_msg = (
+            f"{request.user.first_name} {request.user.last_name} issued your official recommendation letter."
+            if is_letter
+            else f"{request.user.first_name} {request.user.last_name}: {message_text[:120] or 'Sent an attachment'}"
+        )
+        create_user_notification(
+            user=thread.applicant.user,
+            title=notif_title,
+            message=notif_msg,
+            notification_type='recommendation_letter' if is_letter else 'recommendation_chat',
+        )
+
+    return Response({
+        "message_id": msg.message_id,
+        "thread_status": thread.status,
+        "is_recommendation_letter": bool(msg.is_recommendation_letter),
+        "attachment_name": msg.attachment_name,
+        "created_at": msg.created_at,
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def recommendation_chat_download(request, message_id):
+    msg = (
+        RecommendationMessages.objects.select_related('thread__applicant')
+        .filter(message_id=message_id)
+        .first()
+    )
+    if not msg or not msg.attachment_data:
+        return Response({"error": "Attachment not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    allowed = False
+    if msg.thread.applicant.user_id == request.user.user_id:
+        allowed = True
+    else:
+        coordinator = UniversityCoordinators.objects.filter(user_id=request.user.user_id).first()
+        if coordinator:
+            q_univ = get_coordinator_university_q(coordinator.university_name, field="university_name")
+            if RecommendationThreads.objects.filter(thread_id=msg.thread_id).filter(q_univ).exists():
+                allowed = True
+        if not allowed:
+            company_admin = OrganizationAdmins.objects.filter(user_id=request.user.user_id).first()
+            if company_admin and Applications.objects.filter(
+                recommendation_message=msg,
+                internship__organization=company_admin.organization,
+            ).exists():
+                allowed = True
+
+    if not allowed:
+        return Response({"error": "You are not authorized to download this file."}, status=status.HTTP_403_FORBIDDEN)
+
+    raw_bytes = bytes(msg.attachment_data)
+    response = HttpResponse(raw_bytes, content_type=msg.attachment_mime or 'application/octet-stream')
+    safe_name = (msg.attachment_name or f"recommendation_letter_{message_id}.pdf").replace('"', '')
+    response['Content-Disposition'] = f'attachment; filename="{safe_name}"'
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def application_cv_download(request, application_id):
+    app = (
+        Applications.objects.select_related('applicant', 'internship__organization')
+        .filter(application_id=application_id)
+        .first()
+    )
+    if not app or not app.cv_file_data:
+        return Response({"error": "CV file not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    allowed = app.applicant.user_id == request.user.user_id
+    if not allowed:
+        company_admin = OrganizationAdmins.objects.filter(user_id=request.user.user_id).first()
+        if company_admin and app.internship.organization_id == company_admin.organization_id:
+            allowed = True
+
+    if not allowed:
+        return Response({"error": "You are not authorized to download this CV."}, status=status.HTTP_403_FORBIDDEN)
+
+    raw_bytes = bytes(app.cv_file_data)
+    response = HttpResponse(raw_bytes, content_type=app.cv_file_mime or 'application/octet-stream')
+    safe_name = (app.cv_file_name or f"cv_application_{application_id}.pdf").replace('"', '')
+    response['Content-Disposition'] = f'attachment; filename="{safe_name}"'
+    return response
