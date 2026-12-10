@@ -44,6 +44,7 @@ export default function CandidateDashboard() {
   const [applications, setApplications] = useState([])
 
   const [selectedInternship, setSelectedInternship] = useState(null)
+  const [applyMode, setApplyMode] = useState('coordinator_approval')
   const [coverLetter, setCoverLetter] = useState('')
   const [applying, setApplying] = useState(false)
   const [applyMsg, setApplyMsg] = useState('')
@@ -64,7 +65,9 @@ export default function CandidateDashboard() {
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
 
-  const isNonAcademic = Boolean(verification?.is_non_academic_student)
+  const canUseCoordinatorChat = Boolean(
+    verification?.can_use_coordinator_chat || verification?.is_university_student
+  )
   const hasRecommendationLetter = Boolean(
     verification?.has_recommendation_letter || chatThread?.has_received_letter
   )
@@ -78,17 +81,17 @@ export default function CandidateDashboard() {
   }, [])
 
   useEffect(() => {
-    if (!isNonAcademic) return
+    if (!canUseCoordinatorChat) return
     loadChatThreadAndMessages()
-  }, [isNonAcademic])
+  }, [canUseCoordinatorChat])
 
   useEffect(() => {
-    if (!isNonAcademic || activeTab !== 'chat' || !chatThread?.thread_id) return undefined
+    if (!canUseCoordinatorChat || activeTab !== 'chat' || !chatThread?.thread_id) return undefined
     const timer = setInterval(() => {
       loadChatMessages(chatThread.thread_id, true)
     }, 6000)
     return () => clearInterval(timer)
-  }, [isNonAcademic, activeTab, chatThread?.thread_id])
+  }, [canUseCoordinatorChat, activeTab, chatThread?.thread_id])
 
   const loadChatMessages = async (threadId, silent = false) => {
     if (!threadId) return
@@ -163,6 +166,11 @@ export default function CandidateDashboard() {
     const matchedFull =
       allInternships.find((i) => i.internship_id === internshipObj.internship_id) || internshipObj
     setSelectedInternship(matchedFull)
+    const defaultDirect =
+      canUseCoordinatorChat &&
+      hasRecommendationLetter &&
+      matchedFull.accepts_non_academic !== false
+    setApplyMode(defaultDirect ? 'direct' : 'coordinator_approval')
     setApplyMsg('')
     setCoverLetter('')
     setNonAcademicForm({
@@ -342,11 +350,13 @@ export default function CandidateDashboard() {
     if (!selectedInternship) return
     setApplying(true)
     setApplyMsg('')
+    const usingDirect = canUseCoordinatorChat && applyMode === 'direct'
     try {
       let res
-      if (isNonAcademic) {
+      if (usingDirect) {
         const formData = new FormData()
         formData.append('internship_id', String(selectedInternship.internship_id))
+        formData.append('apply_mode', 'direct')
         formData.append('cover_letter', coverLetter)
         if (nonAcademicForm.recommendation_message_id) {
           formData.append('recommendation_message_id', nonAcademicForm.recommendation_message_id)
@@ -364,10 +374,11 @@ export default function CandidateDashboard() {
       } else {
         res = await api.post('/applications/submit/', {
           internship_id: selectedInternship.internship_id,
+          apply_mode: 'coordinator_approval',
           cover_letter: coverLetter,
         })
       }
-      setApplyMsg(res.data?.message || (isNonAcademic ? t('cand.appSubmittedDirect') : t('cand.appSubmitted')))
+      setApplyMsg(res.data?.message || (usingDirect ? t('cand.appSubmittedDirect') : t('cand.appSubmitted')))
       setTimeout(() => {
         setSelectedInternship(null)
         setCoverLetter('')
@@ -440,7 +451,7 @@ export default function CandidateDashboard() {
           >
             {t('cand.tabSkills')}
           </button>
-          {isNonAcademic && (
+          {canUseCoordinatorChat && (
             <button
               className={`dash-tab ${activeTab === 'chat' ? 'active' : ''}`}
               onClick={() => {
@@ -448,7 +459,7 @@ export default function CandidateDashboard() {
                 loadChatThreadAndMessages()
               }}
             >
-              {t('cand.tabChat')} {hasRecommendationLetter ? '✓' : '🔒'}
+              {t('cand.tabChat')} {hasRecommendationLetter ? '✓' : ''}
             </button>
           )}
         </div>
@@ -456,35 +467,6 @@ export default function CandidateDashboard() {
         {/* Tab 1: AI Recommendations & Internships */}
         {activeTab === 'recommendations' && (
           <section className="dash-section">
-            {isNonAcademic && !hasRecommendationLetter && (
-              <div
-                style={{
-                  background: 'rgba(245, 158, 11, 0.1)',
-                  border: '1px solid rgba(245, 158, 11, 0.35)',
-                  borderRadius: '10px',
-                  padding: '14px 18px',
-                  marginBottom: '20px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                }}
-              >
-                <span style={{ color: '#fcd34d', fontSize: '14px' }}>{t('cand.reqLetterLockedNotice')}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('chat')
-                    loadChatThreadAndMessages()
-                  }}
-                  className="primary-button"
-                  style={{ padding: '8px 14px', fontSize: '13px' }}
-                >
-                  {t('cand.goToChatBtn')}
-                </button>
-              </div>
-            )}
             <div className="section-header-row">
               <div>
                 <h2>{t('cand.recsTitle')}</h2>
@@ -542,7 +524,7 @@ export default function CandidateDashboard() {
                           onClick={() => openApplyModal(rec)}
                           className="apply-btn"
                         >
-                          {isNonAcademic && !hasRecommendationLetter ? t('cand.needLetterApplyBtn') : t('cand.applyAiBtn')}
+                          {t('cand.applyAiBtn')}
                         </button>
                       </div>
                     </div>
@@ -568,31 +550,14 @@ export default function CandidateDashboard() {
                             {t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}
                           </span>
                         )}
-                        {isNonAcademic && (
-                          <span
-                            className="job-type-pill"
-                            style={
-                              intn.accepts_non_academic === false
-                                ? { background: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5' }
-                                : { background: 'rgba(16, 185, 129, 0.15)', color: '#6ee7b7' }
-                            }
-                          >
-                            {intn.accepts_non_academic === false ? t('cand.nonAcademicNotAccepted') : t('cand.acceptsNonAcademicTag')}
-                          </span>
-                        )}
                       </div>
                       <div className="job-card-footer">
                         <small>{t('cand.positionsDeadline', { pos: intn.available_positions, deadline: intn.application_deadline || t('cand.open') })}</small>
                         <button
                           onClick={() => openApplyModal(intn)}
                           className="apply-btn secondary"
-                          disabled={isNonAcademic && intn.accepts_non_academic === false}
                         >
-                          {isNonAcademic && intn.accepts_non_academic === false
-                            ? t('cand.nonAcademicNotAccepted')
-                            : isNonAcademic && !hasRecommendationLetter
-                              ? t('cand.needLetterApplyBtn')
-                              : t('cand.applyBtn')}
+                          {t('cand.applyBtn')}
                         </button>
                       </div>
                     </div>
@@ -1003,37 +968,34 @@ export default function CandidateDashboard() {
                         <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.recommendation_document ? '#cbd5e1' : '#64748b' }}>
                           {documentsStatus?.recommendation_document
                             ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
-                            : isNonAcademic
-                              ? t('cand.reqLetterViaChatNote')
-                              : t('cand.docStatusMissing')}
+                            : t('cand.docStatusMissing')}
                         </p>
                       </div>
 
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {isNonAcademic ? (
+                        <label className="doc-upload-btn">
+                          {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
+                          <input
+                            type="file"
+                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                            style={{ display: 'none' }}
+                            disabled={Boolean(docUploading)}
+                            onChange={(e) => {
+                              if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
+                            }}
+                          />
+                        </label>
+                        {canUseCoordinatorChat && (
                           <button
                             type="button"
                             onClick={() => {
                               setActiveTab('chat')
                               loadChatThreadAndMessages()
                             }}
-                            className="doc-upload-btn"
+                            className="btn-sm secondary"
                           >
                             {t('cand.goToChatBtn')}
                           </button>
-                        ) : (
-                          <label className="doc-upload-btn">
-                            {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
-                            <input
-                              type="file"
-                              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                              style={{ display: 'none' }}
-                              disabled={Boolean(docUploading)}
-                              onChange={(e) => {
-                                if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
-                              }}
-                            />
-                          </label>
                         )}
                         {documentsStatus?.recommendation_document?.document_id && (
                           <button
@@ -1052,8 +1014,8 @@ export default function CandidateDashboard() {
             </div>
           </section>
         )}
-        {/* Tab 4: Coordinator Chat for Non-Academic Student Recommendation Letter */}
-        {isNonAcademic && activeTab === 'chat' && (
+        {/* Tab 4: Coordinator Chat for University Student Recommendation Letter */}
+        {canUseCoordinatorChat && activeTab === 'chat' && (
           <section className="dash-section">
             <div className="section-header-row">
               <div>
@@ -1214,12 +1176,50 @@ export default function CandidateDashboard() {
           <div className="modal-card" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <h3>{t('cand.applyModalTitle', { title: selectedInternship.title })}</h3>
             <p className="modal-sub">{t('cand.applyModalSub')}</p>
-            {verification?.is_university_student && (
-              <p className="modal-sub" style={{ color: '#38bdf8', fontSize: '13px', background: 'rgba(56, 189, 248, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
-                {t('cand.coordQueueNotice')}
-              </p>
+
+            {canUseCoordinatorChat && hasRecommendationLetter && selectedInternship.accepts_non_academic !== false && (
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setApplyMode('direct')}
+                  className={`btn-sm ${applyMode === 'direct' ? 'btn-accept' : 'secondary'}`}
+                  style={{ flex: 1, padding: '8px 12px', fontSize: '12px' }}
+                >
+                  {t('cand.modeDirectBtn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setApplyMode('coordinator_approval')}
+                  className={`btn-sm ${applyMode === 'coordinator_approval' ? 'btn-accept' : 'secondary'}`}
+                  style={{ flex: 1, padding: '8px 12px', fontSize: '12px' }}
+                >
+                  {t('cand.modeCoordApprovalBtn')}
+                </button>
+              </div>
             )}
-            {isNonAcademic && (
+
+            {canUseCoordinatorChat && applyMode !== 'direct' && (
+              <div style={{ marginBottom: '12px' }}>
+                <p className="modal-sub" style={{ color: '#38bdf8', fontSize: '13px', background: 'rgba(56, 189, 248, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.2)', marginBottom: '6px' }}>
+                  {t('cand.coordQueueNotice')}
+                </p>
+                {!hasRecommendationLetter && selectedInternship.accepts_non_academic !== false && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedInternship(null)
+                      setActiveTab('chat')
+                      loadChatThreadAndMessages()
+                    }}
+                    style={{ background: 'none', border: 'none', color: '#7dd3fc', fontSize: '12px', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                  >
+                    {t('cand.wantDirectApplyHint')}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {canUseCoordinatorChat && applyMode === 'direct' && (
               <>
                 <p className="modal-sub" style={{ color: '#6ee7b7', fontSize: '13px', background: 'rgba(16, 185, 129, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
                   {t('cand.nonAcademicDirectNotice')}
@@ -1245,8 +1245,8 @@ export default function CandidateDashboard() {
                       • {t('cand.minCgpaLabel', { cgpa: selectedInternship.min_cgpa })} (Yours: {profile?.cgpa || t('common.na')})
                     </div>
                   )}
-                  <div style={{ color: hasRecommendationLetter ? '#6ee7b7' : '#fcd34d' }}>
-                    • {hasRecommendationLetter ? `✓ ${t('cand.letterStatusReceived')}` : `✕ ${t('cand.letterStatusPending')}`}
+                  <div style={{ color: '#6ee7b7' }}>
+                    • ✓ {t('cand.letterStatusReceived')}
                   </div>
                 </div>
               </>
@@ -1254,121 +1254,104 @@ export default function CandidateDashboard() {
 
             {applyMsg && <div className="feedback-banner">{applyMsg}</div>}
 
-            {isNonAcademic && !hasRecommendationLetter ? (
-              <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', marginBottom: '14px' }}>
-                <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#fcd34d' }}>{t('cand.reqLetterLockedNotice')}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedInternship(null)
-                    setActiveTab('chat')
-                    loadChatThreadAndMessages()
-                  }}
-                  className="primary-button"
-                >
-                  {t('cand.goToChatBtn')}
-                </button>
-              </div>
-            ) : (
-              <div className="dash-form">
-                {isNonAcademic && (
-                  <>
+            <div className="dash-form">
+              {canUseCoordinatorChat && applyMode === 'direct' && (
+                <>
+                  <div className="form-field">
+                    <label>{t('cand.selectRecLetter')}</label>
+                    <select
+                      value={nonAcademicForm.recommendation_message_id}
+                      onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, recommendation_message_id: e.target.value })}
+                      required
+                    >
+                      {recommendationLetters.map((ltr) => (
+                        <option key={ltr.message_id} value={ltr.message_id}>
+                          {ltr.file_name} ({ltr.issued_by})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-row">
                     <div className="form-field">
-                      <label>{t('cand.selectRecLetter')}</label>
-                      <select
-                        value={nonAcademicForm.recommendation_message_id}
-                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, recommendation_message_id: e.target.value })}
-                        required
-                      >
-                        {recommendationLetters.map((ltr) => (
-                          <option key={ltr.message_id} value={ltr.message_id}>
-                            {ltr.file_name} ({ltr.issued_by})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-field">
-                        <label>{t('cand.prefStartDate')}</label>
-                        <input
-                          type="date"
-                          value={nonAcademicForm.preferred_start_date}
-                          onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, preferred_start_date: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="form-field">
-                        <label>{t('cand.availabilityDuration')}</label>
-                        <select
-                          value={nonAcademicForm.availability_duration}
-                          onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, availability_duration: e.target.value })}
-                          required
-                        >
-                          <option value="">{t('cand.chooseDuration')}</option>
-                          <option value="1 Month">1 Month</option>
-                          <option value="2 Months">2 Months</option>
-                          <option value="3 Months">3 Months</option>
-                          <option value="4 Months">4 Months</option>
-                          <option value="6 Months">6 Months</option>
-                          <option value="Summer Break">Summer Break</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-field">
-                        <label>{t('cand.contactPhone')}</label>
-                        <input
-                          type="tel"
-                          value={nonAcademicForm.contact_phone}
-                          onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, contact_phone: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="form-field">
-                        <label>{t('cand.portfolioUrl')}</label>
-                        <input
-                          type="url"
-                          placeholder="https://github.com/username"
-                          value={nonAcademicForm.portfolio_url}
-                          onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, portfolio_url: e.target.value })}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-field">
-                      <label>
-                        {t('cand.cvUploadLabel')} {selectedInternship.requires_cv !== false && !documentsStatus?.cv_document ? '*' : ''}
-                      </label>
-                      {documentsStatus?.cv_document && (
-                        <small style={{ color: '#6ee7b7', display: 'block', marginBottom: '6px', fontSize: '12px' }}>
-                          {t('cand.usingSavedCvNote', { name: documentsStatus.cv_document.file_name })}
-                        </small>
-                      )}
+                      <label>{t('cand.prefStartDate')}</label>
                       <input
-                        type="file"
-                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, cv_file: e.target.files?.[0] || null })}
-                        required={selectedInternship.requires_cv !== false && !documentsStatus?.cv_document}
+                        type="date"
+                        value={nonAcademicForm.preferred_start_date}
+                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, preferred_start_date: e.target.value })}
+                        required
                       />
                     </div>
+                    <div className="form-field">
+                      <label>{t('cand.availabilityDuration')}</label>
+                      <select
+                        value={nonAcademicForm.availability_duration}
+                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, availability_duration: e.target.value })}
+                        required
+                      >
+                        <option value="">{t('cand.chooseDuration')}</option>
+                        <option value="1 Month">1 Month</option>
+                        <option value="2 Months">2 Months</option>
+                        <option value="3 Months">3 Months</option>
+                        <option value="4 Months">4 Months</option>
+                        <option value="6 Months">6 Months</option>
+                        <option value="Summer Break">Summer Break</option>
+                      </select>
+                    </div>
+                  </div>
 
-                    <label style={{ fontSize: '13px', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '6px' }}>
-                      {t('cand.motivationLabel')}
+                  <div className="form-row">
+                    <div className="form-field">
+                      <label>{t('cand.contactPhone')}</label>
+                      <input
+                        type="tel"
+                        value={nonAcademicForm.contact_phone}
+                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, contact_phone: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label>{t('cand.portfolioUrl')}</label>
+                      <input
+                        type="url"
+                        placeholder="https://github.com/username"
+                        value={nonAcademicForm.portfolio_url}
+                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, portfolio_url: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label>
+                      {t('cand.cvUploadLabel')} {selectedInternship.requires_cv !== false && !documentsStatus?.cv_document ? '*' : ''}
                     </label>
-                  </>
-                )}
+                    {documentsStatus?.cv_document && (
+                      <small style={{ color: '#6ee7b7', display: 'block', marginBottom: '6px', fontSize: '12px' }}>
+                        {t('cand.usingSavedCvNote', { name: documentsStatus.cv_document.file_name })}
+                      </small>
+                    )}
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                      onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, cv_file: e.target.files?.[0] || null })}
+                      required={selectedInternship.requires_cv !== false && !documentsStatus?.cv_document}
+                    />
+                  </div>
 
-                <textarea
-                  rows={isNonAcademic ? 4 : 6}
-                  placeholder={t('cand.coverLetterPlaceholder')}
-                  value={coverLetter}
-                  onChange={(e) => setCoverLetter(e.target.value)}
-                  className="modal-textarea"
-                />
-              </div>
-            )}
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '6px' }}>
+                    {t('cand.motivationLabel')}
+                  </label>
+                </>
+              )}
+
+              <textarea
+                rows={canUseCoordinatorChat && applyMode === 'direct' ? 4 : 6}
+                placeholder={t('cand.coverLetterPlaceholder')}
+                value={coverLetter}
+                onChange={(e) => setCoverLetter(e.target.value)}
+                className="modal-textarea"
+              />
+            </div>
 
             <div className="modal-buttons">
               <button
@@ -1379,21 +1362,20 @@ export default function CandidateDashboard() {
               >
                 {t('common.cancel')}
               </button>
-              {!(isNonAcademic && !hasRecommendationLetter) && (
-                <button
-                  type="button"
-                  onClick={handleApply}
-                  className="btn-confirm"
-                  disabled={
-                    applying ||
-                    (isNonAcademic &&
-                      selectedInternship.min_cgpa &&
-                      parseFloat(profile?.cgpa || 0) < parseFloat(selectedInternship.min_cgpa))
-                  }
-                >
-                  {applying ? t('cand.submittingApp') : t('cand.submitAppBtn')}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleApply}
+                className="btn-confirm"
+                disabled={
+                  applying ||
+                  (canUseCoordinatorChat &&
+                    applyMode === 'direct' &&
+                    selectedInternship.min_cgpa &&
+                    parseFloat(profile?.cgpa || 0) < parseFloat(selectedInternship.min_cgpa))
+                }
+              >
+                {applying ? t('cand.submittingApp') : t('cand.submitAppBtn')}
+              </button>
             </div>
           </div>
         </div>

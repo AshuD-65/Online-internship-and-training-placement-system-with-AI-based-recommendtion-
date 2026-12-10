@@ -506,10 +506,7 @@ def _get_candidate_requirements_status(applicant):
         is_recommendation_letter=True,
     ).order_by('-created_at').first()
     has_cv = cv_doc is not None
-    if applicant.category_id == 4:
-        has_rec_letter = chat_letter is not None
-    else:
-        has_rec_letter = (rec_doc is not None) or (chat_letter is not None)
+    has_rec_letter = (rec_doc is not None) or (chat_letter is not None)
     return {
         "has_skills": has_skills,
         "has_cv": has_cv,
@@ -621,11 +618,22 @@ def submit_application(request):
     preferred_start_date = None
     availability_duration = (request.data.get("availability_duration") or "").strip() or None
     contact_phone = (request.data.get("contact_phone") or "").strip() or None
+    apply_mode = (request.data.get("apply_mode") or "").strip().lower()
+    is_direct_apply = (
+        apply_mode == "direct"
+        or (applicant.category_id == 4 and apply_mode != "coordinator_approval")
+    )
 
-    if applicant.category_id == 4:
+    if is_direct_apply:
+        if applicant.category_id not in (1, 4):
+            return Response(
+                {"error": "Direct self-apply with recommendation letter is only for University Students."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if not internship.accepts_non_academic:
             return Response(
-                {"error": "This internship does not accept Non-Academic Student applications."},
+                {"error": "This internship requires standard Coordinator Approval and does not accept direct self-applications."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -733,7 +741,7 @@ def submit_application(request):
             cv_file_mime = saved_cv.file_mime
             cv_file_data = bytes(saved_cv.file_data)
 
-    coordinator_review = applicant.category_id == 1
+    coordinator_review = (applicant.category_id == 1) and (not is_direct_apply)
     coordinator = None
     if coordinator_review:
         university = (applicant.university or '').strip()
@@ -3408,62 +3416,63 @@ def candidate_verification_status(request):
     except Applicants.DoesNotExist:
         return Response({"error": "Applicant profile not found."}, status=status.HTTP_404_NOT_FOUND)
 
-    if applicant.category_id == 4:
-        letters = list(
-            RecommendationMessages.objects.filter(
-                thread__applicant=applicant,
-                is_recommendation_letter=True,
-            )
-            .select_related("sender_user")
-            .order_by("-created_at")
-        )
+    if applicant.category_id not in (1, 4):
         return Response({
             "category_id": applicant.category_id,
             "is_university_student": False,
-            "is_non_academic_student": True,
-            "status": "letter_received" if letters else "letter_pending",
-            "category": applicant.category.category_name,
-            "has_recommendation_letter": bool(letters),
-            "recommendation_letters": [
-                {
-                    "message_id": msg.message_id,
-                    "file_name": msg.attachment_name or f"recommendation_letter_{msg.message_id}.pdf",
-                    "issued_by": f"{msg.sender_user.first_name} {msg.sender_user.last_name}",
-                    "issued_at": msg.created_at,
-                }
-                for msg in letters
-            ],
-        }, status=status.HTTP_200_OK)
-
-    if applicant.category_id != 1:
-        return Response({
-            "category_id": applicant.category_id,
-            "is_university_student": False,
-            "is_non_academic_student": False,
+            "can_use_coordinator_chat": False,
             "status": "not_required",
             "category": applicant.category.category_name,
             "has_recommendation_letter": False,
             "recommendation_letters": [],
         }, status=status.HTTP_200_OK)
 
+    letters = list(
+        RecommendationMessages.objects.filter(
+            thread__applicant=applicant,
+            is_recommendation_letter=True,
+        )
+        .select_related("sender_user")
+        .order_by("-created_at")
+    )
+    letter_items = [
+        {
+            "message_id": msg.message_id,
+            "file_name": msg.attachment_name or f"recommendation_letter_{msg.message_id}.pdf",
+            "issued_by": f"{msg.sender_user.first_name} {msg.sender_user.last_name}",
+            "issued_at": msg.created_at,
+        }
+        for msg in letters
+    ]
+
     verification = StudentVerifications.objects.select_related("coordinator__user").filter(applicant=applicant).order_by("-verification_id").first()
     if not verification:
         return Response({
+            "category_id": applicant.category_id,
             "is_university_student": True,
-            "status": "unverified",
+            "can_use_coordinator_chat": True,
+            "status": "letter_received" if letters else "unverified",
+            "category": applicant.category.category_name,
             "university": applicant.university,
             "department": applicant.department,
+            "has_recommendation_letter": bool(letters),
+            "recommendation_letters": letter_items,
         }, status=status.HTTP_200_OK)
 
     return Response({
+        "category_id": applicant.category_id,
         "is_university_student": True,
+        "can_use_coordinator_chat": True,
         "verification_id": verification.verification_id,
         "status": verification.status,
+        "category": applicant.category.category_name,
         "university_name": verification.coordinator.university_name,
         "department": verification.coordinator.department,
         "coordinator_name": f"{verification.coordinator.user.first_name} {verification.coordinator.user.last_name}",
         "remarks": verification.remarks,
         "reviewed_at": verification.reviewed_at,
+        "has_recommendation_letter": bool(letters),
+        "recommendation_letters": letter_items,
     }, status=status.HTTP_200_OK)
 
 
@@ -3778,7 +3787,7 @@ def _get_authorized_chat_thread(user, thread_id):
     if not thread:
         return None, None, Response({"error": "Chat thread not found."}, status=status.HTTP_404_NOT_FOUND)
 
-    if thread.applicant.user_id == user.user_id and thread.applicant.category_id == 4:
+    if thread.applicant.user_id == user.user_id and thread.applicant.category_id in (1, 4):
         return thread, "student", None
 
     coordinator = UniversityCoordinators.objects.select_related('user').filter(user_id=user.user_id).first()
@@ -3795,9 +3804,9 @@ def _get_authorized_chat_thread(user, thread_id):
 def recommendation_chat_threads(request):
     applicant = Applicants.objects.select_related('user', 'category').filter(user_id=request.user.user_id).first()
     if applicant:
-        if applicant.category_id != 4:
+        if applicant.category_id not in (1, 4):
             return Response(
-                {"error": "Recommendation letter chat is only for Non-Academic Students."},
+                {"error": "Recommendation letter chat is only for University Students."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         uni_name = (applicant.university or '').strip()
@@ -3836,7 +3845,7 @@ def recommendation_chat_threads(request):
         )
 
     return Response(
-        {"error": "Chat is only available for Non-Academic Students and University Coordinators."},
+        {"error": "Chat is only available for University Students and University Coordinators."},
         status=status.HTTP_403_FORBIDDEN,
     )
 
@@ -4070,7 +4079,7 @@ def candidate_documents_list(request):
     chat_letter = req["chat_letter"]
     return Response({
         "category_id": applicant.category_id,
-        "is_non_academic_student": applicant.category_id == 4,
+        "can_use_coordinator_chat": applicant.category_id in (1, 4),
         "has_skills": req["has_skills"],
         "has_cv": req["has_cv"],
         "has_recommendation_letter": req["has_recommendation_letter"],
@@ -4085,20 +4094,20 @@ def candidate_documents_list(request):
         ),
         "recommendation_document": (
             {
-                "document_id": rec_doc.document_id,
-                "file_name": rec_doc.file_name,
-                "uploaded_at": rec_doc.uploaded_at,
-                "source": "upload",
+                "message_id": chat_letter.message_id,
+                "file_name": chat_letter.attachment_name or f"recommendation_letter_{chat_letter.message_id}.pdf",
+                "uploaded_at": chat_letter.created_at,
+                "source": "coordinator_chat",
             }
-            if rec_doc and applicant.category_id != 4
+            if chat_letter
             else (
                 {
-                    "message_id": chat_letter.message_id,
-                    "file_name": chat_letter.attachment_name or f"recommendation_letter_{chat_letter.message_id}.pdf",
-                    "uploaded_at": chat_letter.created_at,
-                    "source": "coordinator_chat",
+                    "document_id": rec_doc.document_id,
+                    "file_name": rec_doc.file_name,
+                    "uploaded_at": rec_doc.uploaded_at,
+                    "source": "upload",
                 }
-                if chat_letter
+                if rec_doc
                 else None
             )
         ),
@@ -4117,12 +4126,6 @@ def candidate_document_upload(request):
     if doc_type not in ("cv", "recommendation_letter"):
         return Response(
             {"error": "document_type must be 'cv' or 'recommendation_letter'."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if applicant.category_id == 4 and doc_type == "recommendation_letter":
-        return Response(
-            {"error": "Non-Academic Students must receive their Recommendation Letter from their University Coordinator via Chat."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 

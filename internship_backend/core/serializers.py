@@ -122,7 +122,7 @@ class CandidateRegistrationSerializer(serializers.Serializer):
     def validate_category_id(self, value):
         from core.models import CandidateCategories
 
-        if value not in (1, 2, 4) or not CandidateCategories.objects.filter(
+        if value not in (1, 2) or not CandidateCategories.objects.filter(
             category_id=value
         ).exists():
             raise serializers.ValidationError(
@@ -135,7 +135,7 @@ class CandidateRegistrationSerializer(serializers.Serializer):
         category_id = attrs.get("category_id")
         grad_year = attrs.get("graduation_year")
         current_year = timezone.now().year
-        if category_id in (1, 4):
+        if category_id == 1:
             if grad_year < current_year or grad_year > current_year + 8:
                 raise serializers.ValidationError({
                     "graduation_year": f"Expected graduation year must be between {current_year} and {current_year + 8}."

@@ -211,7 +211,7 @@ export default function Register() {
     const { name, value } = e.target
     setCandidateData((prev) => ({ ...prev, [name]: value }))
     if (name === 'graduationYear' && candidateCategory && value.trim().length >= 4) {
-      const msg = validateCandidateSingleField(name, value, candidateCategory === '1' || candidateCategory === '4')
+      const msg = validateCandidateSingleField(name, value, candidateCategory === '1')
       setFieldErrors((prev) => {
         const next = { ...prev }
         if (msg) next.graduationYear = msg
@@ -226,7 +226,7 @@ export default function Register() {
   const handleCandidateBlur = (e) => {
     const { name, value } = e.target
     if ((name === 'graduationYear' || name === 'cgpa') && candidateCategory) {
-      const msg = validateCandidateSingleField(name, value, candidateCategory === '1' || candidateCategory === '4')
+      const msg = validateCandidateSingleField(name, value, candidateCategory === '1')
       setFieldErrors((prev) => {
         const next = { ...prev }
         if (msg) next[name] = msg
@@ -263,12 +263,12 @@ export default function Register() {
     if (pwErrs.password) errs.password = pwErrs.password
     if (pwErrs.confirmPassword) errs.confirmPassword = pwErrs.confirmPassword
 
-    if (!['1', '2', '4'].includes(candidateCategory)) {
+    if (!['1', '2'].includes(candidateCategory)) {
       errs.categoryId = t('val.selectCategory')
       return errs
     }
 
-    const isStudent = candidateCategory === '1' || candidateCategory === '4'
+    const isStudent = candidateCategory === '1'
     if (!candidateData.university || !ETHIOPIAN_UNIVERSITIES.includes(candidateData.university)) {
       errs.university = t('val.selectUniversity')
     }
@@ -452,8 +452,8 @@ export default function Register() {
   }
 
   const inputClass = (name) => (fieldErrors[name] ? 'input-invalid' : '')
-  const isStudentCategory = candidateCategory === '1' || candidateCategory === '4'
-  const hasChosenCategory = ['1', '2', '4'].includes(candidateCategory)
+  const isStudentCategory = candidateCategory === '1'
+  const hasChosenCategory = candidateCategory === '1' || candidateCategory === '2'
 
   return (
     <div className="auth-page">
@@ -642,14 +642,8 @@ export default function Register() {
               >
                 <option value="">{t('reg.selectCategory')}</option>
                 <option value="1">{t('reg.catStudent')}</option>
-                <option value="4">{t('reg.catNonAcademic')}</option>
                 <option value="2">{t('reg.catGraduate')}</option>
               </select>
-              {candidateCategory === '4' && (
-                <small style={{ color: '#38bdf8', fontSize: '12px', marginTop: '6px', display: 'block' }}>
-                  {t('reg.nonAcademicHint')}
-                </small>
-              )}
               {fieldErrors.categoryId && <span className="field-error">{fieldErrors.categoryId}</span>}
             </div>
 
