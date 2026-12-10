@@ -31,6 +31,15 @@ export default function CandidateDashboard() {
   const [skillMsg, setSkillMsg] = useState('')
 
   const [recommendations, setRecommendations] = useState([])
+  const [recMeta, setRecMeta] = useState({
+    requirements_missing: false,
+    needs_skills: false,
+    needs_cv: false,
+    needs_recommendation_letter: false,
+  })
+  const [documentsStatus, setDocumentsStatus] = useState(null)
+  const [docMsg, setDocMsg] = useState('')
+  const [docUploading, setDocUploading] = useState('')
   const [allInternships, setAllInternships] = useState([])
   const [applications, setApplications] = useState([])
 
@@ -88,8 +97,22 @@ export default function CandidateDashboard() {
       setChatThread(res.data.thread || null)
       setChatMessages(res.data.messages || [])
       if (res.data.thread?.has_received_letter && !verification?.has_recommendation_letter) {
-        const verRes = await api.get('/candidate/verification/')
-        setVerification(verRes.data)
+        const [verRes, docRes, recsRes] = await Promise.allSettled([
+          api.get('/candidate/verification/'),
+          api.get('/candidate/documents/'),
+          api.get('/recommendations/'),
+        ])
+        if (verRes.status === 'fulfilled') setVerification(verRes.value.data)
+        if (docRes.status === 'fulfilled') setDocumentsStatus(docRes.value.data)
+        if (recsRes.status === 'fulfilled') {
+          setRecommendations(recsRes.value.data.recommendations || [])
+          setRecMeta({
+            requirements_missing: Boolean(recsRes.value.data.requirements_missing),
+            needs_skills: Boolean(recsRes.value.data.needs_skills),
+            needs_cv: Boolean(recsRes.value.data.needs_cv),
+            needs_recommendation_letter: Boolean(recsRes.value.data.needs_recommendation_letter),
+          })
+        }
       }
     } catch (err) {
       if (!silent) {
@@ -155,16 +178,18 @@ export default function CandidateDashboard() {
   const loadDashboardData = async () => {
     setLoading(true)
     try {
-      const [profRes, skillsRes, recsRes, intRes, appsRes, verifRes] = await Promise.allSettled([
+      const [profRes, skillsRes, recsRes, intRes, appsRes, verifRes, docsRes] = await Promise.allSettled([
         api.get('/profile/'),
         api.get('/skills/'),
         api.get('/recommendations/'),
         api.get('/internships/'),
         api.get('/applications/'),
         api.get('/candidate/verification/'),
+        api.get('/candidate/documents/'),
       ])
 
       if (verifRes.status === 'fulfilled') setVerification(verifRes.value.data)
+      if (docsRes.status === 'fulfilled') setDocumentsStatus(docsRes.value.data)
       if (profRes.status === 'fulfilled') {
         const p = profRes.value.data
         setProfile(p)
@@ -179,13 +204,52 @@ export default function CandidateDashboard() {
         })
       }
       if (skillsRes.status === 'fulfilled') setCurrentSkills(skillsRes.value.data.skills || [])
-      if (recsRes.status === 'fulfilled') setRecommendations(recsRes.value.data.recommendations || [])
+      if (recsRes.status === 'fulfilled') {
+        setRecommendations(recsRes.value.data.recommendations || [])
+        setRecMeta({
+          requirements_missing: Boolean(recsRes.value.data.requirements_missing),
+          needs_skills: Boolean(recsRes.value.data.needs_skills),
+          needs_cv: Boolean(recsRes.value.data.needs_cv),
+          needs_recommendation_letter: Boolean(recsRes.value.data.needs_recommendation_letter),
+        })
+      }
       if (intRes.status === 'fulfilled') setAllInternships(intRes.value.data || [])
       if (appsRes.status === 'fulfilled') setApplications(appsRes.value.data.applications || appsRes.value.data || [])
     } catch (err) {
       console.error('Error fetching dashboard data', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleDocumentUpload = async (docType, file) => {
+    if (!file) return
+    setDocUploading(docType)
+    setDocMsg('')
+    try {
+      const formData = new FormData()
+      formData.append('document_type', docType)
+      formData.append('file', file)
+      await api.post('/candidate/documents/upload/', formData)
+      setDocMsg(t('cand.docUploadedMsg'))
+      const [docsRes, recsRes] = await Promise.allSettled([
+        api.get('/candidate/documents/'),
+        api.get('/recommendations/'),
+      ])
+      if (docsRes.status === 'fulfilled') setDocumentsStatus(docsRes.value.data)
+      if (recsRes.status === 'fulfilled') {
+        setRecommendations(recsRes.value.data.recommendations || [])
+        setRecMeta({
+          requirements_missing: Boolean(recsRes.value.data.requirements_missing),
+          needs_skills: Boolean(recsRes.value.data.needs_skills),
+          needs_cv: Boolean(recsRes.value.data.needs_cv),
+          needs_recommendation_letter: Boolean(recsRes.value.data.needs_recommendation_letter),
+        })
+      }
+    } catch (err) {
+      setDocMsg(t('cand.docUploadFail', { detail: err.response?.data?.error || err.message }))
+    } finally {
+      setDocUploading('')
     }
   }
 
@@ -236,7 +300,15 @@ export default function CandidateDashboard() {
       setSkillInput('')
       setSkillMsg(t('cand.skillAdded', { skill: trimmed }))
       const recsRes = await api.get('/recommendations/')
-      if (recsRes.status === 200) setRecommendations(recsRes.data.recommendations || [])
+      if (recsRes.status === 200) {
+        setRecommendations(recsRes.data.recommendations || [])
+        setRecMeta({
+          requirements_missing: Boolean(recsRes.data.requirements_missing),
+          needs_skills: Boolean(recsRes.data.needs_skills),
+          needs_cv: Boolean(recsRes.data.needs_cv),
+          needs_recommendation_letter: Boolean(recsRes.data.needs_recommendation_letter),
+        })
+      }
     } catch (err) {
       setSkillMsg(t('cand.skillAddFailed', { detail: err.response?.data?.error || err.message }))
     }
@@ -252,7 +324,15 @@ export default function CandidateDashboard() {
       setCurrentSkills(res.data.skills || [])
       setSkillMsg(t('cand.skillRemoved', { skill: skillToRemove.skill_name }))
       const recsRes = await api.get('/recommendations/')
-      if (recsRes.status === 200) setRecommendations(recsRes.data.recommendations || [])
+      if (recsRes.status === 200) {
+        setRecommendations(recsRes.data.recommendations || [])
+        setRecMeta({
+          requirements_missing: Boolean(recsRes.data.requirements_missing),
+          needs_skills: Boolean(recsRes.data.needs_skills),
+          needs_cv: Boolean(recsRes.data.needs_cv),
+          needs_recommendation_letter: Boolean(recsRes.data.needs_recommendation_letter),
+        })
+      }
     } catch (err) {
       setSkillMsg(t('cand.skillRemoveFailed', { detail: err.response?.data?.error || err.message }))
     }
@@ -416,13 +496,89 @@ export default function CandidateDashboard() {
             {loading ? (
               <p className="loading-text">{t('cand.loadingRecs')}</p>
             ) : recommendations.length === 0 ? (
-              <div className="empty-state-box">
-                <span className="empty-icon">🔍</span>
-                <h3>{t('cand.noRecsTitle')}</h3>
-                <p>{t('cand.noRecsDesc')}</p>
-                <button onClick={() => setActiveTab('skills')} className="primary-button" style={{ marginTop: '15px' }}>
-                  {t('cand.addSkillsBtn')}
-                </button>
+              <div className="empty-state-box" style={{ textAlign: 'left', maxWidth: '720px', margin: '0 auto' }}>
+                <span className="empty-icon" style={{ display: 'block', textAlign: 'center' }}>📋</span>
+                <h3 style={{ textAlign: 'center' }}>{t('cand.recReqTitle')}</h3>
+                <p style={{ textAlign: 'center', marginBottom: '16px' }}>{t('cand.recReqDesc')}</p>
+
+                {docMsg && <div className="feedback-banner" style={{ marginBottom: '12px' }}>{docMsg}</div>}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)', flexWrap: 'wrap' }}>
+                    <span style={{ color: !recMeta.needs_skills && currentSkills.length > 0 ? '#6ee7b7' : '#fcd34d', fontSize: '13px', fontWeight: 600 }}>
+                      {!recMeta.needs_skills && currentSkills.length > 0 ? '✓' : '✕'} {t('cand.reqSkillsItem')}
+                    </span>
+                    <button type="button" onClick={() => setActiveTab('skills')} className="btn-sm secondary">
+                      {t('cand.addSkillsBtn')}
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)', flexWrap: 'wrap' }}>
+                    <div>
+                      <span style={{ color: documentsStatus?.has_cv ? '#6ee7b7' : '#fcd34d', fontSize: '13px', fontWeight: 600 }}>
+                        {documentsStatus?.has_cv ? '✓' : '✕'} {t('cand.reqCvItem')}
+                      </span>
+                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                        {documentsStatus?.cv_document
+                          ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
+                          : t('cand.docStatusMissing')}
+                      </div>
+                    </div>
+                    <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '6px 12px' }}>
+                      {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.uploadCvBtn')}
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                        style={{ display: 'none' }}
+                        disabled={Boolean(docUploading)}
+                        onChange={(e) => {
+                          if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)', flexWrap: 'wrap' }}>
+                    <div>
+                      <span style={{ color: documentsStatus?.has_recommendation_letter ? '#6ee7b7' : '#fcd34d', fontSize: '13px', fontWeight: 600 }}>
+                        {documentsStatus?.has_recommendation_letter ? '✓' : '✕'} {t('cand.reqLetterItem')}
+                      </span>
+                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                        {documentsStatus?.recommendation_document
+                          ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
+                          : isNonAcademic
+                            ? t('cand.reqLetterViaChatNote')
+                            : t('cand.docStatusMissing')}
+                      </div>
+                    </div>
+                    {isNonAcademic ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('chat')
+                          loadChatThreadAndMessages()
+                        }}
+                        className="btn-sm btn-accept"
+                        style={{ padding: '6px 12px' }}
+                      >
+                        {t('cand.goToChatBtn')}
+                      </button>
+                    ) : (
+                      <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '6px 12px' }}>
+                        {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                          style={{ display: 'none' }}
+                          disabled={Boolean(docUploading)}
+                          onChange={(e) => {
+                            if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="cards-grid">
@@ -839,6 +995,97 @@ export default function CandidateDashboard() {
                 </div>
               </div>
             </div>
+
+            <div className="dash-card" style={{ marginTop: '20px' }}>
+              <h3>{t('cand.docsCardTitle')}</h3>
+              <p className="dash-sub">{t('cand.docsCardDesc')}</p>
+              {docMsg && <div className="feedback-banner" style={{ marginBottom: '14px' }}>{docMsg}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+                <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                  <strong style={{ display: 'block', fontSize: '14px', color: '#f8fafc', marginBottom: '6px' }}>
+                    {documentsStatus?.has_cv ? '✓' : '⏳'} {t('cand.reqCvItem')}
+                  </strong>
+                  <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 10px' }}>
+                    {documentsStatus?.cv_document
+                      ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
+                      : t('cand.docStatusMissing')}
+                  </p>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '7px 12px' }}>
+                      {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.uploadCvBtn')}
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                        style={{ display: 'none' }}
+                        disabled={Boolean(docUploading)}
+                        onChange={(e) => {
+                          if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
+                        }}
+                      />
+                    </label>
+                    {documentsStatus?.cv_document && (
+                      <button
+                        type="button"
+                        onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.cv_document.document_id}/download/`, documentsStatus.cv_document.file_name)}
+                        className="btn-sm secondary"
+                      >
+                        {t('cand.downloadFile', { name: documentsStatus.cv_document.file_name })}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                  <strong style={{ display: 'block', fontSize: '14px', color: '#f8fafc', marginBottom: '6px' }}>
+                    {documentsStatus?.has_recommendation_letter ? '✓' : '⏳'} {t('cand.reqLetterItem')}
+                  </strong>
+                  <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 10px' }}>
+                    {documentsStatus?.recommendation_document
+                      ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
+                      : isNonAcademic
+                        ? t('cand.reqLetterViaChatNote')
+                        : t('cand.docStatusMissing')}
+                  </p>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {isNonAcademic ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('chat')
+                          loadChatThreadAndMessages()
+                        }}
+                        className="btn-sm btn-accept"
+                        style={{ padding: '7px 12px' }}
+                      >
+                        {t('cand.goToChatBtn')}
+                      </button>
+                    ) : (
+                      <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '7px 12px' }}>
+                        {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                          style={{ display: 'none' }}
+                          disabled={Boolean(docUploading)}
+                          onChange={(e) => {
+                            if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
+                          }}
+                        />
+                      </label>
+                    )}
+                    {documentsStatus?.recommendation_document?.document_id && (
+                      <button
+                        type="button"
+                        onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.recommendation_document.document_id}/download/`, documentsStatus.recommendation_document.file_name)}
+                        className="btn-sm secondary"
+                      >
+                        {t('cand.downloadFile', { name: documentsStatus.recommendation_document.file_name })}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
         )}
         {/* Tab 4: Coordinator Chat for Non-Academic Student Recommendation Letter */}
@@ -1128,13 +1375,18 @@ export default function CandidateDashboard() {
 
                     <div className="form-field">
                       <label>
-                        {t('cand.cvUploadLabel')} {selectedInternship.requires_cv !== false ? '*' : ''}
+                        {t('cand.cvUploadLabel')} {selectedInternship.requires_cv !== false && !documentsStatus?.cv_document ? '*' : ''}
                       </label>
+                      {documentsStatus?.cv_document && (
+                        <small style={{ color: '#6ee7b7', display: 'block', marginBottom: '6px', fontSize: '12px' }}>
+                          {t('cand.usingSavedCvNote', { name: documentsStatus.cv_document.file_name })}
+                        </small>
+                      )}
                       <input
                         type="file"
                         accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
                         onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, cv_file: e.target.files?.[0] || null })}
-                        required={selectedInternship.requires_cv !== false}
+                        required={selectedInternship.requires_cv !== false && !documentsStatus?.cv_document}
                       />
                     </div>
 

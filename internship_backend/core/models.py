@@ -121,6 +121,8 @@ class CandidateDocuments(models.Model):
     document_type = models.CharField(max_length=50)
     file_name = models.CharField(max_length=255)
     file_path = models.TextField()
+    file_mime = models.CharField(max_length=120, blank=True, null=True)
+    file_data = models.BinaryField(blank=True, null=True)
     uploaded_at = models.DateTimeField()
 
     class Meta:

@@ -64,6 +64,9 @@ from .views import (
     recommendation_chat_send,
     recommendation_chat_download,
     application_cv_download,
+    candidate_documents_list,
+    candidate_document_upload,
+    candidate_document_download,
 )
 
 urlpatterns = [
@@ -130,4 +133,7 @@ urlpatterns = [
     path('recommendation-chat/threads/<int:thread_id>/send/', recommendation_chat_send, name='recommendation-chat-send'),
     path('recommendation-chat/attachments/<int:message_id>/download/', recommendation_chat_download, name='recommendation-chat-download'),
     path('applications/<int:application_id>/cv/', application_cv_download, name='application-cv-download'),
+    path('candidate/documents/', candidate_documents_list, name='candidate-documents-list'),
+    path('candidate/documents/upload/', candidate_document_upload, name='candidate-document-upload'),
+    path('candidate/documents/<int:document_id>/download/', candidate_document_download, name='candidate-document-download'),
 ]

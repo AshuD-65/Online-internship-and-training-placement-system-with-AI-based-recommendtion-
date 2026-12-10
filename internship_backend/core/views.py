@@ -52,6 +52,7 @@ from .models import (
     AuditLogs,
     RecommendationThreads,
     RecommendationMessages,
+    CandidateDocuments,
     
 )
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -495,14 +496,49 @@ def candidate_skills(request):
         ],
     })
 
+def _get_candidate_requirements_status(applicant):
+    has_skills = ApplicantSkills.objects.filter(applicant=applicant).exists()
+    docs = list(CandidateDocuments.objects.filter(applicant=applicant))
+    cv_doc = next((d for d in docs if d.document_type == 'cv'), None)
+    rec_doc = next((d for d in docs if d.document_type == 'recommendation_letter'), None)
+    chat_letter = RecommendationMessages.objects.filter(
+        thread__applicant=applicant,
+        is_recommendation_letter=True,
+    ).order_by('-created_at').first()
+    has_cv = cv_doc is not None
+    if applicant.category_id == 4:
+        has_rec_letter = chat_letter is not None
+    else:
+        has_rec_letter = (rec_doc is not None) or (chat_letter is not None)
+    return {
+        "has_skills": has_skills,
+        "has_cv": has_cv,
+        "has_recommendation_letter": has_rec_letter,
+        "cv_doc": cv_doc,
+        "rec_doc": rec_doc,
+        "chat_letter": chat_letter,
+    }
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def candidate_recommendations(request):
     try:
         applicant = Applicants.objects.get(user_id=request.user.user_id)
+        req_status = _get_candidate_requirements_status(applicant)
+        needs_skills = not req_status["has_skills"]
+        needs_cv = not req_status["has_cv"]
+        needs_rec = not req_status["has_recommendation_letter"]
 
-        if not ApplicantSkills.objects.filter(applicant=applicant).exists():
-            return Response({'count': 0, 'recommendations': [], 'needs_skills': True})
+        if needs_skills or needs_cv or needs_rec:
+            return Response({
+                "count": 0,
+                "recommendations": [],
+                "requirements_missing": True,
+                "needs_skills": needs_skills,
+                "needs_cv": needs_cv,
+                "needs_recommendation_letter": needs_rec,
+            })
 
         results = generate_recommendations(
             applicant_id=applicant.applicant_id
@@ -511,6 +547,10 @@ def candidate_recommendations(request):
         return Response({
             "count": len(results),
             "recommendations": results,
+            "requirements_missing": False,
+            "needs_skills": False,
+            "needs_cv": False,
+            "needs_recommendation_letter": False,
         })
 
     except Applicants.DoesNotExist:
@@ -670,16 +710,28 @@ def submit_application(request):
             )
 
         cv_upload = request.FILES.get("cv_file")
-        if internship.requires_cv and not cv_upload:
-            return Response(
-                {"error": "A CV / Resume upload is required for this internship."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         if cv_upload:
             try:
                 cv_file_name, cv_file_mime, cv_file_data = _read_validated_upload(cv_upload)
             except ValueError as exc:
                 return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            saved_cv = CandidateDocuments.objects.filter(applicant=applicant, document_type='cv').first()
+            if saved_cv and saved_cv.file_data:
+                cv_file_name = saved_cv.file_name
+                cv_file_mime = saved_cv.file_mime
+                cv_file_data = bytes(saved_cv.file_data)
+            elif internship.requires_cv:
+                return Response(
+                    {"error": "A CV / Resume upload is required for this internship."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+    else:
+        saved_cv = CandidateDocuments.objects.filter(applicant=applicant, document_type='cv').first()
+        if saved_cv and saved_cv.file_data:
+            cv_file_name = saved_cv.file_name
+            cv_file_mime = saved_cv.file_mime
+            cv_file_data = bytes(saved_cv.file_data)
 
     coordinator_review = applicant.category_id == 1
     coordinator = None
@@ -859,6 +911,12 @@ def company_applications(request):
     for application in applications:
         applicant = application.applicant
         candidate = applicant.user
+        profile_rec_doc = CandidateDocuments.objects.filter(
+            applicant=applicant, document_type='recommendation_letter'
+        ).first()
+        profile_cv_doc = CandidateDocuments.objects.filter(
+            applicant=applicant, document_type='cv'
+        ).first()
 
         results.append({
             "application_id": application.application_id,
@@ -893,8 +951,10 @@ def company_applications(request):
             "cover_letter": application.cover_letter,
             "recommendation_message_id": application.recommendation_message_id,
             "recommendation_letter_name": application.recommendation_message.attachment_name if application.recommendation_message else None,
-            "has_cv": bool(application.cv_file_data),
-            "cv_file_name": application.cv_file_name,
+            "profile_rec_document_id": profile_rec_doc.document_id if profile_rec_doc else None,
+            "profile_rec_document_name": profile_rec_doc.file_name if profile_rec_doc else None,
+            "has_cv": bool(application.cv_file_data or (profile_cv_doc and profile_cv_doc.file_data)),
+            "cv_file_name": application.cv_file_name or (profile_cv_doc.file_name if profile_cv_doc else None),
             "portfolio_url": application.portfolio_url,
             "preferred_start_date": str(application.preferred_start_date) if application.preferred_start_date else None,
             "availability_duration": application.availability_duration,
@@ -3965,8 +4025,8 @@ def application_cv_download(request, application_id):
         .filter(application_id=application_id)
         .first()
     )
-    if not app or not app.cv_file_data:
-        return Response({"error": "CV file not found."}, status=status.HTTP_404_NOT_FOUND)
+    if not app:
+        return Response({"error": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
 
     allowed = app.applicant.user_id == request.user.user_id
     if not allowed:
@@ -3977,8 +4037,156 @@ def application_cv_download(request, application_id):
     if not allowed:
         return Response({"error": "You are not authorized to download this CV."}, status=status.HTTP_403_FORBIDDEN)
 
-    raw_bytes = bytes(app.cv_file_data)
-    response = HttpResponse(raw_bytes, content_type=app.cv_file_mime or 'application/octet-stream')
-    safe_name = (app.cv_file_name or f"cv_application_{application_id}.pdf").replace('"', '')
+    raw_bytes = bytes(app.cv_file_data) if app.cv_file_data else None
+    mime_type = app.cv_file_mime
+    file_name = app.cv_file_name
+    if not raw_bytes:
+        saved_cv = CandidateDocuments.objects.filter(applicant=app.applicant, document_type='cv').first()
+        if saved_cv and saved_cv.file_data:
+            raw_bytes = bytes(saved_cv.file_data)
+            mime_type = saved_cv.file_mime
+            file_name = saved_cv.file_name
+
+    if not raw_bytes:
+        return Response({"error": "CV file not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    response = HttpResponse(raw_bytes, content_type=mime_type or 'application/octet-stream')
+    safe_name = (file_name or f"cv_application_{application_id}.pdf").replace('"', '')
+    response['Content-Disposition'] = f'attachment; filename="{safe_name}"'
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def candidate_documents_list(request):
+    try:
+        applicant = Applicants.objects.select_related('category').get(user_id=request.user.user_id)
+    except Applicants.DoesNotExist:
+        return Response({"error": "Candidate profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    req = _get_candidate_requirements_status(applicant)
+    cv_doc = req["cv_doc"]
+    rec_doc = req["rec_doc"]
+    chat_letter = req["chat_letter"]
+    return Response({
+        "category_id": applicant.category_id,
+        "is_non_academic_student": applicant.category_id == 4,
+        "has_skills": req["has_skills"],
+        "has_cv": req["has_cv"],
+        "has_recommendation_letter": req["has_recommendation_letter"],
+        "cv_document": (
+            {
+                "document_id": cv_doc.document_id,
+                "file_name": cv_doc.file_name,
+                "uploaded_at": cv_doc.uploaded_at,
+            }
+            if cv_doc
+            else None
+        ),
+        "recommendation_document": (
+            {
+                "document_id": rec_doc.document_id,
+                "file_name": rec_doc.file_name,
+                "uploaded_at": rec_doc.uploaded_at,
+                "source": "upload",
+            }
+            if rec_doc and applicant.category_id != 4
+            else (
+                {
+                    "message_id": chat_letter.message_id,
+                    "file_name": chat_letter.attachment_name or f"recommendation_letter_{chat_letter.message_id}.pdf",
+                    "uploaded_at": chat_letter.created_at,
+                    "source": "coordinator_chat",
+                }
+                if chat_letter
+                else None
+            )
+        ),
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def candidate_document_upload(request):
+    try:
+        applicant = Applicants.objects.get(user_id=request.user.user_id)
+    except Applicants.DoesNotExist:
+        return Response({"error": "Candidate profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    doc_type = (request.data.get("document_type") or "").strip().lower()
+    if doc_type not in ("cv", "recommendation_letter"):
+        return Response(
+            {"error": "document_type must be 'cv' or 'recommendation_letter'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if applicant.category_id == 4 and doc_type == "recommendation_letter":
+        return Response(
+            {"error": "Non-Academic Students must receive their Recommendation Letter from their University Coordinator via Chat."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    uploaded_file = request.FILES.get("file")
+    if not uploaded_file:
+        return Response({"error": "Please select a file to upload."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        file_name, file_mime, file_bytes = _read_validated_upload(uploaded_file)
+    except ValueError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    now = timezone.now()
+    with transaction.atomic():
+        CandidateDocuments.objects.filter(applicant=applicant, document_type=doc_type).delete()
+        doc = CandidateDocuments.objects.create(
+            applicant=applicant,
+            document_type=doc_type,
+            file_name=file_name,
+            file_path=f"db://candidate_documents/{applicant.applicant_id}/{doc_type}",
+            file_mime=file_mime,
+            file_data=file_bytes,
+            uploaded_at=now,
+        )
+
+    return Response({
+        "message": "Document uploaded successfully.",
+        "document_id": doc.document_id,
+        "document_type": doc.document_type,
+        "file_name": doc.file_name,
+        "uploaded_at": doc.uploaded_at,
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def candidate_document_download(request, document_id):
+    doc = (
+        CandidateDocuments.objects.select_related('applicant')
+        .filter(document_id=document_id)
+        .first()
+    )
+    if not doc or not doc.file_data:
+        return Response({"error": "Document not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    allowed = doc.applicant.user_id == request.user.user_id
+    if not allowed:
+        company_admin = OrganizationAdmins.objects.filter(user_id=request.user.user_id).first()
+        if company_admin and Applications.objects.filter(
+            applicant=doc.applicant,
+            internship__organization=company_admin.organization,
+        ).exists():
+            allowed = True
+    if not allowed:
+        coordinator = UniversityCoordinators.objects.filter(user_id=request.user.user_id).first()
+        if coordinator and doc.applicant.university:
+            q_univ = get_coordinator_university_q(coordinator.university_name, field="university")
+            if Applicants.objects.filter(applicant_id=doc.applicant_id).filter(q_univ).exists():
+                allowed = True
+
+    if not allowed:
+        return Response({"error": "You are not authorized to download this document."}, status=status.HTTP_403_FORBIDDEN)
+
+    response = HttpResponse(bytes(doc.file_data), content_type=doc.file_mime or 'application/octet-stream')
+    safe_name = (doc.file_name or f"document_{document_id}.pdf").replace('"', '')
     response['Content-Disposition'] = f'attachment; filename="{safe_name}"'
     return response

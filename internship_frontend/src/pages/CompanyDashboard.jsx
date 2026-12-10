@@ -491,7 +491,7 @@ export default function CompanyDashboard() {
                             </div>
                           )}
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
-                            {app.recommendation_message_id && (
+                            {app.recommendation_message_id ? (
                               <button
                                 type="button"
                                 onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')}
@@ -500,7 +500,16 @@ export default function CompanyDashboard() {
                               >
                                 {t('comp.downloadLetter')}
                               </button>
-                            )}
+                            ) : app.profile_rec_document_id ? (
+                              <button
+                                type="button"
+                                onClick={() => downloadAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')}
+                                className="btn-sm btn-accept"
+                                style={{ fontSize: '11px', padding: '4px 8px' }}
+                              >
+                                {t('comp.downloadLetter')}
+                              </button>
+                            ) : null}
                             {app.has_cv && (
                               <button
                                 type="button"
