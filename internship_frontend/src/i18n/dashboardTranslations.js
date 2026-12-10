@@ -134,6 +134,9 @@ export const dashboardTranslations = {
     'cand.usingSavedCvNote': '✓ Saved profile CV ({name}) will be attached automatically unless you upload a new file.',
     'cand.docStatusUploaded': 'Uploaded: {name}',
     'cand.docStatusMissing': 'Not uploaded yet',
+    'cand.noRecsSimpleDesc': 'Add your skills, CV, and recommendation letter to view AI matches.',
+    'cand.shortUploadCv': 'Upload CV ↗',
+    'cand.shortUploadLetter': 'Upload Recommendation Letter ↗',
 
     // Company Dashboard
     'comp.rejectedTitle': 'Access Denied: Organization Rejected',
@@ -732,6 +735,9 @@ export const dashboardTranslations = {
     'cand.usingSavedCvNote': '✓ አዲስ ፋይል ካልሰቀሉ በቀር የተቀመጠው CV ({name}) በራስ-ሰር ይያያዛል።',
     'cand.docStatusUploaded': 'ተሰቅሏል: {name}',
     'cand.docStatusMissing': 'ገና አልተሰቀለም',
+    'cand.noRecsSimpleDesc': 'የAI ተስማሚነቶችን ለማየት ክህሎቶችዎን፣ CV እና የድጋፍ ደብዳቤዎን ያክሉ።',
+    'cand.shortUploadCv': 'CV ስቀል ↗',
+    'cand.shortUploadLetter': 'የድጋፍ ደብዳቤ ስቀል ↗',
 
     // Company Dashboard
     'comp.rejectedTitle': 'መግባት አይፈቀድም: ኩባንያው ውድቅ ተደርጓል',

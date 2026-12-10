@@ -496,179 +496,163 @@ export default function CandidateDashboard() {
             {loading ? (
               <p className="loading-text">{t('cand.loadingRecs')}</p>
             ) : recommendations.length === 0 ? (
-              <div className="empty-state-box" style={{ textAlign: 'left', maxWidth: '720px', margin: '0 auto' }}>
-                <span className="empty-icon" style={{ display: 'block', textAlign: 'center' }}>📋</span>
-                <h3 style={{ textAlign: 'center' }}>{t('cand.recReqTitle')}</h3>
-                <p style={{ textAlign: 'center', marginBottom: '16px' }}>{t('cand.recReqDesc')}</p>
-
-                {docMsg && <div className="feedback-banner" style={{ marginBottom: '12px' }}>{docMsg}</div>}
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)', flexWrap: 'wrap' }}>
-                    <span style={{ color: !recMeta.needs_skills && currentSkills.length > 0 ? '#6ee7b7' : '#fcd34d', fontSize: '13px', fontWeight: 600 }}>
-                      {!recMeta.needs_skills && currentSkills.length > 0 ? '✓' : '✕'} {t('cand.reqSkillsItem')}
-                    </span>
-                    <button type="button" onClick={() => setActiveTab('skills')} className="btn-sm secondary">
-                      {t('cand.addSkillsBtn')}
+              <div className="empty-state-box">
+                <span className="empty-icon">🔍</span>
+                <h3>{t('cand.noRecsTitle')}</h3>
+                <p>{t('cand.noRecsSimpleDesc')}</p>
+                {docMsg && <div className="feedback-banner" style={{ marginTop: '12px' }}>{docMsg}</div>}
+                <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '16px' }}>
+                  <button onClick={() => setActiveTab('skills')} className="primary-button">
+                    {!recMeta.needs_skills && currentSkills.length > 0 ? '✓ ' : ''}{t('cand.addSkillsBtn')}
+                  </button>
+                  <label
+                    className="primary-button"
+                    style={{
+                      cursor: 'pointer',
+                      opacity: documentsStatus?.has_cv ? 0.85 : 1,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {documentsStatus?.has_cv ? '✓ ' : ''}
+                    {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.shortUploadCv')}
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                      style={{ display: 'none' }}
+                      disabled={Boolean(docUploading)}
+                      onChange={(e) => {
+                        if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
+                      }}
+                    />
+                  </label>
+                  {isNonAcademic ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('chat')
+                        loadChatThreadAndMessages()
+                      }}
+                      className="primary-button"
+                    >
+                      {hasRecommendationLetter ? '✓ ' : ''}{t('cand.goToChatBtn')}
                     </button>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)', flexWrap: 'wrap' }}>
-                    <div>
-                      <span style={{ color: documentsStatus?.has_cv ? '#6ee7b7' : '#fcd34d', fontSize: '13px', fontWeight: 600 }}>
-                        {documentsStatus?.has_cv ? '✓' : '✕'} {t('cand.reqCvItem')}
-                      </span>
-                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>
-                        {documentsStatus?.cv_document
-                          ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
-                          : t('cand.docStatusMissing')}
-                      </div>
-                    </div>
-                    <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '6px 12px' }}>
-                      {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.uploadCvBtn')}
+                  ) : (
+                    <label
+                      className="primary-button"
+                      style={{
+                        cursor: 'pointer',
+                        opacity: documentsStatus?.has_recommendation_letter ? 0.85 : 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      {documentsStatus?.has_recommendation_letter ? '✓ ' : ''}
+                      {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.shortUploadLetter')}
                       <input
                         type="file"
                         accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
                         style={{ display: 'none' }}
                         disabled={Boolean(docUploading)}
                         onChange={(e) => {
-                          if (e.target.files?.[0]) handleDocumentUpload('cv', e.target.files[0])
+                          if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
                         }}
                       />
                     </label>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.2)', flexWrap: 'wrap' }}>
-                    <div>
-                      <span style={{ color: documentsStatus?.has_recommendation_letter ? '#6ee7b7' : '#fcd34d', fontSize: '13px', fontWeight: 600 }}>
-                        {documentsStatus?.has_recommendation_letter ? '✓' : '✕'} {t('cand.reqLetterItem')}
-                      </span>
-                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>
-                        {documentsStatus?.recommendation_document
-                          ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
-                          : isNonAcademic
-                            ? t('cand.reqLetterViaChatNote')
-                            : t('cand.docStatusMissing')}
-                      </div>
-                    </div>
-                    {isNonAcademic ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab('chat')
-                          loadChatThreadAndMessages()
-                        }}
-                        className="btn-sm btn-accept"
-                        style={{ padding: '6px 12px' }}
-                      >
-                        {t('cand.goToChatBtn')}
-                      </button>
-                    ) : (
-                      <label className="btn-sm btn-accept" style={{ cursor: 'pointer', padding: '6px 12px' }}>
-                        {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
-                        <input
-                          type="file"
-                          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                          style={{ display: 'none' }}
-                          disabled={Boolean(docUploading)}
-                          onChange={(e) => {
-                            if (e.target.files?.[0]) handleDocumentUpload('recommendation_letter', e.target.files[0])
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
             ) : (
-              <div className="cards-grid">
-                {recommendations.map((rec) => (
-                  <div key={rec.recommendation_id} className="job-card highlight-card">
-                    <div className="job-card-top">
-                      <div className="match-pill">
-                        {t('cand.matchPct', { pct: Math.round(rec.similarity_score * 100) })}
+              <>
+                <div className="cards-grid">
+                  {recommendations.map((rec) => (
+                    <div key={rec.recommendation_id} className="job-card highlight-card">
+                      <div className="job-card-top">
+                        <div className="match-pill">
+                          {t('cand.matchPct', { pct: Math.round(rec.similarity_score * 100) })}
+                        </div>
+                        <span className="job-type-pill">{t('cand.recommendedBadge')}</span>
                       </div>
-                      <span className="job-type-pill">{t('cand.recommendedBadge')}</span>
+
+                      <h3>{rec.title}</h3>
+                      <p className="job-desc">{t('cand.recCompatDesc')}</p>
+
+                      <div className="skills-tags-wrap">
+                        <small>{t('cand.matchedSkills')}</small>
+                        <div className="skill-pills">
+                          {rec.matched_skills && rec.matched_skills.length > 0 ? (
+                            rec.matched_skills.map((s, idx) => (
+                              <span key={idx} className="skill-pill matched">✓ {s}</span>
+                            ))
+                          ) : (
+                            <span className="skill-pill">{t('cand.generalMatch')}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="job-card-actions">
+                        <button
+                          onClick={() => openApplyModal(rec)}
+                          className="apply-btn"
+                        >
+                          {isNonAcademic && !hasRecommendationLetter ? t('cand.needLetterApplyBtn') : t('cand.applyAiBtn')}
+                        </button>
+                      </div>
                     </div>
+                  ))}
+                </div>
 
-                    <h3>{rec.title}</h3>
-                    <p className="job-desc">{t('cand.recCompatDesc')}</p>
-
-                    <div className="skills-tags-wrap">
-                      <small>{t('cand.matchedSkills')}</small>
-                      <div className="skill-pills">
-                        {rec.matched_skills && rec.matched_skills.length > 0 ? (
-                          rec.matched_skills.map((s, idx) => (
-                            <span key={idx} className="skill-pill matched">✓ {s}</span>
-                          ))
-                        ) : (
-                          <span className="skill-pill">{t('cand.generalMatch')}</span>
+                <div className="sub-section-divider">
+                  <h3>{t('cand.allOppsTitle', { count: allInternships.length })}</h3>
+                </div>
+                <div className="cards-grid">
+                  {allInternships.map((intn) => (
+                    <div key={intn.internship_id} className="job-card">
+                      <div className="job-card-top">
+                        <span className="location-pill">📍 {intn.location || t('cand.remoteHybrid')}</span>
+                        <span className="job-type-pill">{intn.internship_type ? translateStatus(intn.internship_type) : t('cand.internshipTypeDefault')}</span>
+                      </div>
+                      <h3>{intn.title}</h3>
+                      <p className="job-desc">{intn.description}</p>
+                      <p className="job-reqs"><strong>{t('cand.requirements')}</strong> {intn.requirements || t('common.na')}</p>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                        {intn.min_cgpa && (
+                          <span className="job-type-pill" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#7dd3fc' }}>
+                            {t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}
+                          </span>
+                        )}
+                        {isNonAcademic && (
+                          <span
+                            className="job-type-pill"
+                            style={
+                              intn.accepts_non_academic === false
+                                ? { background: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5' }
+                                : { background: 'rgba(16, 185, 129, 0.15)', color: '#6ee7b7' }
+                            }
+                          >
+                            {intn.accepts_non_academic === false ? t('cand.nonAcademicNotAccepted') : t('cand.acceptsNonAcademicTag')}
+                          </span>
                         )}
                       </div>
+                      <div className="job-card-footer">
+                        <small>{t('cand.positionsDeadline', { pos: intn.available_positions, deadline: intn.application_deadline || t('cand.open') })}</small>
+                        <button
+                          onClick={() => openApplyModal(intn)}
+                          className="apply-btn secondary"
+                          disabled={isNonAcademic && intn.accepts_non_academic === false}
+                        >
+                          {isNonAcademic && intn.accepts_non_academic === false
+                            ? t('cand.nonAcademicNotAccepted')
+                            : isNonAcademic && !hasRecommendationLetter
+                              ? t('cand.needLetterApplyBtn')
+                              : t('cand.applyBtn')}
+                        </button>
+                      </div>
                     </div>
-
-                    <div className="job-card-actions">
-                      <button
-                        onClick={() => openApplyModal(rec)}
-                        className="apply-btn"
-                      >
-                        {isNonAcademic && !hasRecommendationLetter ? t('cand.needLetterApplyBtn') : t('cand.applyAiBtn')}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="sub-section-divider">
-              <h3>{t('cand.allOppsTitle', { count: allInternships.length })}</h3>
-            </div>
-            <div className="cards-grid">
-              {allInternships.map((intn) => (
-                <div key={intn.internship_id} className="job-card">
-                  <div className="job-card-top">
-                    <span className="location-pill">📍 {intn.location || t('cand.remoteHybrid')}</span>
-                    <span className="job-type-pill">{intn.internship_type ? translateStatus(intn.internship_type) : t('cand.internshipTypeDefault')}</span>
-                  </div>
-                  <h3>{intn.title}</h3>
-                  <p className="job-desc">{intn.description}</p>
-                  <p className="job-reqs"><strong>{t('cand.requirements')}</strong> {intn.requirements || t('common.na')}</p>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                    {intn.min_cgpa && (
-                      <span className="job-type-pill" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#7dd3fc' }}>
-                        {t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}
-                      </span>
-                    )}
-                    {isNonAcademic && (
-                      <span
-                        className="job-type-pill"
-                        style={
-                          intn.accepts_non_academic === false
-                            ? { background: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5' }
-                            : { background: 'rgba(16, 185, 129, 0.15)', color: '#6ee7b7' }
-                        }
-                      >
-                        {intn.accepts_non_academic === false ? t('cand.nonAcademicNotAccepted') : t('cand.acceptsNonAcademicTag')}
-                      </span>
-                    )}
-                  </div>
-                  <div className="job-card-footer">
-                    <small>{t('cand.positionsDeadline', { pos: intn.available_positions, deadline: intn.application_deadline || t('cand.open') })}</small>
-                    <button
-                      onClick={() => openApplyModal(intn)}
-                      className="apply-btn secondary"
-                      disabled={isNonAcademic && intn.accepts_non_academic === false}
-                    >
-                      {isNonAcademic && intn.accepts_non_academic === false
-                        ? t('cand.nonAcademicNotAccepted')
-                        : isNonAcademic && !hasRecommendationLetter
-                          ? t('cand.needLetterApplyBtn')
-                          : t('cand.applyBtn')}
-                    </button>
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
           </section>
         )}
 
