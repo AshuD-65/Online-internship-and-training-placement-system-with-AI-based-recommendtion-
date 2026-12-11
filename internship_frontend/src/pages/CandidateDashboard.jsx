@@ -8,7 +8,7 @@ import { downloadAuthenticatedFile } from '../utils/downloadFile'
 import RecommendationChatMessages from '../components/RecommendationChatMessages'
 
 export default function CandidateDashboard() {
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const { lang, t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('recommendations')
   const [loading, setLoading] = useState(true)
@@ -17,6 +17,7 @@ export default function CandidateDashboard() {
 
   const [profile, setProfile] = useState(null)
   const [profileForm, setProfileForm] = useState({
+    email: '',
     first_name: '',
     last_name: '',
     phone_number: '',
@@ -227,6 +228,7 @@ export default function CandidateDashboard() {
         const p = profRes.value.data
         setProfile(p)
         setProfileForm({
+          email: p.email || user?.email || '',
           first_name: p.first_name || '',
           last_name: p.last_name || '',
           phone_number: p.phone_number || '',
@@ -291,6 +293,7 @@ export default function CandidateDashboard() {
     setProfileMsg('')
     try {
       const payload = {
+        email: profileForm.email.trim(),
         first_name: profileForm.first_name,
         last_name: profileForm.last_name,
         phone_number: profileForm.phone_number || null,
@@ -302,6 +305,10 @@ export default function CandidateDashboard() {
       const response = await api.patch('/profile/update/', payload)
       setProfileMsg(t('cand.profileUpdated'))
       setProfile((prev) => ({ ...prev, ...response.data }))
+      if (response.data?.email) {
+        setProfileForm((prev) => ({ ...prev, email: response.data.email }))
+        updateUser({ email: response.data.email })
+      }
     } catch (err) {
       const data = err.response?.data
       const firstKey = data && Object.keys(data)[0]
@@ -427,67 +434,133 @@ export default function CandidateDashboard() {
     }
   }
 
+  const formatNavLabel = (str) =>
+    String(str || '')
+      .replace(/^\S+\s+/, '')
+      .replace(/\s*\(\d+\)\s*$/, '')
+
+  const candidateInitials = (
+    `${profile?.first_name?.[0] || ''}${profile?.last_name?.[0] || ''}` ||
+    user?.email?.[0] ||
+    'C'
+  ).toUpperCase()
+
+  const candidateDisplayName = profile?.first_name
+    ? `${profile.first_name} ${profile.last_name || ''}`.trim()
+    : user?.email
+
+  const pendingAppsCount = applications.filter((a) => ['coordinator_pending', 'pending'].includes(a.status)).length
+  const approvedAppsCount = applications.filter((a) => ['coordinator_approved', 'pending', 'under_review', 'shortlisted', 'offered'].includes(a.status)).length
+
+  const navItems = [
+    {
+      id: 'recommendations',
+      icon: '✦',
+      label: formatNavLabel(t('cand.tabRecs', { count: recommendations.length })),
+      badge: recommendations.length,
+    },
+    {
+      id: 'applications',
+      icon: '📋',
+      label: formatNavLabel(t('cand.tabApps', { count: applications.length })),
+      badge: applications.length,
+    },
+    {
+      id: 'skills',
+      icon: '🛠',
+      label: formatNavLabel(t('cand.tabSkills')),
+      badge: currentSkills.length,
+    },
+    ...(canUseCoordinatorChat
+      ? [
+          {
+            id: 'chat',
+            icon: '💬',
+            label: formatNavLabel(t('cand.tabChat')),
+            badge: hasRecommendationLetter ? '✓' : null,
+          },
+        ]
+      : []),
+  ]
+
   return (
-    <div className="dashboard-layout">
+    <div className="dashboard-layout candidate-dash">
       <Navbar />
 
-      <div className="dashboard-content">
-        <header className="dashboard-hero">
-          <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+      <div className="cand-shell">
+        <aside className="cand-sidebar">
+          <div className="cand-sidebar-profile">
+            <div className="cand-avatar">{candidateInitials}</div>
+            <div className="cand-sidebar-identity">
+              <strong>{candidateDisplayName}</strong>
+              <small>
+                {profile?.department
+                  ? translateDepartment(profile.department)
+                  : profile?.university
+                    ? translateUniversity(profile.university)
+                    : t('cand.badge')}
+              </small>
+            </div>
+          </div>
+
+          <nav className="cand-nav" aria-label={t('cand.badge')}>
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`cand-nav-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab(item.id)
+                    if (item.id === 'chat') {
+                      loadChatThreadAndMessages()
+                    }
+                  }}
+                >
+                  <span className="cand-nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="cand-nav-label">{item.label}</span>
+                  {item.badge !== null && item.badge !== undefined && (
+                    <span className="cand-nav-badge">{item.badge}</span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+
+          <div className="cand-sidebar-footer">
+            <Link to="/" className="cand-back-home">
               {t('common.backHome')}
             </Link>
-            <span className="dash-badge">{t('cand.badge')}</span>
-            <h1>{t('cand.welcome', { name: profile?.first_name || user?.email })}</h1>
-            <p className="dash-sub">
-              {profile?.category ? translateRole(profile.category) : t('cand.studentDefault')}
-              {` • ${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
-            </p>
           </div>
+        </aside>
 
-          <div className="dash-stats-grid">
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('cand.statPendingApps')}</span>
-              <strong className="stat-value">{applications.filter((a) => ['coordinator_pending', 'pending'].includes(a.status)).length}</strong>
+        <main className="cand-workspace">
+          <header className="cand-hero-banner">
+            <div className="dash-hero-info">
+              <span className="dash-badge">{t('cand.badge')}</span>
+              <h1>{t('cand.welcome', { name: profile?.first_name || user?.email })}</h1>
+              <p className="dash-sub">
+                {profile?.category ? translateRole(profile.category) : t('cand.studentDefault')}
+                {` • ${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
+              </p>
             </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('cand.statApprovedApps')}</span>
-              <strong className="stat-value">{applications.filter((a) => ['coordinator_approved', 'pending', 'under_review', 'shortlisted', 'offered'].includes(a.status)).length}</strong>
-            </div>
-          </div>
-        </header>
 
-        <div className="dash-tabs">
-          <button
-            className={`dash-tab ${activeTab === 'recommendations' ? 'active' : ''}`}
-            onClick={() => setActiveTab('recommendations')}
-          >
-            {t('cand.tabRecs', { count: recommendations.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'applications' ? 'active' : ''}`}
-            onClick={() => setActiveTab('applications')}
-          >
-            {t('cand.tabApps', { count: applications.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'skills' ? 'active' : ''}`}
-            onClick={() => setActiveTab('skills')}
-          >
-            {t('cand.tabSkills')}
-          </button>
-          {canUseCoordinatorChat && (
-            <button
-              className={`dash-tab ${activeTab === 'chat' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab('chat')
-                loadChatThreadAndMessages()
-              }}
-            >
-              {t('cand.tabChat')} {hasRecommendationLetter ? '✓' : ''}
-            </button>
-          )}
-        </div>
+            <div className="cand-kpi-grid">
+              <div className="cand-kpi-card accent">
+                <span className="stat-label">{formatNavLabel(t('cand.tabRecs', { count: recommendations.length }))}</span>
+                <strong className="stat-value">{recommendations.length}</strong>
+              </div>
+              <div className="cand-kpi-card">
+                <span className="stat-label">{t('cand.statPendingApps')}</span>
+                <strong className="stat-value">{pendingAppsCount}</strong>
+              </div>
+              <div className="cand-kpi-card">
+                <span className="stat-label">{t('cand.statApprovedApps')}</span>
+                <strong className="stat-value">{approvedAppsCount}</strong>
+              </div>
+            </div>
+          </header>
 
         {/* Tab 1: AI Recommendations & Internships */}
         {activeTab === 'recommendations' && (
@@ -706,23 +779,14 @@ export default function CandidateDashboard() {
                 {profileMsg && <div className="feedback-banner">{profileMsg}</div>}
 
                 <form onSubmit={handleProfileUpdate} className="dash-form" style={{ marginTop: 0 }}>
-                  <div className="form-row">
-                    <div className="form-field">
-                      <label>{t('cand.regEmail')}</label>
-                      <input
-                        value={profile?.email || user?.email || ''}
-                        disabled
-                        style={{ opacity: 0.7, cursor: 'not-allowed', background: '#141110' }}
-                      />
-                    </div>
-                    <div className="form-field">
-                      <label>{t('cand.regCategory')}</label>
-                      <input
-                        value={profile?.category ? translateRole(profile.category) : translateRole('Candidate')}
-                        disabled
-                        style={{ opacity: 0.7, cursor: 'not-allowed', background: '#141110' }}
-                      />
-                    </div>
+                  <div className="form-field">
+                    <label>{t('cand.regEmail')}</label>
+                    <input
+                      type="email"
+                      value={profileForm.email}
+                      onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                      required
+                    />
                   </div>
 
                   <div className="form-row">
@@ -1138,6 +1202,7 @@ export default function CandidateDashboard() {
             </div>
           </section>
         )}
+        </main>
       </div>
 
       {selectedInternship && (

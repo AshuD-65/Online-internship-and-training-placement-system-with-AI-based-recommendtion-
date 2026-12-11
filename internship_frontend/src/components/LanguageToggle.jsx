@@ -53,30 +53,19 @@ function EthiopiaFlagIcon() {
 }
 
 export default function LanguageToggle() {
-  const { lang, setLang } = useLanguage()
+  const { lang, toggleLang, t } = useLanguage()
+  const isAmharic = lang === 'am'
 
   return (
-    <div className="lang-toggle-group" role="group" aria-label="Language toggle">
-      <button
-        type="button"
-        className={`lang-toggle-btn ${lang === 'en' ? 'active' : ''}`}
-        onClick={() => setLang('en')}
-        aria-pressed={lang === 'en'}
-        title="Switch language to English (EN)"
-      >
-        <UkFlagIcon />
-        <span>EN</span>
-      </button>
-      <button
-        type="button"
-        className={`lang-toggle-btn ${lang === 'am' ? 'active' : ''}`}
-        onClick={() => setLang('am')}
-        aria-pressed={lang === 'am'}
-        title="ቋንቋውን ወደ አማርኛ ቀይር (AM)"
-      >
-        <EthiopiaFlagIcon />
-        <span>AM</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="lang-toggle-btn"
+      onClick={toggleLang}
+      title={t('lang.toggleTitle')}
+      aria-label={t('lang.toggleTitle')}
+    >
+      {isAmharic ? <UkFlagIcon /> : <EthiopiaFlagIcon />}
+      <span>{isAmharic ? 'EN' : 'AM'}</span>
+    </button>
   )
 }

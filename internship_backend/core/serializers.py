@@ -161,8 +161,12 @@ class CandidateLoginSerializer(serializers.Serializer):
 
 
 class CandidateProfileUpdateSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=150, required=False)
     first_name = serializers.CharField(max_length=100, required=False)
     last_name = serializers.CharField(max_length=100, required=False)
+
+    def validate_email(self, value):
+        return value.strip().lower()
     phone_number = serializers.CharField(
         max_length=20,
         required=False,

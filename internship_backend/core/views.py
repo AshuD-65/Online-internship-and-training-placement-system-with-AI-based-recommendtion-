@@ -427,6 +427,12 @@ def update_candidate_profile(request):
         return Response({'phone_number': ['This phone number is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
 
     user_fields = []
+    if 'email' in data:
+        new_email = data['email'].strip().lower()
+        if Users.objects.filter(email__iexact=new_email).exclude(user_id=user.user_id).exists():
+            return Response({'email': ['An account with this email already exists.']}, status=status.HTTP_400_BAD_REQUEST)
+        user.email = new_email
+        user_fields.append('email')
     for field in ['first_name', 'last_name']:
         if field in data:
             setattr(user, field, data[field].strip())

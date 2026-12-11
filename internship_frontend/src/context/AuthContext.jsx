@@ -65,6 +65,15 @@ export function AuthProvider({ children }) {
     window.location.href = '/'
   }
 
+  const updateUser = (updates) => {
+    setUser((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...updates }
+      localStorage.setItem('user_info', JSON.stringify(next))
+      return next
+    })
+  }
+
   const getDashboardPath = (role) => {
     switch (role) {
       case 'Candidate':
@@ -89,6 +98,7 @@ export function AuthProvider({ children }) {
         loading,
         login,
         logout,
+        updateUser,
         getDashboardPath,
         isAuthenticated: !!user,
       }}
