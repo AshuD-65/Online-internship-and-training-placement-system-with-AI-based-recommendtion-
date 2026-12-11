@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import Navbar from '../components/Navbar'
+import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -9,7 +8,7 @@ import RecommendationChatMessages from '../components/RecommendationChatMessages
 
 export default function CandidateDashboard() {
   const { user, updateUser } = useAuth()
-  const { lang, t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
+  const { lang, t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('recommendations')
   const [loading, setLoading] = useState(true)
 
@@ -27,6 +26,9 @@ export default function CandidateDashboard() {
     graduation_year: '',
   })
   const [profileMsg, setProfileMsg] = useState('')
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoMsg, setPhotoMsg] = useState('')
+  const [showChat, setShowChat] = useState(false)
 
   const [currentSkills, setCurrentSkills] = useState([])
   const [skillInput, setSkillInput] = useState('')
@@ -88,12 +90,12 @@ export default function CandidateDashboard() {
   }, [canUseCoordinatorChat])
 
   useEffect(() => {
-    if (!canUseCoordinatorChat || activeTab !== 'chat' || !chatThread?.thread_id) return undefined
+    if (!canUseCoordinatorChat || !showChat || !chatThread?.thread_id) return undefined
     const timer = setInterval(() => {
       loadChatMessages(chatThread.thread_id, true)
     }, 6000)
     return () => clearInterval(timer)
-  }, [canUseCoordinatorChat, activeTab, chatThread?.thread_id])
+  }, [canUseCoordinatorChat, showChat, chatThread?.thread_id])
 
   const loadChatMessages = async (threadId, silent = false) => {
     if (!threadId) return
@@ -288,6 +290,37 @@ export default function CandidateDashboard() {
     }
   }
 
+  const handleProfilePictureUpload = async (file) => {
+    if (!file) return
+    setPhotoUploading(true)
+    setPhotoMsg('')
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await api.post('/profile/picture/', formData)
+      setProfile((prev) => ({ ...prev, profile_picture: res.data?.profile_picture || null }))
+      setPhotoMsg(t('cand.photoUpdated'))
+    } catch (err) {
+      setPhotoMsg(t('cand.photoFailed', { detail: err.response?.data?.error || err.message }))
+    } finally {
+      setPhotoUploading(false)
+    }
+  }
+
+  const handleProfilePictureRemove = async () => {
+    setPhotoUploading(true)
+    setPhotoMsg('')
+    try {
+      await api.delete('/profile/picture/')
+      setProfile((prev) => ({ ...prev, profile_picture: null }))
+      setPhotoMsg(t('cand.photoRemoved'))
+    } catch (err) {
+      setPhotoMsg(t('cand.photoFailed', { detail: err.response?.data?.error || err.message }))
+    } finally {
+      setPhotoUploading(false)
+    }
+  }
+
   const handleProfileUpdate = async (e) => {
     e.preventDefault()
     setProfileMsg('')
@@ -434,11 +467,6 @@ export default function CandidateDashboard() {
     }
   }
 
-  const formatNavLabel = (str) =>
-    String(str || '')
-      .replace(/^\S+\s+/, '')
-      .replace(/\s*\(\d+\)\s*$/, '')
-
   const candidateInitials = (
     `${profile?.first_name?.[0] || ''}${profile?.last_name?.[0] || ''}` ||
     user?.email?.[0] ||
@@ -468,101 +496,152 @@ export default function CandidateDashboard() {
     {
       id: 'skills',
       icon: '🛠',
-      label: formatNavLabel(t('cand.tabSkills')),
+      label: formatNavLabel(t('cand.tabSkillsOnly')),
       badge: currentSkills.length,
     },
-    ...(canUseCoordinatorChat
-      ? [
-          {
-            id: 'chat',
-            icon: '💬',
-            label: formatNavLabel(t('cand.tabChat')),
-            badge: hasRecommendationLetter ? '✓' : null,
-          },
-        ]
-      : []),
+    {
+      id: 'profile',
+      icon: '👤',
+      label: formatNavLabel(t('cand.tabProfileOnly')),
+    },
   ]
 
+  const chatToggleBtn = canUseCoordinatorChat ? (
+    <button
+      type="button"
+      className={`chat-toggle-btn ${showChat ? 'active' : ''}`}
+      onClick={() => {
+        const next = !showChat
+        setShowChat(next)
+        if (next) loadChatThreadAndMessages()
+      }}
+    >
+      <span className="chat-toggle-dot" aria-hidden="true" />
+      <span>{showChat ? t('cand.chatToggleClose') : t('cand.chatToggleOpen')}</span>
+    </button>
+  ) : null
+
   return (
-    <div className="dashboard-layout candidate-dash">
-      <Navbar />
+    <>
+      <DashboardShell
+        avatarSrc={profile?.profile_picture || null}
+        avatarInitials={candidateInitials}
+        sidebarName={candidateDisplayName}
+        sidebarSub={
+          profile?.department
+            ? translateDepartment(profile.department)
+            : profile?.university
+              ? translateUniversity(profile.university)
+              : t('cand.badge')
+        }
+        navItems={navItems}
+        activeTab={showChat ? '' : activeTab}
+        onTabChange={(id) => {
+          setShowChat(false)
+          setActiveTab(id)
+        }}
+        heroBadge={t('cand.badge')}
+        heroTitle={t('cand.welcome', { name: profile?.first_name || user?.email })}
+        heroSub={`${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
+        heroActions={chatToggleBtn}
+        kpis={[
+          { label: formatNavLabel(t('cand.tabRecs', { count: recommendations.length })), value: recommendations.length, accent: true },
+          { label: t('cand.statPendingApps'), value: pendingAppsCount },
+          { label: t('cand.statApprovedApps'), value: approvedAppsCount },
+        ]}
+      >
 
-      <div className="cand-shell">
-        <aside className="cand-sidebar">
-          <div className="cand-sidebar-profile">
-            <div className="cand-avatar">{candidateInitials}</div>
-            <div className="cand-sidebar-identity">
-              <strong>{candidateDisplayName}</strong>
-              <small>
-                {profile?.department
-                  ? translateDepartment(profile.department)
-                  : profile?.university
-                    ? translateUniversity(profile.university)
-                    : t('cand.badge')}
-              </small>
-            </div>
-          </div>
-
-          <nav className="cand-nav" aria-label={t('cand.badge')}>
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`cand-nav-btn ${isActive ? 'active' : ''}`}
-                  onClick={() => {
-                    setActiveTab(item.id)
-                    if (item.id === 'chat') {
-                      loadChatThreadAndMessages()
-                    }
-                  }}
-                >
-                  <span className="cand-nav-icon" aria-hidden="true">{item.icon}</span>
-                  <span className="cand-nav-label">{item.label}</span>
-                  {item.badge !== null && item.badge !== undefined && (
-                    <span className="cand-nav-badge">{item.badge}</span>
-                  )}
+        {/* Simple Coordinator Chat Page (Toggled) */}
+        {canUseCoordinatorChat && showChat ? (
+          <section className="dash-section">
+            <div className="section-header-row">
+              <div>
+                <h2>{t('cand.chatTitle')}</h2>
+                <p className="section-desc">{t('cand.chatDesc')}</p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={loadChatThreadAndMessages} className="refresh-btn">
+                  {t('cand.refreshMatches')}
                 </button>
-              )
-            })}
-          </nav>
-
-          <div className="cand-sidebar-footer">
-            <Link to="/" className="cand-back-home">
-              {t('common.backHome')}
-            </Link>
-          </div>
-        </aside>
-
-        <main className="cand-workspace">
-          <header className="cand-hero-banner">
-            <div className="dash-hero-info">
-              <span className="dash-badge">{t('cand.badge')}</span>
-              <h1>{t('cand.welcome', { name: profile?.first_name || user?.email })}</h1>
-              <p className="dash-sub">
-                {profile?.category ? translateRole(profile.category) : t('cand.studentDefault')}
-                {` • ${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
-              </p>
-            </div>
-
-            <div className="cand-kpi-grid">
-              <div className="cand-kpi-card accent">
-                <span className="stat-label">{formatNavLabel(t('cand.tabRecs', { count: recommendations.length }))}</span>
-                <strong className="stat-value">{recommendations.length}</strong>
-              </div>
-              <div className="cand-kpi-card">
-                <span className="stat-label">{t('cand.statPendingApps')}</span>
-                <strong className="stat-value">{pendingAppsCount}</strong>
-              </div>
-              <div className="cand-kpi-card">
-                <span className="stat-label">{t('cand.statApprovedApps')}</span>
-                <strong className="stat-value">{approvedAppsCount}</strong>
+                <button type="button" onClick={() => setShowChat(false)} className="refresh-btn">
+                  {t('cand.chatToggleClose')}
+                </button>
               </div>
             </div>
-          </header>
 
-        {/* Tab 1: AI Recommendations & Internships */}
+            <div className="dash-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingBottom: '12px', marginBottom: '14px', borderBottom: '1px solid #3A302B' }}>
+                <div>
+                  <strong style={{ color: hasRecommendationLetter ? '#86EFAC' : '#FFB877', fontSize: '14px' }}>
+                    {hasRecommendationLetter ? `✓ ${t('cand.letterStatusReceived')}` : `⏳ ${t('cand.letterStatusPending')}`}
+                  </strong>
+                  <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#f4efea' }}>
+                    {chatThread?.coordinator
+                      ? t('cand.coordAssigned', {
+                          name: chatThread.coordinator.name,
+                          uni: translateUniversity(chatThread.coordinator.university_name),
+                        })
+                      : t('cand.coordNotRegistered', {
+                          uni: translateUniversity(profile?.university || chatThread?.university_name || ''),
+                        })}
+                  </p>
+                </div>
+                {recommendationLetters.length > 0 && (
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {recommendationLetters.map((ltr) => (
+                      <button
+                        key={ltr.message_id}
+                        type="button"
+                        onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${ltr.message_id}/download/`, ltr.file_name)}
+                        className="btn-sm btn-accept"
+                        style={{ padding: '7px 12px' }}
+                      >
+                        📜 {t('cand.downloadFile', { name: ltr.file_name })}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {chatError && <div className="feedback-banner">{chatError}</div>}
+              <RecommendationChatMessages
+                messages={chatMessages}
+                loading={chatLoading}
+                emptyText={t('cand.chatEmpty')}
+                lang={lang}
+                t={t}
+                onDownload={(msg) =>
+                  downloadAuthenticatedFile(`/recommendation-chat/attachments/${msg.message_id}/download/`, msg.attachment_name)
+                }
+                onEditMessage={handleEditChatMessage}
+                onDeleteMessage={handleDeleteChatMessage}
+                maxHeight="360px"
+              />
+
+              <form onSubmit={handleSendChatMessage} className="dash-form">
+                <textarea
+                  rows={2}
+                  placeholder={t('cand.chatPlaceholder')}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '8px' }}>
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                    onChange={(e) => setChatFile(e.target.files?.[0] || null)}
+                  />
+                  <button type="submit" className="primary-button" disabled={chatSending}>
+                    {chatSending ? t('cand.chatSending') : t('cand.chatSendBtn')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        ) : (
+        <>
+
+        {/* Tab 1: Opportunity Matches */}
         {activeTab === 'recommendations' && (
           <section className="dash-section">
             <div className="section-header-row">
@@ -586,82 +665,47 @@ export default function CandidateDashboard() {
                   className="primary-button"
                   style={{ marginTop: '16px' }}
                 >
-                  {t('cand.goToSkillsProfile')}
+                  {t('cand.goToSkillsBtn')}
                 </button>
               </div>
             ) : (
-              <>
-                <div className="cards-grid">
-                  {recommendations.map((rec) => (
-                    <div key={rec.recommendation_id} className="job-card highlight-card">
-                      <div className="job-card-top">
-                        <div className="match-pill">
-                          {t('cand.matchPct', { pct: Math.round(rec.similarity_score * 100) })}
-                        </div>
-                        <span className="job-type-pill">{t('cand.recommendedBadge')}</span>
+              <div className="cards-grid">
+                {recommendations.map((rec) => (
+                  <div key={rec.recommendation_id} className="job-card highlight-card">
+                    <div className="job-card-top">
+                      <div className="match-pill">
+                        {t('cand.matchedBadge')}
                       </div>
-
-                      <h3>{rec.title}</h3>
-                      <p className="job-desc">{t('cand.recCompatDesc')}</p>
-
-                      <div className="skills-tags-wrap">
-                        <small>{t('cand.matchedSkills')}</small>
-                        <div className="skill-pills">
-                          {rec.matched_skills && rec.matched_skills.length > 0 ? (
-                            rec.matched_skills.map((s, idx) => (
-                              <span key={idx} className="skill-pill matched">✓ {s}</span>
-                            ))
-                          ) : (
-                            <span className="skill-pill">{t('cand.generalMatch')}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="job-card-actions">
-                        <button
-                          onClick={() => openApplyModal(rec)}
-                          className="apply-btn"
-                        >
-                          {t('cand.applyAiBtn')}
-                        </button>
-                      </div>
+                      <span className="job-type-pill">{t('cand.recommendedBadge')}</span>
                     </div>
-                  ))}
-                </div>
 
-                <div className="sub-section-divider">
-                  <h3>{t('cand.allOppsTitle', { count: allInternships.length })}</h3>
-                </div>
-                <div className="cards-grid">
-                  {allInternships.map((intn) => (
-                    <div key={intn.internship_id} className="job-card">
-                      <div className="job-card-top">
-                        <span className="location-pill">📍 {intn.location || t('cand.remoteHybrid')}</span>
-                        <span className="job-type-pill">{intn.internship_type ? translateStatus(intn.internship_type) : t('cand.internshipTypeDefault')}</span>
-                      </div>
-                      <h3>{intn.title}</h3>
-                      <p className="job-desc">{intn.description}</p>
-                      <p className="job-reqs"><strong>{t('cand.requirements')}</strong> {intn.requirements || t('common.na')}</p>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                        {intn.min_cgpa && (
-                          <span className="job-type-pill" style={{ background: '#3A2411', color: '#FFB877' }}>
-                            {t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}
-                          </span>
+                    <h3>{rec.title}</h3>
+                    <p className="job-desc">{t('cand.recCompatDesc')}</p>
+
+                    <div className="skills-tags-wrap">
+                      <small>{t('cand.matchedSkills')}</small>
+                      <div className="skill-pills">
+                        {rec.matched_skills && rec.matched_skills.length > 0 ? (
+                          rec.matched_skills.map((s, idx) => (
+                            <span key={idx} className="skill-pill matched">✓ {s}</span>
+                          ))
+                        ) : (
+                          <span className="skill-pill">{t('cand.generalMatch')}</span>
                         )}
                       </div>
-                      <div className="job-card-footer">
-                        <small>{t('cand.positionsDeadline', { pos: intn.available_positions, deadline: intn.application_deadline || t('cand.open') })}</small>
-                        <button
-                          onClick={() => openApplyModal(intn)}
-                          className="apply-btn secondary"
-                        >
-                          {t('cand.applyBtn')}
-                        </button>
-                      </div>
                     </div>
-                  ))}
-                </div>
-              </>
+
+                    <div className="job-card-actions">
+                      <button
+                        onClick={() => openApplyModal(rec)}
+                        className="apply-btn"
+                      >
+                        {t('cand.applyAiBtn')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         )}
@@ -761,10 +805,73 @@ export default function CandidateDashboard() {
           </section>
         )}
 
-        {/* Tab 3: Skills & Profile */}
-        {activeTab === 'skills' && (
+        {/* Tab 3: Profile (Dedicated Modern Profile & Photo UI) */}
+        {activeTab === 'profile' && (
           <section className="dash-section">
-            <div className="dash-two-col" style={{ alignItems: 'start' }}>
+            <div className="profile-view-grid">
+              <div className="profile-photo-card">
+                <div className="profile-photo-frame">
+                  {profile?.profile_picture ? (
+                    <img src={profile.profile_picture} alt={candidateDisplayName} />
+                  ) : (
+                    <span>{candidateInitials}</span>
+                  )}
+                </div>
+
+                <div className="profile-photo-meta">
+                  <h3>{candidateDisplayName}</h3>
+                  <p>{profile?.email || user?.email}</p>
+                </div>
+
+                <small style={{ color: '#e2d8d1', fontSize: '11.5px' }}>
+                  {t('cand.profilePictureHint')}
+                </small>
+
+                {photoMsg && <div className="feedback-banner" style={{ width: '100%', marginBottom: 0 }}>{photoMsg}</div>}
+
+                <div className="profile-photo-actions">
+                  <label className="doc-upload-btn">
+                    {photoUploading
+                      ? t('cand.uploadingPhoto')
+                      : profile?.profile_picture
+                        ? t('cand.changePhotoBtn')
+                        : t('cand.uploadPhotoBtn')}
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,.gif"
+                      style={{ display: 'none' }}
+                      disabled={photoUploading}
+                      onChange={(e) => {
+                        if (e.target.files?.[0]) handleProfilePictureUpload(e.target.files[0])
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+
+                  {profile?.profile_picture && (
+                    <button
+                      type="button"
+                      className="btn-sm btn-reject"
+                      disabled={photoUploading}
+                      onClick={handleProfilePictureRemove}
+                    >
+                      {t('cand.removePhotoBtn')}
+                    </button>
+                  )}
+                </div>
+
+                <div className="profile-meta-pills">
+                  <div className="profile-meta-pill">
+                    <small>{t('cand.cgpa')}</small>
+                    <strong>{profile?.cgpa || t('common.na')}</strong>
+                  </div>
+                  <div className="profile-meta-pill">
+                    <small>{t('cand.gradYear')}</small>
+                    <strong>{profile?.graduation_year || t('common.na')}</strong>
+                  </div>
+                </div>
+              </div>
+
               <div className="dash-card">
                 <div className="dash-card-head">
                   <div className="dash-card-title-row">
@@ -865,8 +972,14 @@ export default function CandidateDashboard() {
                   </button>
                 </form>
               </div>
+            </div>
+          </section>
+        )}
 
-              <div className="dash-right-stack">
+        {/* Tab 4: Skills & Required Documents */}
+        {activeTab === 'skills' && (
+          <section className="dash-section">
+            <div className="dash-two-col" style={{ alignItems: 'start' }}>
                 <div className="dash-card">
                   <div className="dash-card-head">
                     <div className="dash-card-title-row">
@@ -1078,7 +1191,7 @@ export default function CandidateDashboard() {
                           <button
                             type="button"
                             onClick={() => {
-                              setActiveTab('chat')
+                              setShowChat(true)
                               loadChatThreadAndMessages()
                             }}
                             className="btn-sm secondary"
@@ -1099,111 +1212,12 @@ export default function CandidateDashboard() {
                     </div>
                   </div>
                 </div>
-              </div>
             </div>
           </section>
         )}
-        {/* Tab 4: Coordinator Chat for University Student Recommendation Letter */}
-        {canUseCoordinatorChat && activeTab === 'chat' && (
-          <section className="dash-section">
-            <div className="section-header-row">
-              <div>
-                <h2>{t('cand.chatTitle')}</h2>
-                <p className="section-desc">{t('cand.chatDesc')}</p>
-              </div>
-              <button onClick={loadChatThreadAndMessages} className="refresh-btn">
-                {t('cand.refreshMatches')}
-              </button>
-            </div>
-
-            <div
-              className="dash-card"
-              style={{
-                marginBottom: '18px',
-                borderColor: hasRecommendationLetter ? 'rgba(134, 239, 172, 0.45)' : 'rgba(245, 158, 11, 0.45)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                <div>
-                  <strong style={{ color: hasRecommendationLetter ? '#86EFAC' : '#FFB877', fontSize: '15px' }}>
-                    {hasRecommendationLetter ? `✓ ${t('cand.letterStatusReceived')}` : `⏳ ${t('cand.letterStatusPending')}`}
-                  </strong>
-                  <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#ffffff' }}>
-                    {hasRecommendationLetter ? t('cand.letterReceivedHint') : t('cand.letterPendingHint')}
-                  </p>
-                  <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#ffffff' }}>
-                    {chatThread?.coordinator
-                      ? t('cand.coordAssigned', {
-                          name: chatThread.coordinator.name,
-                          uni: translateUniversity(chatThread.coordinator.university_name),
-                        })
-                      : t('cand.coordNotRegistered', {
-                          uni: translateUniversity(profile?.university || chatThread?.university_name || ''),
-                        })}
-                  </p>
-                </div>
-                {recommendationLetters.length > 0 && (
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {recommendationLetters.map((ltr) => (
-                      <button
-                        key={ltr.message_id}
-                        type="button"
-                        onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${ltr.message_id}/download/`, ltr.file_name)}
-                        className="btn-sm btn-accept"
-                        style={{ padding: '8px 12px' }}
-                      >
-                        📜 {t('cand.downloadFile', { name: ltr.file_name })}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="dash-card">
-              {chatError && <div className="feedback-banner">{chatError}</div>}
-              <RecommendationChatMessages
-                messages={chatMessages}
-                loading={chatLoading}
-                emptyText={t('cand.chatEmpty')}
-                lang={lang}
-                t={t}
-                onDownload={(msg) =>
-                  downloadAuthenticatedFile(`/recommendation-chat/attachments/${msg.message_id}/download/`, msg.attachment_name)
-                }
-                onEditMessage={handleEditChatMessage}
-                onDeleteMessage={handleDeleteChatMessage}
-                maxHeight="380px"
-              />
-
-              <form onSubmit={handleSendChatMessage} className="dash-form">
-                <textarea
-                  rows={3}
-                  placeholder={t('cand.chatPlaceholder')}
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
-                  <div>
-                    <label style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>
-                      {t('cand.attachOptional')}
-                    </label>
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                      onChange={(e) => setChatFile(e.target.files?.[0] || null)}
-                    />
-                  </div>
-                  <button type="submit" className="primary-button" disabled={chatSending}>
-                    {chatSending ? t('cand.chatSending') : t('cand.chatSendBtn')}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </section>
+        </>
         )}
-        </main>
-      </div>
+      </DashboardShell>
 
       {selectedInternship && (
         <div className="modal-backdrop">
@@ -1242,7 +1256,7 @@ export default function CandidateDashboard() {
                     type="button"
                     onClick={() => {
                       setSelectedInternship(null)
-                      setActiveTab('chat')
+                      setShowChat(true)
                       loadChatThreadAndMessages()
                     }}
                     style={{ background: 'none', border: 'none', color: '#FFB877', fontSize: '12px', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
@@ -1414,6 +1428,6 @@ export default function CandidateDashboard() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

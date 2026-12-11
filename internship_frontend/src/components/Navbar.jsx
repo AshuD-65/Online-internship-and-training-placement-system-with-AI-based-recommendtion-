@@ -5,9 +5,9 @@ import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from './LanguageToggle'
 import api from '../api/client'
 
-export default function Navbar({ languageOnly = false }) {
+export default function Navbar({ languageOnly = false, fullWidth = false }) {
   const { user, logout, getDashboardPath } = useAuth()
-  const { lang, t, translateRole } = useLanguage()
+  const { lang, t } = useLanguage()
   const [notifications, setNotifications] = useState([])
   const [showNotifications, setShowNotifications] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -45,7 +45,7 @@ export default function Navbar({ languageOnly = false }) {
   }
 
   return (
-    <nav className="navbar">
+    <nav className={`navbar ${fullWidth ? 'navbar-full' : ''}`}>
       <Link to={user ? getDashboardPath(user.role) : '/'} className="brand">
         <span className="brand-mark">i</span>
         <span>{t('brand.intern')}</span>
@@ -57,14 +57,6 @@ export default function Navbar({ languageOnly = false }) {
 
         {!languageOnly && user && (
           <>
-            <Link to="/" className="nav-link" style={{ color: '#ffffff' }}>
-              {t('nav.home')}
-            </Link>
-            <Link to={getDashboardPath(user.role)} className="nav-current">
-              {t('nav.dashboard')}
-            </Link>
-            <div className="nav-role-badge">{translateRole(user.role)}</div>
-
             {/* Notification Bell */}
             <div className="notif-wrapper">
               <button

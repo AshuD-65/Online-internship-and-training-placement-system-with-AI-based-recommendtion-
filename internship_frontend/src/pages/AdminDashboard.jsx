@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import Navbar from '../components/Navbar'
+import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -194,70 +194,87 @@ export default function AdminDashboard() {
     return roleMatch && searchMatch
   })
 
+  const adminNavItems = [
+    {
+      id: 'organizations',
+      icon: '🏢',
+      label: formatNavLabel(t('adm.tabOrgs', { count: organizations.length })),
+      badge: organizations.length,
+    },
+    {
+      id: 'coordinators',
+      icon: '🏛️',
+      label: formatNavLabel(t('adm.tabCoords', { count: coordinators.length })),
+      badge: coordinators.length,
+    },
+    {
+      id: 'users',
+      icon: '👥',
+      label: formatNavLabel(t('adm.tabUsers', { count: users.length })),
+      badge: users.length,
+    },
+    {
+      id: 'skills',
+      icon: '🛠',
+      label: formatNavLabel(t('adm.tabSkills', { count: skills.length })),
+      badge: skills.length,
+    },
+    {
+      id: 'logs',
+      icon: '📜',
+      label: formatNavLabel(t('adm.tabLogs', { count: auditLogs.length })),
+      badge: auditLogs.length,
+    },
+  ]
+
   return (
-    <div className="dashboard-layout">
-      <Navbar />
-
-      <div className="dashboard-content">
-        <header className="dashboard-hero">
-          <div className="dash-hero-info">
-            <span className="dash-badge">{t('adm.badge')}</span>
-            <h1>{t('adm.title')}</h1>
-            <p className="dash-sub">{t('adm.subtitle')}</p>
-
-            <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="action-btn"
-                style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
-                onClick={() => setShowOrgModal(true)}
-              >
-                {t('adm.provisionBtn')}
-              </button>
-              <button
-                type="button"
-                className="action-btn"
-                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
-                onClick={() => setShowSkillModal(true)}
-              >
-                {t('adm.addSkillBtn')}
-              </button>
-              <button
-                type="button"
-                className="action-btn"
-                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
-                onClick={() => setShowBroadcastModal(true)}
-              >
-                {t('adm.broadcastBtn')}
-              </button>
-            </div>
-          </div>
-
-          <div className="dash-stats-grid">
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adm.statPending')}</span>
-              <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' }}>
-                {pendingOrgs}
-              </strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adm.statCoords')}</span>
-              <strong className="stat-value">{coordinators.length}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adm.statUsers')}</span>
-              <strong className="stat-value">{users.length}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adm.statSkills')}</span>
-              <strong className="stat-value">{skills.length}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adm.statLogs')}</span>
-              <strong className="stat-value">{auditLogs.length}</strong>
-            </div>
-          </div>
-        </header>
+    <>
+      <DashboardShell
+        avatarInitials="PA"
+        sidebarName={t('adm.title')}
+        sidebarSub={t('adm.badge')}
+        navItems={adminNavItems}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        heroBadge={t('adm.badge')}
+        heroTitle={t('adm.title')}
+        heroSub={t('adm.subtitle')}
+        heroActions={
+          <>
+            <button
+              type="button"
+              className="action-btn"
+              style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
+              onClick={() => setShowOrgModal(true)}
+            >
+              {t('adm.provisionBtn')}
+            </button>
+            <button
+              type="button"
+              className="action-btn"
+              style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
+              onClick={() => setShowSkillModal(true)}
+            >
+              {t('adm.addSkillBtn')}
+            </button>
+            <button
+              type="button"
+              className="action-btn"
+              style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
+              onClick={() => setShowBroadcastModal(true)}
+            >
+              {t('adm.broadcastBtn')}
+            </button>
+          </>
+        }
+        kpis={[
+          { label: t('adm.statPending'), value: pendingOrgs, accent: true, valueColor: pendingOrgs > 0 ? '#F28C28' : '#FFB877' },
+          { label: t('adm.statCoords'), value: coordinators.length },
+          { label: t('adm.statUsers'), value: users.length },
+          { label: t('adm.statSkills'), value: skills.length },
+          { label: t('adm.statLogs'), value: auditLogs.length },
+        ]}
+      >
 
         {feedback.message && (
           <div
@@ -275,39 +292,6 @@ export default function AdminDashboard() {
             {feedback.message}
           </div>
         )}
-
-        <div className="dash-tabs">
-          <button
-            className={`dash-tab ${activeTab === 'organizations' ? 'active' : ''}`}
-            onClick={() => setActiveTab('organizations')}
-          >
-            {t('adm.tabOrgs', { count: organizations.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'coordinators' ? 'active' : ''}`}
-            onClick={() => setActiveTab('coordinators')}
-          >
-            {t('adm.tabCoords', { count: coordinators.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'users' ? 'active' : ''}`}
-            onClick={() => setActiveTab('users')}
-          >
-            {t('adm.tabUsers', { count: users.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'skills' ? 'active' : ''}`}
-            onClick={() => setActiveTab('skills')}
-          >
-            {t('adm.tabSkills', { count: skills.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'logs' ? 'active' : ''}`}
-            onClick={() => setActiveTab('logs')}
-          >
-            {t('adm.tabLogs', { count: auditLogs.length })}
-          </button>
-        </div>
 
         {/* Tab 1: Organizations */}
         {activeTab === 'organizations' && (
@@ -673,7 +657,7 @@ export default function AdminDashboard() {
             )}
           </section>
         )}
-      </div>
+      </DashboardShell>
 
       {showOrgModal && (
         <div className="modal-backdrop">
@@ -963,6 +947,6 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

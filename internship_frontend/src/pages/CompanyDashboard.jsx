@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import FreeDateInput from '../components/FreeDateInput'
 import { useLanguage } from '../context/LanguageContext'
@@ -301,63 +302,54 @@ export default function CompanyDashboard() {
     )
   }
 
+  const companyPendingCount = applications.filter((a) => ['pending', 'coordinator_approved', 'under_review'].includes(a.status)).length
+  const companyApprovedCount = applications.filter((a) => ['shortlisted', 'offered'].includes(a.status)).length
+
+  const navItems = [
+    {
+      id: 'internships',
+      icon: '🏢',
+      label: formatNavLabel(t('comp.tabInternships', { count: internships.length })),
+      badge: internships.length,
+    },
+    {
+      id: 'applications',
+      icon: '👥',
+      label: formatNavLabel(t('comp.tabApplications', { count: applications.length })),
+      badge: applications.length,
+    },
+    {
+      id: 'placements',
+      icon: '🎓',
+      label: formatNavLabel(t('comp.tabPlacements', { count: placements.length })),
+      badge: placements.length,
+    },
+    {
+      id: 'advisors',
+      icon: '👔',
+      label: formatNavLabel(t('comp.tabAdvisors', { count: advisors.length })),
+      badge: advisors.length,
+    },
+  ]
+
   return (
-    <div className="dashboard-layout">
-      <Navbar />
-
-      <div className="dashboard-content">
-        <header className="dashboard-hero">
-          <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-              {t('common.backHome')}
-            </Link>
-            <span className="dash-badge">{t('comp.badge')}</span>
-            <h1>{t('comp.title')}</h1>
-            <p className="dash-sub">{t('comp.subtitle')}</p>
-          </div>
-
-          <div className="dash-stats-grid">
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('comp.statPostings')}</span>
-              <strong className="stat-value">{internships.length}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('comp.statApprovedApps')}</span>
-              <strong className="stat-value">{applications.filter((a) => ['shortlisted', 'offered'].includes(a.status)).length}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('comp.statPendingApps')}</span>
-              <strong className="stat-value">{applications.filter((a) => ['pending', 'coordinator_approved', 'under_review'].includes(a.status)).length}</strong>
-            </div>
-          </div>
-        </header>
-
-        <div className="dash-tabs">
-          <button
-            className={`dash-tab ${activeTab === 'internships' ? 'active' : ''}`}
-            onClick={() => setActiveTab('internships')}
-          >
-            {t('comp.tabInternships', { count: internships.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'applications' ? 'active' : ''}`}
-            onClick={() => setActiveTab('applications')}
-          >
-            {t('comp.tabApplications', { count: applications.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'placements' ? 'active' : ''}`}
-            onClick={() => setActiveTab('placements')}
-          >
-            {t('comp.tabPlacements', { count: placements.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'advisors' ? 'active' : ''}`}
-            onClick={() => setActiveTab('advisors')}
-          >
-            {t('comp.tabAdvisors', { count: advisors.length })}
-          </button>
-        </div>
+    <>
+      <DashboardShell
+        avatarInitials="CO"
+        sidebarName={t('comp.title')}
+        sidebarSub={t('comp.badge')}
+        navItems={navItems}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        heroBadge={t('comp.badge')}
+        heroTitle={t('comp.title')}
+        heroSub={t('comp.subtitle')}
+        kpis={[
+          { label: t('comp.statPostings'), value: internships.length, accent: true },
+          { label: t('comp.statApprovedApps'), value: companyApprovedCount },
+          { label: t('comp.statPendingApps'), value: companyPendingCount },
+        ]}
+      >
 
         {/* Tab 1: Internships */}
         {activeTab === 'internships' && (
@@ -713,7 +705,7 @@ export default function CompanyDashboard() {
             )}
           </section>
         )}
-      </div>
+      </DashboardShell>
 
       {showCreateModal && (
         <div className="modal-backdrop">
@@ -1008,6 +1000,6 @@ export default function CompanyDashboard() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import Navbar from '../components/Navbar'
+import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -151,34 +150,32 @@ export default function AdvisorDashboard() {
     return text.includes(q)
   })
 
+  const activePlacementsCount = placements.filter((p) => !p.actual_end_date || p.status === 'active').length
+
   return (
-    <div className="dashboard-layout">
-      <Navbar />
-
-      <div className="dashboard-content">
-        <header className="dashboard-hero">
-          <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-              {t('common.backHome')}
-            </Link>
-            <span className="dash-badge">{t('adv.badge')}</span>
-            <h1>{t('adv.title')}</h1>
-            <p className="dash-sub">{t('adv.subtitle')}</p>
-          </div>
-
-          <div className="dash-stats-grid">
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adv.statAssigned')}</span>
-              <strong className="stat-value">{placements.length}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('adv.statActive')}</span>
-              <strong className="stat-value">
-                {placements.filter((p) => !p.actual_end_date || p.status === 'active').length}
-              </strong>
-            </div>
-          </div>
-        </header>
+    <>
+      <DashboardShell
+        avatarInitials="AD"
+        sidebarName={t('adv.title')}
+        sidebarSub={t('adv.badge')}
+        navItems={[
+          {
+            id: 'interns',
+            icon: '📋',
+            label: formatNavLabel(t('adv.tabInterns', { count: placements.length })),
+            badge: placements.length,
+          },
+        ]}
+        activeTab="interns"
+        onTabChange={() => {}}
+        heroBadge={t('adv.badge')}
+        heroTitle={t('adv.title')}
+        heroSub={t('adv.subtitle')}
+        kpis={[
+          { label: t('adv.statAssigned'), value: placements.length, accent: true },
+          { label: t('adv.statActive'), value: activePlacementsCount },
+        ]}
+      >
 
         <section className="dash-section">
           <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
@@ -626,7 +623,7 @@ export default function AdvisorDashboard() {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DashboardShell>
+    </>
   )
 }

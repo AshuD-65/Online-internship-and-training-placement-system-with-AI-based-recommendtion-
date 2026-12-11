@@ -1,5 +1,6 @@
 import os
 import uuid
+import base64
 
 import mimetypes
 from decimal import Decimal
@@ -396,6 +397,7 @@ def candidate_profile(request):
         'last_name': user.last_name,
         'email': user.email,
         'phone_number': user.phone_number,
+        'profile_picture': user.profile_picture,
         'category': applicant.category.category_name,
         'university': applicant.university,
         'department': applicant.department,
@@ -466,11 +468,57 @@ def update_candidate_profile(request):
         'last_name': user.last_name,
         'email': user.email,
         'phone_number': user.phone_number,
+        'profile_picture': user.profile_picture,
         'category': applicant.category.category_name,
         'university': applicant.university,
         'department': applicant.department,
         'cgpa': str(applicant.cgpa) if applicant.cgpa is not None else None,
         'graduation_year': applicant.graduation_year,
+    })
+
+
+_PROFILE_PICTURE_EXTS = {'.png', '.jpg', '.jpeg', '.webp', '.gif'}
+_MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024
+
+
+@api_view(['POST', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def candidate_profile_picture(request):
+    user = request.user
+    if not Applicants.objects.filter(user_id=user.user_id).exists():
+        return Response({'error': 'Candidate profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'DELETE':
+        user.profile_picture = None
+        user.updated_at = timezone.now()
+        user.save(update_fields=['profile_picture', 'updated_at'])
+        return Response({'profile_picture': None, 'message': 'Profile picture removed.'})
+
+    uploaded_file = request.FILES.get('file')
+    if not uploaded_file:
+        return Response({'error': 'Please choose an image file.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    filename = os.path.basename((uploaded_file.name or 'avatar.png').strip())
+    _, ext = os.path.splitext(filename.lower())
+    if ext not in _PROFILE_PICTURE_EXTS:
+        return Response(
+            {'error': 'Unsupported image format. Allowed: PNG, JPG, JPEG, WEBP, GIF.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if uploaded_file.size > _MAX_PROFILE_PICTURE_BYTES:
+        return Response({'error': 'Profile picture must not exceed 2 MB.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    raw = uploaded_file.read()
+    mime = getattr(uploaded_file, 'content_type', None) or mimetypes.guess_type(filename)[0] or 'image/png'
+    encoded = base64.b64encode(raw).decode('ascii')
+    data_uri = f'data:{mime};base64,{encoded}'
+
+    user.profile_picture = data_uri
+    user.updated_at = timezone.now()
+    user.save(update_fields=['profile_picture', 'updated_at'])
+    return Response({
+        'profile_picture': data_uri,
+        'message': 'Profile picture updated successfully.',
     })
 
 @api_view(['GET'])

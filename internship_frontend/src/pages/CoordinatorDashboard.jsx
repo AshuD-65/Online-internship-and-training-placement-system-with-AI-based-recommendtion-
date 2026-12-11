@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import Navbar from '../components/Navbar'
+import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
 import { downloadAuthenticatedFile } from '../utils/downloadFile'
@@ -252,73 +251,57 @@ export default function CoordinatorDashboard() {
 
   const translatedCoordUni = coordinatorUniversity ? translateUniversity(coordinatorUniversity) : ''
 
+  const navItems = [
+    {
+      id: 'verifications',
+      icon: '✅',
+      label: formatNavLabel(t('coord.tabApprovals', { count: pendingCount })),
+      badge: pendingCount,
+      onSelect: () => setSelectedStudent(null),
+    },
+    {
+      id: 'placements',
+      icon: '🎓',
+      label: formatNavLabel(t('coord.tabPlacements', { count: placements.length })),
+      badge: placements.length,
+      onSelect: () => setSelectedStudent(null),
+    },
+    {
+      id: 'students',
+      icon: '👥',
+      label: formatNavLabel(t('coord.tabStudents', { count: safeList.length })),
+      badge: safeList.length,
+    },
+    {
+      id: 'chat',
+      icon: '💬',
+      label: formatNavLabel(t('coord.tabRecChat', { count: chatThreads.length })),
+      badge: chatThreads.length,
+      onSelect: () => {
+        setSelectedStudent(null)
+        loadChatThreads()
+      },
+    },
+  ]
+
   return (
-    <div className="dashboard-layout">
-      <Navbar />
-
-      <div className="dashboard-content">
-        <header className="dashboard-hero">
-          <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-              {t('common.backHome')}
-            </Link>
-            <span className="dash-badge">
-              {translatedCoordUni ? t('coord.badgeUni', { uni: translatedCoordUni }) : t('coord.badgeDefault')}
-            </span>
-            <h1>{t('coord.title')}</h1>
-            <p className="dash-sub">
-              {translatedCoordUni ? t('coord.subWithUni', { uni: translatedCoordUni }) : t('coord.subDefault')}
-            </p>
-          </div>
-
-          <div className="dash-stats-grid">
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('coord.statPending')}</span>
-              <strong className="stat-value" style={{ color: pendingCount > 0 ? '#F28C28' : '#FFB877' }}>
-                {pendingCount}
-              </strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('coord.statApproved')}</span>
-              <strong className="stat-value">{verifiedCount}</strong>
-            </div>
-            <div className="dash-stat-box">
-              <span className="stat-label">{t('coord.statManaged')}</span>
-              <strong className="stat-value">{safeList.length}</strong>
-            </div>
-          </div>
-        </header>
-
-        <div className="dash-tabs">
-          <button
-            className={`dash-tab ${activeTab === 'verifications' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('verifications'); setSelectedStudent(null) }}
-          >
-            {t('coord.tabApprovals', { count: pendingCount })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'placements' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('placements'); setSelectedStudent(null) }}
-          >
-            {t('coord.tabPlacements', { count: placements.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'students' ? 'active' : ''}`}
-            onClick={() => setActiveTab('students')}
-          >
-            {t('coord.tabStudents', { count: safeList.length })}
-          </button>
-          <button
-            className={`dash-tab ${activeTab === 'chat' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('chat')
-              setSelectedStudent(null)
-              loadChatThreads()
-            }}
-          >
-            {t('coord.tabRecChat', { count: chatThreads.length })}
-          </button>
-        </div>
+    <>
+      <DashboardShell
+        avatarInitials="UC"
+        sidebarName={translatedCoordUni || t('coord.title')}
+        sidebarSub={t('coord.badgeDefault')}
+        navItems={navItems}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        heroBadge={translatedCoordUni ? t('coord.badgeUni', { uni: translatedCoordUni }) : t('coord.badgeDefault')}
+        heroTitle={t('coord.title')}
+        heroSub={translatedCoordUni ? t('coord.subWithUni', { uni: translatedCoordUni }) : t('coord.subDefault')}
+        kpis={[
+          { label: t('coord.statPending'), value: pendingCount, accent: true, valueColor: pendingCount > 0 ? '#F28C28' : '#FFB877' },
+          { label: t('coord.statApproved'), value: verifiedCount },
+          { label: t('coord.statManaged'), value: safeList.length },
+        ]}
+      >
 
         {/* Tab 1: Verifications / Applications Oversight */}
         {activeTab === 'verifications' && (
@@ -1034,7 +1017,7 @@ export default function CoordinatorDashboard() {
             )}
           </section>
         )}
-      </div>
+      </DashboardShell>
 
       {selectedVerification && (
         <div className="modal-backdrop">
@@ -1111,6 +1094,6 @@ export default function CoordinatorDashboard() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
