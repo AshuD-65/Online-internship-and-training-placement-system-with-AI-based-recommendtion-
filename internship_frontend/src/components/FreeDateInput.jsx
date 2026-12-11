@@ -160,8 +160,8 @@ export default function FreeDateInput({
   return (
     <div className="form-field free-date-field" style={{ position: 'relative' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#a5b9dc' }}>
-          {label} {!required && <span style={{ color: '#8ea5ca', fontWeight: 'normal', fontSize: '11px' }}>{t('common.optional')}</span>}
+        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#ffffff' }}>
+          {label} {!required && <span style={{ color: '#ffffff', opacity: 0.85, fontWeight: 'normal', fontSize: '11px' }}>{t('common.optional')}</span>}
         </label>
         {hasContent && (
           <button
@@ -170,7 +170,7 @@ export default function FreeDateInput({
             style={{
               background: 'none',
               border: 'none',
-              color: '#ff7b72',
+              color: '#FF8A80',
               fontSize: '11px',
               cursor: 'pointer',
               padding: '0 2px',
@@ -188,8 +188,8 @@ export default function FreeDateInput({
           display: 'flex',
           alignItems: 'center',
           gap: '5px',
-          background: 'var(--panel, #0f172a)',
-          border: '1px solid var(--line, #2d3b55)',
+          background: 'var(--bg, #141110)',
+          border: '1px solid var(--line, #3A302B)',
           borderRadius: '8px',
           padding: '4px 8px',
           boxSizing: 'border-box',
@@ -218,7 +218,7 @@ export default function FreeDateInput({
           }}
           title={t('date.dayTitle')}
         />
-        <span style={{ color: '#5b7298', fontWeight: 600, userSelect: 'none' }}>/</span>
+        <span style={{ color: '#FFB877', fontWeight: 600, userSelect: 'none' }}>/</span>
         <input
           ref={monthRef}
           type="text"
@@ -241,7 +241,7 @@ export default function FreeDateInput({
           }}
           title={t('date.monthTitle')}
         />
-        <span style={{ color: '#5b7298', fontWeight: 600, userSelect: 'none' }}>/</span>
+        <span style={{ color: '#FFB877', fontWeight: 600, userSelect: 'none' }}>/</span>
         <input
           ref={yearRef}
           type="text"
@@ -269,11 +269,11 @@ export default function FreeDateInput({
           type="button"
           onClick={openCalendar}
           style={{
-            background: 'rgba(255, 255, 255, 0.06)',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
+            background: '#2E231D',
+            border: '1px solid #3A302B',
             borderRadius: '6px',
             padding: '4px 7px',
-            color: '#cbd5e1',
+            color: '#ffffff',
             cursor: 'pointer',
             fontSize: '14px',
             lineHeight: 1,

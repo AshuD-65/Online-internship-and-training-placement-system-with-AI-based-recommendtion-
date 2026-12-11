@@ -58,14 +58,14 @@ export default function RecommendationChatMessages({
         flexDirection: 'column',
         gap: '12px',
         padding: '12px',
-        background: 'rgba(15, 23, 42, 0.55)',
+        background: '#141110',
         borderRadius: '10px',
-        border: '1px solid rgba(148, 163, 184, 0.16)',
+        border: '1px solid #3A302B',
         marginBottom: '14px',
       }}
     >
       {messages.length === 0 ? (
-        <p style={{ color: '#94a3b8', fontSize: '13px', textAlign: 'center', margin: '24px 0' }}>
+        <p style={{ color: '#ffffff', fontSize: '13px', textAlign: 'center', margin: '24px 0' }}>
           {emptyText}
         </p>
       ) : (
@@ -80,18 +80,20 @@ export default function RecommendationChatMessages({
                 maxWidth: '78%',
                 minWidth: isEditing ? '260px' : undefined,
                 background: msg.is_recommendation_letter
-                  ? 'rgba(16, 185, 129, 0.18)'
+                  ? 'rgba(134, 239, 172, 0.16)'
                   : msg.is_mine
-                    ? 'rgba(57, 120, 246, 0.22)'
-                    : 'rgba(30, 41, 59, 0.9)',
+                    ? '#3A2411'
+                    : '#2E231D',
                 border: msg.is_recommendation_letter
-                  ? '1px solid rgba(16, 185, 129, 0.5)'
-                  : '1px solid rgba(148, 163, 184, 0.2)',
+                  ? '1px solid rgba(134, 239, 172, 0.5)'
+                  : msg.is_mine
+                    ? '1px solid rgba(242, 140, 40, 0.45)'
+                    : '1px solid #3A302B',
                 borderRadius: '10px',
                 padding: '10px 14px',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '4px', fontSize: '11px', color: '#94a3b8' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '4px', fontSize: '11px', color: '#ffffff' }}>
                 <strong>{msg.sender_name}</strong>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span>{new Date(msg.created_at).toLocaleString(lang === 'am' ? 'am-ET' : undefined)}</span>
@@ -107,7 +109,7 @@ export default function RecommendationChatMessages({
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: '#93c5fd',
+                          color: '#FFB877',
                           fontSize: '11px',
                           cursor: 'pointer',
                           padding: 0,
@@ -123,7 +125,7 @@ export default function RecommendationChatMessages({
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: '#fca5a5',
+                          color: '#FF8A80',
                           fontSize: '11px',
                           cursor: 'pointer',
                           padding: 0,
@@ -153,9 +155,9 @@ export default function RecommendationChatMessages({
                       width: '100%',
                       padding: '8px 10px',
                       borderRadius: '8px',
-                      background: '#0b1326',
-                      border: '1px solid #3b82f6',
-                      color: '#f8fafc',
+                      background: '#141110',
+                      border: '1px solid #F28C28',
+                      color: '#ffffff',
                       fontSize: '13px',
                       boxSizing: 'border-box',
                     }}
@@ -184,7 +186,7 @@ export default function RecommendationChatMessages({
                 </div>
               ) : (
                 msg.message_text && (
-                  <p style={{ margin: '0 0 6px', fontSize: '14px', color: '#f1f5f9', whiteSpace: 'pre-wrap' }}>
+                  <p style={{ margin: '0 0 6px', fontSize: '14px', color: '#ffffff', whiteSpace: 'pre-wrap' }}>
                     {msg.message_text}
                   </p>
                 )

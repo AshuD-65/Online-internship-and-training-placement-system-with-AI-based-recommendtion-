@@ -194,15 +194,15 @@ export default function Home() {
                     gap: '4px',
                     padding: '12px 14px',
                     borderRadius: '10px',
-                    background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
                     textDecoration: 'none',
-                    color: '#e2e8f0',
+                    color: '#ffffff',
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🎓</span>
-                  <strong style={{ fontSize: '13px' }}>{t('home.roleCandidate')}</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t('home.roleCandidateSub')}</span>
+                  <strong style={{ fontSize: '13px', color: '#ffffff' }}>{t('home.roleCandidate')}</strong>
+                  <span style={{ fontSize: '11px', color: '#ffffff' }}>{t('home.roleCandidateSub')}</span>
                 </Link>
 
                 <Link
@@ -213,15 +213,15 @@ export default function Home() {
                     gap: '4px',
                     padding: '12px 14px',
                     borderRadius: '10px',
-                    background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
                     textDecoration: 'none',
-                    color: '#e2e8f0',
+                    color: '#ffffff',
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🏢</span>
-                  <strong style={{ fontSize: '13px' }}>{t('home.roleCompany')}</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t('home.roleCompanySub')}</span>
+                  <strong style={{ fontSize: '13px', color: '#ffffff' }}>{t('home.roleCompany')}</strong>
+                  <span style={{ fontSize: '11px', color: '#ffffff' }}>{t('home.roleCompanySub')}</span>
                 </Link>
 
                 <Link
@@ -232,15 +232,15 @@ export default function Home() {
                     gap: '4px',
                     padding: '12px 14px',
                     borderRadius: '10px',
-                    background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
                     textDecoration: 'none',
-                    color: '#e2e8f0',
+                    color: '#ffffff',
                   }}
                 >
                   <span style={{ fontSize: '18px' }}>🏛️</span>
-                  <strong style={{ fontSize: '13px' }}>{t('home.roleCoordinator')}</strong>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t('home.roleCoordinatorSub')}</span>
+                  <strong style={{ fontSize: '13px', color: '#ffffff' }}>{t('home.roleCoordinator')}</strong>
+                  <span style={{ fontSize: '11px', color: '#ffffff' }}>{t('home.roleCoordinatorSub')}</span>
                 </Link>
               </motion.div>
             </div>

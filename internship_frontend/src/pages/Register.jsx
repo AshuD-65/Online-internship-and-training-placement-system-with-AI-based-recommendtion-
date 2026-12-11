@@ -473,7 +473,7 @@ export default function Register() {
             >
               🌐 {t('lang.switchTo')}
             </button>
-            <Link to="/" style={{ color: '#94a3b8', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Link to="/" style={{ color: '#ffffff', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
               {t('common.home')}
             </Link>
           </div>
@@ -516,10 +516,10 @@ export default function Register() {
         {success === 'company' && (
           <div className="auth-success-card">
             <h3>{t('reg.succCompTitle')}</h3>
-            <p style={{ color: '#8bb3ff', marginTop: '10px', lineHeight: '1.6' }}>
+            <p style={{ color: '#ffffff', marginTop: '10px', lineHeight: '1.6' }}>
               {t('reg.succCompDesc')}
             </p>
-            <div style={{ margin: '18px 0', padding: '14px', borderRadius: '10px', background: 'rgba(91, 140, 255, 0.1)', border: '1px solid rgba(91, 140, 255, 0.25)', fontSize: '13px', color: '#c5d3ea' }}>
+            <div style={{ margin: '18px 0', padding: '14px', borderRadius: '10px', background: '#3A2411', border: '1px solid rgba(242, 140, 40, 0.45)', fontSize: '13px', color: '#ffffff' }}>
               {t('reg.succCompInfo')}
             </div>
             <button

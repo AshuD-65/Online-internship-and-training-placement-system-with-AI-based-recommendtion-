@@ -434,7 +434,7 @@ export default function CandidateDashboard() {
       <div className="dashboard-content">
         <header className="dashboard-hero">
           <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
               {t('common.backHome')}
             </Link>
             <span className="dash-badge">{t('cand.badge')}</span>
@@ -571,7 +571,7 @@ export default function CandidateDashboard() {
                       <p className="job-reqs"><strong>{t('cand.requirements')}</strong> {intn.requirements || t('common.na')}</p>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
                         {intn.min_cgpa && (
-                          <span className="job-type-pill" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#7dd3fc' }}>
+                          <span className="job-type-pill" style={{ background: '#3A2411', color: '#FFB877' }}>
                             {t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}
                           </span>
                         )}
@@ -623,7 +623,7 @@ export default function CandidateDashboard() {
                       <tr key={app.application_id}>
                         <td>
                           <strong>{app.internship?.title || app.internship_title || t('cand.internshipNum', { id: app.internship_id })}</strong>
-                          <div style={{ fontSize: '11px', color: '#8aaeff' }}>
+                          <div style={{ fontSize: '11px', color: '#FFB877' }}>
                             {app.internship?.organization?.organization_name || app.organization_name || ''}
                           </div>
                         </td>
@@ -639,11 +639,11 @@ export default function CandidateDashboard() {
                               {app.offer.status === 'pending' ? (
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                                    <span style={{ color: '#55d8ee', fontSize: '12px', fontWeight: 700 }}>
+                                    <span style={{ color: '#FFB877', fontSize: '12px', fontWeight: 700 }}>
                                       {t('cand.offerReceived')}
                                     </span>
                                     {app.offer.response_deadline && (
-                                      <small style={{ color: '#8ea5ca', fontSize: '11px' }}>
+                                      <small style={{ color: '#ffffff', fontSize: '11px' }}>
                                         {t('cand.offerDeadline', { date: app.offer.response_deadline })}
                                       </small>
                                     )}
@@ -667,7 +667,7 @@ export default function CandidateDashboard() {
                                 </div>
                               ) : (
                                 <span style={{
-                                  color: app.offer.status === 'accepted' ? '#5bf0a8' : '#ff7878',
+                                  color: app.offer.status === 'accepted' ? '#86EFAC' : '#FF8A80',
                                   fontSize: '12px',
                                   fontWeight: 700,
                                 }}>
@@ -676,7 +676,7 @@ export default function CandidateDashboard() {
                               )}
                             </div>
                           ) : (
-                            <span style={{ color: '#7e91b1', fontSize: '12px' }}>{t('cand.awaitingDecision')}</span>
+                            <span style={{ color: '#ffffff', fontSize: '12px' }}>{t('cand.awaitingDecision')}</span>
                           )}
                         </td>
                       </tr>
@@ -712,7 +712,7 @@ export default function CandidateDashboard() {
                       <input
                         value={profile?.email || user?.email || ''}
                         disabled
-                        style={{ opacity: 0.7, cursor: 'not-allowed', background: '#0f172a' }}
+                        style={{ opacity: 0.7, cursor: 'not-allowed', background: '#141110' }}
                       />
                     </div>
                     <div className="form-field">
@@ -720,7 +720,7 @@ export default function CandidateDashboard() {
                       <input
                         value={profile?.category ? translateRole(profile.category) : translateRole('Candidate')}
                         disabled
-                        style={{ opacity: 0.7, cursor: 'not-allowed', background: '#0f172a' }}
+                        style={{ opacity: 0.7, cursor: 'not-allowed', background: '#141110' }}
                       />
                     </div>
                   </div>
@@ -812,7 +812,7 @@ export default function CandidateDashboard() {
                         <p className="dash-sub">{t('cand.skillsDesc')}</p>
                       </div>
                     </div>
-                    <span className="doc-status-pill ready" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#7dd3fc', borderColor: 'rgba(56, 189, 248, 0.3)' }}>
+                    <span className="doc-status-pill ready" style={{ background: '#3A2411', color: '#FFB877', borderColor: 'rgba(242, 140, 40, 0.45)' }}>
                       {t('cand.savedSkills', { count: currentSkills.length })}
                     </span>
                   </div>
@@ -839,9 +839,9 @@ export default function CandidateDashboard() {
                         flex: 1,
                         padding: '10px 14px',
                         borderRadius: '8px',
-                        background: '#0b1326',
-                        border: '1px solid #243354',
-                        color: '#f8fafc',
+                        background: '#141110',
+                        border: '1px solid #3A302B',
+                        color: '#ffffff',
                         fontSize: '13px',
                       }}
                     />
@@ -855,7 +855,7 @@ export default function CandidateDashboard() {
                   </form>
 
                   <div style={{ marginBottom: '16px' }}>
-                    <small style={{ color: '#94a3b8', display: 'block', marginBottom: '8px', fontSize: '12px' }}>
+                    <small style={{ color: '#ffffff', display: 'block', marginBottom: '8px', fontSize: '12px' }}>
                       {t('cand.quickSuggestions')}
                     </small>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
@@ -875,10 +875,10 @@ export default function CandidateDashboard() {
                     </div>
                   </div>
 
-                  <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.12)', paddingTop: '14px' }}>
+                  <div style={{ borderTop: '1px solid #3A302B', paddingTop: '14px' }}>
                     <div className="skills-badge-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                       {currentSkills.length === 0 ? (
-                        <p style={{ color: '#fbbf24', fontSize: '12.5px', margin: 0 }}>
+                        <p style={{ color: '#FFB877', fontSize: '12.5px', margin: 0 }}>
                           {t('cand.noSkillsWarn')}
                         </p>
                       ) : (
@@ -892,9 +892,9 @@ export default function CandidateDashboard() {
                               gap: '6px',
                               padding: '6px 12px',
                               borderRadius: '20px',
-                              background: 'rgba(56, 189, 248, 0.15)',
-                              border: '1px solid rgba(56, 189, 248, 0.4)',
-                              color: '#38bdf8',
+                              background: '#3A2411',
+                              border: '1px solid rgba(242, 140, 40, 0.45)',
+                              color: '#FFB877',
                               fontSize: '12px',
                               fontWeight: 500,
                             }}
@@ -906,7 +906,7 @@ export default function CandidateDashboard() {
                               style={{
                                 background: 'transparent',
                                 border: 'none',
-                                color: '#94a3b8',
+                                color: '#ffffff',
                                 cursor: 'pointer',
                                 padding: 0,
                                 fontSize: '13px',
@@ -945,12 +945,12 @@ export default function CandidateDashboard() {
                     <div className={`doc-upload-card ${documentsStatus?.has_cv ? 'ready' : ''}`}>
                       <div>
                         <div className="doc-card-top">
-                          <strong style={{ fontSize: '13.5px', color: '#f8fafc' }}>📋 {t('cand.reqCvItem')}</strong>
+                          <strong style={{ fontSize: '13.5px', color: '#ffffff' }}>📋 {t('cand.reqCvItem')}</strong>
                           <span className={`doc-status-pill ${documentsStatus?.has_cv ? 'ready' : 'missing'}`}>
                             {documentsStatus?.has_cv ? t('cand.docReadyLabel') : t('cand.docPendingLabel')}
                           </span>
                         </div>
-                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.cv_document ? '#cbd5e1' : '#64748b' }}>
+                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.cv_document ? '#ffffff' : '#ffffff' }}>
                           {documentsStatus?.cv_document
                             ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
                             : t('cand.docStatusMissing')}
@@ -985,12 +985,12 @@ export default function CandidateDashboard() {
                     <div className={`doc-upload-card ${documentsStatus?.has_recommendation_letter ? 'ready' : ''}`}>
                       <div>
                         <div className="doc-card-top">
-                          <strong style={{ fontSize: '13.5px', color: '#f8fafc' }}>📜 {t('cand.reqLetterItem')}</strong>
+                          <strong style={{ fontSize: '13.5px', color: '#ffffff' }}>📜 {t('cand.reqLetterItem')}</strong>
                           <span className={`doc-status-pill ${documentsStatus?.has_recommendation_letter ? 'ready' : 'missing'}`}>
                             {documentsStatus?.has_recommendation_letter ? t('cand.docReadyLabel') : t('cand.docPendingLabel')}
                           </span>
                         </div>
-                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.recommendation_document ? '#cbd5e1' : '#64748b' }}>
+                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.recommendation_document ? '#ffffff' : '#ffffff' }}>
                           {documentsStatus?.recommendation_document
                             ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
                             : t('cand.docStatusMissing')}
@@ -1056,18 +1056,18 @@ export default function CandidateDashboard() {
               className="dash-card"
               style={{
                 marginBottom: '18px',
-                borderColor: hasRecommendationLetter ? 'rgba(16, 185, 129, 0.45)' : 'rgba(245, 158, 11, 0.45)',
+                borderColor: hasRecommendationLetter ? 'rgba(134, 239, 172, 0.45)' : 'rgba(245, 158, 11, 0.45)',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  <strong style={{ color: hasRecommendationLetter ? '#6ee7b7' : '#fcd34d', fontSize: '15px' }}>
+                  <strong style={{ color: hasRecommendationLetter ? '#86EFAC' : '#FFB877', fontSize: '15px' }}>
                     {hasRecommendationLetter ? `✓ ${t('cand.letterStatusReceived')}` : `⏳ ${t('cand.letterStatusPending')}`}
                   </strong>
-                  <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#cbd5e1' }}>
+                  <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#ffffff' }}>
                     {hasRecommendationLetter ? t('cand.letterReceivedHint') : t('cand.letterPendingHint')}
                   </p>
-                  <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#94a3b8' }}>
+                  <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#ffffff' }}>
                     {chatThread?.coordinator
                       ? t('cand.coordAssigned', {
                           name: chatThread.coordinator.name,
@@ -1121,7 +1121,7 @@ export default function CandidateDashboard() {
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
                   <div>
-                    <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                    <label style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>
                       {t('cand.attachOptional')}
                     </label>
                     <input
@@ -1169,7 +1169,7 @@ export default function CandidateDashboard() {
 
             {canUseCoordinatorChat && applyMode !== 'direct' && (
               <div style={{ marginBottom: '12px' }}>
-                <p className="modal-sub" style={{ color: '#38bdf8', fontSize: '13px', background: 'rgba(56, 189, 248, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.2)', marginBottom: '6px' }}>
+                <p className="modal-sub" style={{ color: '#FFB877', fontSize: '13px', background: '#3A2411', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(242, 140, 40, 0.45)', marginBottom: '6px' }}>
                   {t('cand.coordQueueNotice')}
                 </p>
                 {!hasRecommendationLetter && selectedInternship.accepts_non_academic !== false && (
@@ -1180,7 +1180,7 @@ export default function CandidateDashboard() {
                       setActiveTab('chat')
                       loadChatThreadAndMessages()
                     }}
-                    style={{ background: 'none', border: 'none', color: '#7dd3fc', fontSize: '12px', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                    style={{ background: 'none', border: 'none', color: '#FFB877', fontSize: '12px', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
                   >
                     {t('cand.wantDirectApplyHint')}
                   </button>
@@ -1190,31 +1190,31 @@ export default function CandidateDashboard() {
 
             {canUseCoordinatorChat && applyMode === 'direct' && (
               <>
-                <p className="modal-sub" style={{ color: '#6ee7b7', fontSize: '13px', background: 'rgba(16, 185, 129, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                <p className="modal-sub" style={{ color: '#86EFAC', fontSize: '13px', background: 'rgba(134, 239, 172, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(134, 239, 172, 0.25)' }}>
                   {t('cand.nonAcademicDirectNotice')}
                 </p>
 
                 <div
                   style={{
-                    background: 'rgba(15, 23, 42, 0.65)',
-                    border: '1px solid rgba(148, 163, 184, 0.22)',
+                    background: '#141110',
+                    border: '1px solid #3A302B',
                     borderRadius: '8px',
                     padding: '10px 14px',
                     marginBottom: '12px',
                     fontSize: '12px',
-                    color: '#cbd5e1',
+                    color: '#ffffff',
                   }}
                 >
-                  <strong style={{ display: 'block', marginBottom: '6px', color: '#f8fafc' }}>{t('cand.reqCheckTitle')}</strong>
+                  <strong style={{ display: 'block', marginBottom: '6px', color: '#ffffff' }}>{t('cand.reqCheckTitle')}</strong>
                   {selectedInternship.requirements && (
                     <div style={{ marginBottom: '4px' }}>• {selectedInternship.requirements}</div>
                   )}
                   {selectedInternship.min_cgpa && (
-                    <div style={{ marginBottom: '4px', color: parseFloat(profile?.cgpa || 0) >= parseFloat(selectedInternship.min_cgpa) ? '#6ee7b7' : '#fca5a5' }}>
+                    <div style={{ marginBottom: '4px', color: parseFloat(profile?.cgpa || 0) >= parseFloat(selectedInternship.min_cgpa) ? '#86EFAC' : '#FF8A80' }}>
                       • {t('cand.minCgpaLabel', { cgpa: selectedInternship.min_cgpa })} (Yours: {profile?.cgpa || t('common.na')})
                     </div>
                   )}
-                  <div style={{ color: '#6ee7b7' }}>
+                  <div style={{ color: '#86EFAC' }}>
                     • ✓ {t('cand.letterStatusReceived')}
                   </div>
                 </div>
@@ -1295,7 +1295,7 @@ export default function CandidateDashboard() {
                       {t('cand.cvUploadLabel')} {selectedInternship.requires_cv !== false && !documentsStatus?.cv_document ? '*' : ''}
                     </label>
                     {documentsStatus?.cv_document && (
-                      <small style={{ color: '#6ee7b7', display: 'block', marginBottom: '6px', fontSize: '12px' }}>
+                      <small style={{ color: '#86EFAC', display: 'block', marginBottom: '6px', fontSize: '12px' }}>
                         {t('cand.usingSavedCvNote', { name: documentsStatus.cv_document.file_name })}
                       </small>
                     )}
@@ -1307,7 +1307,7 @@ export default function CandidateDashboard() {
                     />
                   </div>
 
-                  <label style={{ fontSize: '13px', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff', display: 'block', marginBottom: '6px' }}>
                     {t('cand.motivationLabel')}
                   </label>
                 </>

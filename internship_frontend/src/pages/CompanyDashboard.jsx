@@ -270,17 +270,17 @@ export default function CompanyDashboard() {
       <div className="dashboard-layout">
         <Navbar />
         <div className="dashboard-content" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '65vh' }}>
-          <div style={{ maxWidth: '600px', width: '100%', background: '#131b2e', border: '1px solid #ef4444', borderRadius: '12px', padding: '36px', textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
+          <div style={{ maxWidth: '600px', width: '100%', background: '#1E1917', border: '1px solid #FF8A80', borderRadius: '12px', padding: '36px', textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
             <div style={{ fontSize: '52px', marginBottom: '16px' }}>🚫</div>
-            <h2 style={{ color: '#f87171', marginBottom: '12px', fontSize: '24px' }}>{t('comp.rejectedTitle')}</h2>
-            <p style={{ color: '#cbd5e1', lineHeight: '1.6', marginBottom: '20px', fontSize: '15px' }}>
+            <h2 style={{ color: '#FF8A80', marginBottom: '12px', fontSize: '24px' }}>{t('comp.rejectedTitle')}</h2>
+            <p style={{ color: '#ffffff', lineHeight: '1.6', marginBottom: '20px', fontSize: '15px' }}>
               {rejectionError}
             </p>
-            <p style={{ color: '#94a3b8', fontSize: '13px', marginBottom: '28px' }}>
+            <p style={{ color: '#ffffff', fontSize: '13px', marginBottom: '28px' }}>
               {t('comp.rejectedSub')}
             </p>
             <div style={{ display: 'flex', gap: '14px', justifyContent: 'center' }}>
-              <Link to="/" style={{ padding: '10px 24px', borderRadius: '8px', background: '#1e293b', color: '#e2e8f0', textDecoration: 'none', border: '1px solid #334155', fontWeight: 500 }}>
+              <Link to="/" style={{ padding: '10px 24px', borderRadius: '8px', background: '#2E231D', color: '#ffffff', textDecoration: 'none', border: '1px solid #3A302B', fontWeight: 500 }}>
                 {t('common.returnHome')}
               </Link>
               <button
@@ -290,7 +290,7 @@ export default function CompanyDashboard() {
                   localStorage.removeItem('user')
                   window.location.href = '/'
                 }}
-                style={{ padding: '10px 24px', borderRadius: '8px', background: '#ef4444', color: '#ffffff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                style={{ padding: '10px 24px', borderRadius: '8px', background: '#B91C1C', color: '#ffffff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
               >
                 {t('nav.signOut')}
               </button>
@@ -308,7 +308,7 @@ export default function CompanyDashboard() {
       <div className="dashboard-content">
         <header className="dashboard-hero">
           <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
               {t('common.backHome')}
             </Link>
             <span className="dash-badge">{t('comp.badge')}</span>
@@ -469,7 +469,7 @@ export default function CompanyDashboard() {
                       <tr key={app.application_id}>
                         <td>
                           <strong>{app.applicant?.user?.first_name} {app.applicant?.user?.last_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8ea5ca' }}>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>
                             {app.applicant?.user?.email}
                           </div>
                           {app.applicant?.category && (
@@ -481,12 +481,12 @@ export default function CompanyDashboard() {
                         <td>{app.internship?.title || t('cand.internshipNum', { id: app.internship_id })}</td>
                         <td>
                           {app.applicant?.university ? translateUniversity(app.applicant.university) : t('common.na')}<br />
-                          <small style={{ color: '#8899b8' }}>{app.applicant?.department ? translateDepartment(app.applicant.department) : ''} (CGPA: {app.applicant?.cgpa || t('common.na')})</small>
+                          <small style={{ color: '#ffffff' }}>{app.applicant?.department ? translateDepartment(app.applicant.department) : ''} (CGPA: {app.applicant?.cgpa || t('common.na')})</small>
                         </td>
-                        <td style={{ maxWidth: '260px', fontSize: '12px', color: '#c5d3ea' }}>
+                        <td style={{ maxWidth: '260px', fontSize: '12px', color: '#ffffff' }}>
                           <div>{app.cover_letter || t('comp.noCoverLetter')}</div>
                           {(app.preferred_start_date || app.availability_duration) && (
-                            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>
+                            <div style={{ fontSize: '11px', color: '#ffffff', marginTop: '4px' }}>
                               {t('comp.availabilityMeta', { date: app.preferred_start_date || t('common.na'), duration: app.availability_duration || t('common.na') })}
                             </div>
                           )}
@@ -525,7 +525,7 @@ export default function CompanyDashboard() {
                                 href={app.portfolio_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                style={{ fontSize: '11px', color: '#38bdf8', textDecoration: 'underline', alignSelf: 'center' }}
+                                style={{ fontSize: '11px', color: '#FFB877', textDecoration: 'underline', alignSelf: 'center' }}
                               >
                                 {t('comp.portfolioLink')}
                               </a>
@@ -557,7 +557,7 @@ export default function CompanyDashboard() {
                             <button
                               onClick={() => setShowOfferModal(app)}
                               className="btn-sm"
-                              style={{ background: '#3978f6', color: '#fff', border: 'none' }}
+                              style={{ background: '#D9731A', color: '#fff', border: 'none' }}
                             >
                               {t('comp.extendOfferBtn')}
                             </button>
@@ -605,7 +605,7 @@ export default function CompanyDashboard() {
                         <td><strong>#{pl.placement_id}</strong></td>
                         <td>
                           <strong>{pl.offer?.application?.applicant?.user?.first_name} {pl.offer?.application?.applicant?.user?.last_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8ea5ca' }}>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>
                             {pl.offer?.application?.internship?.title}
                           </div>
                         </td>
@@ -615,14 +615,14 @@ export default function CompanyDashboard() {
                         </td>
                         <td>
                           {pl.advisor_assignment?.advisor?.user ? (
-                            <span style={{ color: '#55d8ee' }}>
+                            <span style={{ color: '#FFB877' }}>
                               ✓ {pl.advisor_assignment.advisor.user.first_name} {pl.advisor_assignment.advisor.user.last_name}
                             </span>
                           ) : (
                             <button
                               onClick={() => setSelectedPlacementForAdvisor(pl)}
                               className="btn-sm"
-                              style={{ background: '#243b68', color: '#fff' }}
+                              style={{ background: '#2E231D', color: '#fff' }}
                             >
                               {t('comp.assignAdvisorBtn')}
                             </button>
@@ -657,7 +657,7 @@ export default function CompanyDashboard() {
                               <button
                                 onClick={() => setActionPlacement({ type: 'cert', placement: pl })}
                                 className="btn-sm"
-                                style={{ background: '#7959ef', color: '#fff', border: 'none' }}
+                                style={{ background: '#B85A14', color: '#fff', border: 'none' }}
                               >
                                 {t('comp.issueCert')}
                               </button>
@@ -703,8 +703,8 @@ export default function CompanyDashboard() {
                 {advisors.map((adv) => (
                   <div key={adv.advisor_id} className="job-card">
                     <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
-                    <p style={{ color: '#8899b8', fontSize: '13px' }}>{adv.email || adv.user?.email}</p>
-                    <p style={{ color: '#55d8ee', fontSize: '12px', marginTop: '6px' }}>
+                    <p style={{ color: '#ffffff', fontSize: '13px' }}>{adv.email || adv.user?.email}</p>
+                    <p style={{ color: '#FFB877', fontSize: '12px', marginTop: '6px' }}>
                       {t('comp.specLabel', { val: adv.specialization || t('comp.generalMentor') })}
                     </p>
                   </div>
@@ -823,11 +823,11 @@ export default function CompanyDashboard() {
                   marginTop: '12px',
                   padding: '12px',
                   borderRadius: '8px',
-                  background: 'rgba(15, 23, 42, 0.55)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  background: '#141110',
+                  border: '1px solid #3A302B',
                 }}
               >
-                <strong style={{ display: 'block', fontSize: '13px', color: '#7dd3fc', marginBottom: '8px' }}>
+                <strong style={{ display: 'block', fontSize: '13px', color: '#FFB877', marginBottom: '8px' }}>
                   {t('comp.nonAcadSectionTitle')}
                 </strong>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', marginBottom: '8px', cursor: 'pointer' }}>

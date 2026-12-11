@@ -209,7 +209,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 className="action-btn"
-                style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', border: 'none' }}
+                style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
                 onClick={() => setShowOrgModal(true)}
               >
                 {t('adm.provisionBtn')}
@@ -217,7 +217,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 className="action-btn"
-                style={{ background: '#1e293b', color: '#cbd5e1', border: '1px solid #334155' }}
+                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
                 onClick={() => setShowSkillModal(true)}
               >
                 {t('adm.addSkillBtn')}
@@ -225,7 +225,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 className="action-btn"
-                style={{ background: '#1e293b', color: '#f59e0b', border: '1px solid #78350f' }}
+                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
                 onClick={() => setShowBroadcastModal(true)}
               >
                 {t('adm.broadcastBtn')}
@@ -236,7 +236,7 @@ export default function AdminDashboard() {
           <div className="dash-stats-grid">
             <div className="dash-stat-box">
               <span className="stat-label">{t('adm.statPending')}</span>
-              <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#f59e0b' : '#38bdf8' }}>
+              <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' }}>
                 {pendingOrgs}
               </strong>
             </div>
@@ -267,9 +267,9 @@ export default function AdminDashboard() {
               marginBottom: '20px',
               fontWeight: 500,
               fontSize: '14px',
-              background: feedback.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-              color: feedback.type === 'error' ? '#f87171' : '#34d399',
-              border: `1px solid ${feedback.type === 'error' ? '#ef4444' : '#10b981'}`,
+              background: feedback.type === 'error' ? 'rgba(255, 138, 128, 0.15)' : 'rgba(134, 239, 172, 0.15)',
+              color: feedback.type === 'error' ? '#FF8A80' : '#86EFAC',
+              border: `1px solid ${feedback.type === 'error' ? '#FF8A80' : '#86EFAC'}`,
             }}
           >
             {feedback.message}
@@ -324,9 +324,9 @@ export default function AdminDashboard() {
                   style={{
                     padding: '8px 12px',
                     borderRadius: '6px',
-                    background: '#131b2e',
-                    border: '1px solid #243354',
-                    color: '#e2e8f0',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
+                    color: '#ffffff',
                   }}
                 >
                   <option value="all">{t('adm.filterAllOrgs', { count: organizations.length })}</option>
@@ -337,7 +337,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   className="action-btn"
-                  style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '8px 14px' }}
+                  style={{ background: '#D9731A', color: '#fff', border: 'none', padding: '8px 14px' }}
                   onClick={() => setShowOrgModal(true)}
                 >
                   {t('adm.newOrgBtn')}
@@ -369,7 +369,7 @@ export default function AdminDashboard() {
                       <tr key={org.organization_id}>
                         <td>
                           <strong>{org.organization_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8899b8' }}>{org.website || t('adm.noWebsite')}</div>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{org.website || t('adm.noWebsite')}</div>
                         </td>
                         <td>{org.email}</td>
                         <td>{org.address || t('common.na')}</td>
@@ -447,14 +447,14 @@ export default function AdminDashboard() {
                         <td>{c.email}</td>
                         <td>{c.phone_number || t('common.na')}</td>
                         <td>
-                          <span className="role-pill-sm" style={{ background: '#1e293b', color: '#38bdf8' }}>
+                          <span className="role-pill-sm" style={{ background: '#2E231D', color: '#FFB877' }}>
                             {t('adm.requestsCount', { count: c.verifications_count })}
                           </span>
                         </td>
                         <td>
                           <button
                             className="btn-sm"
-                            style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd' }}
+                            style={{ background: '#2E231D', border: '1px solid #3A302B', color: '#FFB877' }}
                             onClick={() => setSelectedUserForPassword({ user_id: c.user_id, email: c.email })}
                           >
                             {t('adm.resetPassword')}
@@ -487,9 +487,9 @@ export default function AdminDashboard() {
                   style={{
                     padding: '8px 12px',
                     borderRadius: '6px',
-                    background: '#131b2e',
-                    border: '1px solid #243354',
-                    color: '#e2e8f0',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
+                    color: '#ffffff',
                     width: '200px',
                   }}
                 />
@@ -499,9 +499,9 @@ export default function AdminDashboard() {
                   style={{
                     padding: '8px 12px',
                     borderRadius: '6px',
-                    background: '#131b2e',
-                    border: '1px solid #243354',
-                    color: '#e2e8f0',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
+                    color: '#ffffff',
                   }}
                 >
                   <option value="all">{t('adm.allRoles', { count: users.length })}</option>
@@ -548,7 +548,7 @@ export default function AdminDashboard() {
                         <td>
                           <button
                             className="btn-sm"
-                            style={{ background: '#1e293b', border: '1px solid #334155', color: '#93c5fd' }}
+                            style={{ background: '#2E231D', border: '1px solid #3A302B', color: '#FFB877' }}
                             onClick={() => setSelectedUserForPassword({ user_id: u.user_id, email: u.email })}
                           >
                             {t('adm.resetPassword')}
@@ -574,7 +574,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 className="action-btn"
-                style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '8px 14px' }}
+                style={{ background: '#D9731A', color: '#fff', border: 'none', padding: '8px 14px' }}
                 onClick={() => setShowSkillModal(true)}
               >
                 {t('cand.addSkillBtn')}
@@ -591,8 +591,8 @@ export default function AdminDashboard() {
                   <div
                     key={s.skill_id}
                     style={{
-                      background: '#0f172a',
-                      border: '1px solid #1e293b',
+                      background: '#141110',
+                      border: '1px solid #2E231D',
                       borderRadius: '8px',
                       padding: '14px 16px',
                       display: 'flex',
@@ -601,8 +601,8 @@ export default function AdminDashboard() {
                     }}
                   >
                     <div>
-                      <strong style={{ color: '#f1f5f9', display: 'block' }}>{s.skill_name}</strong>
-                      <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      <strong style={{ color: '#ffffff', display: 'block' }}>{s.skill_name}</strong>
+                      <span style={{ fontSize: '11px', color: '#ffffff' }}>
                         {t('adm.linkedAssoc', { count: s.usage_count })}
                       </span>
                     </div>
@@ -614,7 +614,7 @@ export default function AdminDashboard() {
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: '#ef4444',
+                          color: '#FF8A80',
                           cursor: 'pointer',
                           fontSize: '16px',
                         }}
@@ -682,7 +682,7 @@ export default function AdminDashboard() {
             <p className="modal-sub">{t('adm.provSub')}</p>
 
             <form onSubmit={handleCreateOrganization}>
-              <h4 style={{ color: '#93c5fd', margin: '14px 0 8px', fontSize: '14px' }}>{t('adm.orgDetails')}</h4>
+              <h4 style={{ color: '#FFB877', margin: '14px 0 8px', fontSize: '14px' }}>{t('adm.orgDetails')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-field">
                   <label>{t('adm.orgName')}</label>
@@ -737,7 +737,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <h4 style={{ color: '#93c5fd', margin: '20px 0 8px', fontSize: '14px' }}>{t('adm.adminAccount')}</h4>
+              <h4 style={{ color: '#FFB877', margin: '20px 0 8px', fontSize: '14px' }}>{t('adm.adminAccount')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-field">
                   <label>{t('adm.adminFirst')}</label>
@@ -788,7 +788,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   className="action-btn"
-                  style={{ background: '#334155', color: '#fff', border: 'none' }}
+                  style={{ background: '#3A302B', color: '#fff', border: 'none' }}
                   onClick={() => setShowOrgModal(false)}
                 >
                   {t('common.cancel')}
@@ -797,7 +797,7 @@ export default function AdminDashboard() {
                   type="submit"
                   disabled={submitting}
                   className="action-btn"
-                  style={{ background: '#10b981', color: '#fff', border: 'none' }}
+                  style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
                 >
                   {submitting ? t('adm.provisioning') : t('adm.provisionConfirm')}
                 </button>
@@ -830,7 +830,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   className="action-btn"
-                  style={{ background: '#334155', color: '#fff', border: 'none' }}
+                  style={{ background: '#3A302B', color: '#fff', border: 'none' }}
                   onClick={() => setShowSkillModal(false)}
                 >
                   {t('common.cancel')}
@@ -839,7 +839,7 @@ export default function AdminDashboard() {
                   type="submit"
                   disabled={submitting}
                   className="action-btn"
-                  style={{ background: '#3b82f6', color: '#fff', border: 'none' }}
+                  style={{ background: '#D9731A', color: '#fff', border: 'none' }}
                 >
                   {submitting ? t('adm.adding') : t('adm.addSkillConfirm')}
                 </button>
@@ -861,7 +861,7 @@ export default function AdminDashboard() {
                 <select
                   value={broadcastForm.target_role}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, target_role: e.target.value })}
-                  style={{ width: '100%', padding: '10px', borderRadius: '6px', background: '#131b2e', border: '1px solid #243354', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', borderRadius: '6px', background: '#1E1917', border: '1px solid #3A302B', color: '#fff' }}
                 >
                   <option value="all">{t('adm.audAll')}</option>
                   <option value="Candidate">{t('adm.audCand')}</option>
@@ -890,7 +890,7 @@ export default function AdminDashboard() {
                   value={broadcastForm.message}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, message: e.target.value })}
                   placeholder={t('adm.annMsgPh')}
-                  style={{ width: '100%', padding: '10px', borderRadius: '6px', background: '#131b2e', border: '1px solid #243354', color: '#fff' }}
+                  style={{ width: '100%', padding: '10px', borderRadius: '6px', background: '#1E1917', border: '1px solid #3A302B', color: '#fff' }}
                 />
               </div>
 
@@ -898,7 +898,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   className="action-btn"
-                  style={{ background: '#334155', color: '#fff', border: 'none' }}
+                  style={{ background: '#3A302B', color: '#fff', border: 'none' }}
                   onClick={() => setShowBroadcastModal(false)}
                 >
                   {t('common.cancel')}
@@ -907,7 +907,7 @@ export default function AdminDashboard() {
                   type="submit"
                   disabled={submitting}
                   className="action-btn"
-                  style={{ background: '#f59e0b', color: '#fff', border: 'none' }}
+                  style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
                 >
                   {submitting ? t('adm.sending') : t('adm.sendBroadcast')}
                 </button>
@@ -942,7 +942,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   className="action-btn"
-                  style={{ background: '#334155', color: '#fff', border: 'none' }}
+                  style={{ background: '#3A302B', color: '#fff', border: 'none' }}
                   onClick={() => {
                     setSelectedUserForPassword(null)
                     setNewPassword('')
@@ -954,7 +954,7 @@ export default function AdminDashboard() {
                   type="submit"
                   disabled={submitting}
                   className="action-btn"
-                  style={{ background: '#3b82f6', color: '#fff', border: 'none' }}
+                  style={{ background: '#D9731A', color: '#fff', border: 'none' }}
                 >
                   {submitting ? t('adm.resetting') : t('adm.updatePassBtn')}
                 </button>

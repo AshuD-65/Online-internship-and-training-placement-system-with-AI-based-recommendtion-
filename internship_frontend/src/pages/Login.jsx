@@ -101,7 +101,7 @@ export default function Login() {
             >
               🌐 {t('lang.switchTo')}
             </button>
-            <Link to="/" style={{ color: '#94a3b8', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Link to="/" style={{ color: '#ffffff', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
               {t('common.home')}
             </Link>
           </div>

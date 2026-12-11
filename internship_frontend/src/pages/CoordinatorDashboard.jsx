@@ -259,7 +259,7 @@ export default function CoordinatorDashboard() {
       <div className="dashboard-content">
         <header className="dashboard-hero">
           <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
               {t('common.backHome')}
             </Link>
             <span className="dash-badge">
@@ -274,7 +274,7 @@ export default function CoordinatorDashboard() {
           <div className="dash-stats-grid">
             <div className="dash-stat-box">
               <span className="stat-label">{t('coord.statPending')}</span>
-              <strong className="stat-value" style={{ color: pendingCount > 0 ? '#f59e0b' : '#38bdf8' }}>
+              <strong className="stat-value" style={{ color: pendingCount > 0 ? '#F28C28' : '#FFB877' }}>
                 {pendingCount}
               </strong>
             </div>
@@ -338,9 +338,9 @@ export default function CoordinatorDashboard() {
                   style={{
                     padding: '8px 12px',
                     borderRadius: '6px',
-                    background: '#131b2e',
-                    border: '1px solid #243354',
-                    color: '#e2e8f0',
+                    background: '#1E1917',
+                    border: '1px solid #3A302B',
+                    color: '#ffffff',
                   }}
                 >
                   <option value="pending">{t('coord.filterPending', { count: pendingCount })}</option>
@@ -353,7 +353,7 @@ export default function CoordinatorDashboard() {
             </div>
 
             {errorMsg && (
-              <div className="feedback-banner" style={{ background: 'rgba(240, 82, 82, 0.15)', borderColor: '#ff6b6b', color: '#ff8a8a', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
+              <div className="feedback-banner" style={{ background: 'rgba(255, 138, 128, 0.16)', borderColor: '#FF8A80', color: '#FF8A80', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
                 ⚠️ {errorMsg}
               </div>
             )}
@@ -382,22 +382,22 @@ export default function CoordinatorDashboard() {
                       <tr key={app.application_id}>
                         <td>
                           <strong>{app.student_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8899b8' }}>{app.student_email}</div>
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{app.student_email}</div>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>
                             {app.department ? translateDepartment(app.department) : t('common.na')} · CGPA: {app.cgpa || t('common.na')}
                           </div>
                         </td>
                         <td>
-                          <strong style={{ color: '#38bdf8' }}>{app.company_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8899b8' }}>{app.company_email}</div>
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>{app.company_phone || t('coord.noPhone')} · {app.company_address || t('coord.addressOnFile')}</div>
+                          <strong style={{ color: '#FFB877' }}>{app.company_name}</strong>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{app.company_email}</div>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{app.company_phone || t('coord.noPhone')} · {app.company_address || t('coord.addressOnFile')}</div>
                         </td>
                         <td>
                           <div><strong>{app.internship_title}</strong></div>
-                          <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: '#1e293b', color: '#94a3b8' }}>
+                          <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: '#2E231D', color: '#ffffff' }}>
                             {translateStatus(app.internship_type || 'on-site')}
                           </span>
-                          {app.location && <small style={{ color: '#64748b', marginLeft: '6px' }}>📍 {app.location}</small>}
+                          {app.location && <small style={{ color: '#ffffff', marginLeft: '6px' }}>📍 {app.location}</small>}
                         </td>
                         <td>
                           <div style={{ fontSize: '12px' }}>
@@ -406,12 +406,12 @@ export default function CoordinatorDashboard() {
                           {app.cover_letter ? (
                             <button
                               onClick={() => setViewCoverLetterApp(app)}
-                              style={{ background: 'transparent', border: 'none', color: '#38bdf8', padding: 0, fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                              style={{ background: 'transparent', border: 'none', color: '#FFB877', padding: 0, fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
                             >
                               {t('coord.readCoverLetter')}
                             </button>
                           ) : (
-                            <small style={{ color: '#64748b' }}>{t('coord.noCoverLetter')}</small>
+                            <small style={{ color: '#ffffff' }}>{t('coord.noCoverLetter')}</small>
                           )}
                         </td>
                         <td>
@@ -441,7 +441,7 @@ export default function CoordinatorDashboard() {
                               </button>
                             </div>
                           ) : (
-                            <span style={{ fontSize: '12px', color: '#64748b' }}>{t('coord.processed')}</span>
+                            <span style={{ fontSize: '12px', color: '#ffffff' }}>{t('coord.processed')}</span>
                           )}
                         </td>
                       </tr>
@@ -486,10 +486,10 @@ export default function CoordinatorDashboard() {
                         <td>#{p.placement_id}</td>
                         <td>
                           <strong>{p.student_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#8899b8' }}>{p.student_email}</div>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
                         </td>
                         <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
-                        <td><strong style={{ color: '#38bdf8' }}>{p.organization_name}</strong></td>
+                        <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
                         <td>{p.internship_title}</td>
                         <td>
                           <small>
@@ -527,14 +527,14 @@ export default function CoordinatorDashboard() {
                     style={{
                       padding: '8px 14px',
                       borderRadius: '8px',
-                      background: '#131b2e',
-                      border: '1px solid #243354',
-                      color: '#e2e8f0',
+                      background: '#1E1917',
+                      border: '1px solid #3A302B',
+                      color: '#ffffff',
                       minWidth: '280px',
                       fontSize: '13px',
                     }}
                   />
-                  <span style={{ fontSize: '13px', color: '#94a3b8' }}>
+                  <span style={{ fontSize: '13px', color: '#ffffff' }}>
                     {t('coord.showingStudents', { shown: filteredStudents.length, total: safeList.length })}
                   </span>
                 </div>
@@ -565,8 +565,8 @@ export default function CoordinatorDashboard() {
                             flexDirection: 'column',
                             justifyContent: 'space-between',
                             padding: '18px',
-                            background: '#131b2e',
-                            border: '1px solid #243354',
+                            background: '#1E1917',
+                            border: '1px solid #3A302B',
                             borderRadius: '10px',
                             transition: 'transform 0.15s ease, border-color 0.15s ease',
                           }}
@@ -574,30 +574,30 @@ export default function CoordinatorDashboard() {
                         >
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#1e293b', border: '1px solid #38bdf8', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
+                              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#2E231D', border: '1px solid #FFB877', color: '#FFB877', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
                                 {student.first_name?.[0] || 'S'}{student.last_name?.[0] || ''}
                               </div>
                               <div>
-                                <h3 style={{ margin: 0, fontSize: '16px', color: '#f8fafc' }}>
+                                <h3 style={{ margin: 0, fontSize: '16px', color: '#ffffff' }}>
                                   {student.first_name} {student.last_name}
                                 </h3>
-                                <small style={{ color: '#94a3b8' }}>{student.email}</small>
+                                <small style={{ color: '#ffffff' }}>{student.email}</small>
                               </div>
                             </div>
 
-                            <p style={{ margin: '8px 0', fontSize: '13px', color: '#cbd5e1' }}>
+                            <p style={{ margin: '8px 0', fontSize: '13px', color: '#ffffff' }}>
                               <strong>{student.department ? translateDepartment(student.department) : t('coord.generalStudies')}</strong> · CGPA: {student.cgpa || t('common.na')}
                             </p>
-                            <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: '#94a3b8' }}>
+                            <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: '#ffffff' }}>
                               {t('coord.phoneLabel')} {student.phone_number || t('coord.phoneNotProvided')}
                             </p>
                           </div>
 
-                          <div style={{ borderTop: '1px solid #1e293b', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '4px', background: hasAdvisor ? 'rgba(56, 189, 248, 0.15)' : hasPlacement ? 'rgba(34, 197, 94, 0.15)' : 'rgba(148, 163, 184, 0.1)', color: hasAdvisor ? '#38bdf8' : hasPlacement ? '#4ade80' : '#94a3b8' }}>
+                          <div style={{ borderTop: '1px solid #2E231D', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '4px', background: hasAdvisor ? '#3A2411' : hasPlacement ? 'rgba(134, 239, 172, 0.16)' : '#3A302B', color: hasAdvisor ? '#FFB877' : hasPlacement ? '#86EFAC' : '#ffffff' }}>
                               {hasAdvisor ? t('coord.advisorAssignedPill') : hasPlacement ? t('coord.placedPill') : t('coord.appsCountPill', { count: student.applications?.length || 0 })}
                             </span>
-                            <span style={{ fontSize: '12px', color: '#38bdf8', fontWeight: 500 }}>
+                            <span style={{ fontSize: '12px', color: '#FFB877', fontWeight: 500 }}>
                               {t('coord.inspectDetails')}
                             </span>
                           </div>
@@ -615,9 +615,9 @@ export default function CoordinatorDashboard() {
                   <button
                     onClick={() => setSelectedStudent(null)}
                     style={{
-                      background: '#1e293b',
-                      border: '1px solid #334155',
-                      color: '#cbd5e1',
+                      background: '#2E231D',
+                      border: '1px solid #3A302B',
+                      color: '#ffffff',
                       padding: '8px 16px',
                       borderRadius: '8px',
                       cursor: 'pointer',
@@ -629,44 +629,44 @@ export default function CoordinatorDashboard() {
                   >
                     {t('coord.backToDirectory')}
                   </button>
-                  <span style={{ color: '#94a3b8', fontSize: '13px' }}>
+                  <span style={{ color: '#ffffff', fontSize: '13px' }}>
                     {t('coord.studentIdLabel', { id: selectedStudent.applicant_id })}
                   </span>
                 </div>
 
-                <div style={{ background: '#131b2e', border: '1px solid #243354', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
+                <div style={{ background: '#1E1917', border: '1px solid #3A302B', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
-                      <h2 style={{ margin: '0 0 6px 0', fontSize: '22px', color: '#f8fafc' }}>
+                      <h2 style={{ margin: '0 0 6px 0', fontSize: '22px', color: '#ffffff' }}>
                         {selectedStudent.first_name} {selectedStudent.last_name}
                       </h2>
-                      <div style={{ color: '#38bdf8', fontSize: '14px', marginBottom: '10px' }}>
+                      <div style={{ color: '#FFB877', fontSize: '14px', marginBottom: '10px' }}>
                         {translateUniversity(selectedStudent.university)} · {translateDepartment(selectedStudent.department)}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                      <div style={{ background: '#1e293b', padding: '8px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
-                        <small style={{ color: '#94a3b8', display: 'block' }}>{t('coord.cumGpa')}</small>
-                        <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{selectedStudent.cgpa || t('common.na')}</strong>
+                      <div style={{ background: '#2E231D', padding: '8px 14px', borderRadius: '8px', border: '1px solid #3A302B' }}>
+                        <small style={{ color: '#ffffff', display: 'block' }}>{t('coord.cumGpa')}</small>
+                        <strong style={{ fontSize: '16px', color: '#ffffff' }}>{selectedStudent.cgpa || t('common.na')}</strong>
                       </div>
-                      <div style={{ background: '#1e293b', padding: '8px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
-                        <small style={{ color: '#94a3b8', display: 'block' }}>{t('coord.gradYear')}</small>
-                        <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{selectedStudent.graduation_year || t('comp.ongoing')}</strong>
+                      <div style={{ background: '#2E231D', padding: '8px 14px', borderRadius: '8px', border: '1px solid #3A302B' }}>
+                        <small style={{ color: '#ffffff', display: 'block' }}>{t('coord.gradYear')}</small>
+                        <strong style={{ fontSize: '16px', color: '#ffffff' }}>{selectedStudent.graduation_year || t('comp.ongoing')}</strong>
                       </div>
-                      <div style={{ background: '#1e293b', padding: '8px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
-                        <small style={{ color: '#94a3b8', display: 'block' }}>{t('coord.appsLabel')}</small>
-                        <strong style={{ fontSize: '16px', color: '#38bdf8' }}>{selectedStudent.applications?.length || 0}</strong>
+                      <div style={{ background: '#2E231D', padding: '8px 14px', borderRadius: '8px', border: '1px solid #3A302B' }}>
+                        <small style={{ color: '#ffffff', display: 'block' }}>{t('coord.appsLabel')}</small>
+                        <strong style={{ fontSize: '16px', color: '#FFB877' }}>{selectedStudent.applications?.length || 0}</strong>
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '20px', marginTop: '12px', fontSize: '13px', color: '#94a3b8', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '20px', marginTop: '12px', fontSize: '13px', color: '#ffffff', flexWrap: 'wrap' }}>
                     <span>📧 <strong>{t('coord.emailLabel')}</strong> {selectedStudent.email}</span>
                     <span>📞 <strong>{t('coord.phoneLabel')}</strong> {selectedStudent.phone_number || t('coord.phoneNotProvided')}</span>
                   </div>
                 </div>
 
-                <h3 style={{ fontSize: '18px', color: '#f8fafc', marginBottom: '14px' }}>
+                <h3 style={{ fontSize: '18px', color: '#ffffff', marginBottom: '14px' }}>
                   {t('coord.supervisedHeading')}
                 </h3>
 
@@ -679,27 +679,27 @@ export default function CoordinatorDashboard() {
                     <div
                       key={app.application_id}
                       style={{
-                        background: '#131b2e',
-                        border: '1px solid #243354',
+                        background: '#1E1917',
+                        border: '1px solid #3A302B',
                         borderRadius: '12px',
                         padding: '24px',
                         marginBottom: '20px',
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #1e293b', paddingBottom: '16px', marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #2E231D', paddingBottom: '16px', marginBottom: '16px' }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                            <h4 style={{ margin: 0, fontSize: '18px', color: '#f8fafc' }}>
+                            <h4 style={{ margin: 0, fontSize: '18px', color: '#ffffff' }}>
                               {app.internship_title}
                             </h4>
-                            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: '#1e293b', color: '#94a3b8' }}>
+                            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: '#2E231D', color: '#ffffff' }}>
                               {translateStatus(app.internship_type || 'on-site')}
                             </span>
                           </div>
-                          <div style={{ color: '#38bdf8', fontSize: '14px', fontWeight: 500 }}>
+                          <div style={{ color: '#FFB877', fontSize: '14px', fontWeight: 500 }}>
                             {t('coord.employingOrg', { name: app.company_name })}
                           </div>
-                          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
+                          <div style={{ fontSize: '12px', color: '#ffffff', marginTop: '4px' }}>
                             {t('coord.companyContact', {
                               email: app.company_email,
                               phone: app.company_phone || t('common.na'),
@@ -712,58 +712,58 @@ export default function CoordinatorDashboard() {
                           <span className={`status-badge ${app.status === 'coordinator_approved' ? 'status-approved' : app.status === 'coordinator_rejected' ? 'status-rejected' : 'status-pending'}`}>
                             {translateStatus(app.status)}
                           </span>
-                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
+                          <div style={{ fontSize: '11px', color: '#ffffff', marginTop: '6px' }}>
                             {t('coord.appliedDate', { date: app.applied_at ? new Date(app.applied_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined) : '—' })}
                           </div>
                         </div>
                       </div>
 
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginBottom: '20px' }}>
-                        <div style={{ background: '#0b1120', padding: '12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                          <strong style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>{t('coord.roleReqs')}</strong>
-                          <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', lineHeight: '1.5' }}>
+                        <div style={{ background: '#141110', padding: '12px', borderRadius: '8px', border: '1px solid #2E231D' }}>
+                          <strong style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>{t('coord.roleReqs')}</strong>
+                          <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: '1.5' }}>
                             {app.requirements || t('coord.noReqs')}
                           </p>
                         </div>
-                        <div style={{ background: '#0b1120', padding: '12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                          <strong style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>{t('coord.candCoverLetter')}</strong>
-                          <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
+                        <div style={{ background: '#141110', padding: '12px', borderRadius: '8px', border: '1px solid #2E231D' }}>
+                          <strong style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>{t('coord.candCoverLetter')}</strong>
+                          <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
                             {app.cover_letter || t('coord.noCoverProvided')}
                           </p>
                         </div>
                       </div>
 
-                      <div style={{ background: '#0b1120', border: '1px solid #1e293b', borderRadius: '10px', padding: '18px' }}>
+                      <div style={{ background: '#141110', border: '1px solid #2E231D', borderRadius: '10px', padding: '18px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ fontSize: '20px' }}>👔</span>
                             <div>
-                              <strong style={{ fontSize: '15px', color: '#f8fafc' }}>
+                              <strong style={{ fontSize: '15px', color: '#ffffff' }}>
                                 {t('coord.assignedAdvisor', { name: app.company_advisor || t('coord.notAssignedYet') })}
                               </strong>
                               {app.company_advisor && (
-                                <div style={{ fontSize: '12px', color: '#94a3b8' }}>
+                                <div style={{ fontSize: '12px', color: '#ffffff' }}>
                                   {t('coord.advisorContact', { email: app.company_advisor_email, phone: app.company_advisor_phone || t('coord.phoneNotProvided') })}
                                 </div>
                               )}
                             </div>
                           </div>
                           {!app.company_advisor && (
-                            <span style={{ fontSize: '12px', color: '#f59e0b', background: 'rgba(245, 158, 11, 0.1)', padding: '4px 10px', borderRadius: '6px' }}>
+                            <span style={{ fontSize: '12px', color: '#F28C28', background: 'rgba(245, 158, 11, 0.1)', padding: '4px 10px', borderRadius: '6px' }}>
                               {t('coord.awaitingAdvisor')}
                             </span>
                           )}
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '12px' }}>
-                          <div style={{ background: '#131b2e', borderRadius: '8px', padding: '14px', border: '1px solid #243354' }}>
+                          <div style={{ background: '#1E1917', borderRadius: '8px', padding: '14px', border: '1px solid #3A302B' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                              <strong style={{ fontSize: '13px', color: '#38bdf8' }}>
+                              <strong style={{ fontSize: '13px', color: '#FFB877' }}>
                                 {t('coord.attDelivered', { count: app.advisor_attendance?.length || 0 })}
                               </strong>
                             </div>
                             {(!app.advisor_attendance || app.advisor_attendance.length === 0) ? (
-                              <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
+                              <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>
                                 {t('coord.noAttLogged')}
                               </p>
                             ) : (
@@ -785,8 +785,8 @@ export default function CoordinatorDashboard() {
                                             padding: '2px 8px',
                                             borderRadius: '4px',
                                             fontSize: '11px',
-                                            background: att.status === 'present' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                                            color: att.status === 'present' ? '#4ade80' : '#f87171',
+                                            background: att.status === 'present' ? 'rgba(134, 239, 172, 0.16)' : 'rgba(255, 138, 128, 0.15)',
+                                            color: att.status === 'present' ? '#86EFAC' : '#FF8A80',
                                           }}>
                                             {translateStatus(att.status)}
                                           </span>
@@ -800,31 +800,31 @@ export default function CoordinatorDashboard() {
                             )}
                           </div>
 
-                          <div style={{ background: '#131b2e', borderRadius: '8px', padding: '14px', border: '1px solid #243354' }}>
-                            <strong style={{ fontSize: '13px', color: '#38bdf8', display: 'block', marginBottom: '10px' }}>
+                          <div style={{ background: '#1E1917', borderRadius: '8px', padding: '14px', border: '1px solid #3A302B' }}>
+                            <strong style={{ fontSize: '13px', color: '#FFB877', display: 'block', marginBottom: '10px' }}>
                               {t('coord.progDelivered', { count: app.advisor_progress?.length || 0 })}
                             </strong>
                             {(!app.advisor_progress || app.advisor_progress.length === 0) ? (
-                              <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
+                              <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>
                                 {t('coord.noProgLogged')}
                               </p>
                             ) : (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                                 {app.advisor_progress.map((prog) => (
-                                  <div key={prog.progress_id} style={{ background: '#0b1120', padding: '12px', borderRadius: '6px', border: '1px solid #1e293b' }}>
+                                  <div key={prog.progress_id} style={{ background: '#141110', padding: '12px', borderRadius: '6px', border: '1px solid #2E231D' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                                      <strong style={{ fontSize: '12px', color: '#f8fafc' }}>{t('coord.datePrefix', { date: prog.date })}</strong>
+                                      <strong style={{ fontSize: '12px', color: '#ffffff' }}>{t('coord.datePrefix', { date: prog.date })}</strong>
                                     </div>
-                                    <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: '#cbd5e1' }}>
+                                    <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: '#ffffff' }}>
                                       <strong>{t('coord.workDesc')}</strong> {prog.description}
                                     </p>
                                     {prog.achievements && (
-                                      <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#4ade80' }}>
+                                      <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#86EFAC' }}>
                                         <strong>{t('coord.achievements')}</strong> {prog.achievements}
                                       </p>
                                     )}
                                     {prog.challenges && (
-                                      <p style={{ margin: 0, fontSize: '12px', color: '#fb923c' }}>
+                                      <p style={{ margin: 0, fontSize: '12px', color: '#F28C28' }}>
                                         <strong>{t('coord.challenges')}</strong> {prog.challenges}
                                       </p>
                                     )}
@@ -834,26 +834,26 @@ export default function CoordinatorDashboard() {
                             )}
                           </div>
 
-                          <div style={{ background: '#131b2e', borderRadius: '8px', padding: '14px', border: '1px solid #243354' }}>
-                            <strong style={{ fontSize: '13px', color: '#38bdf8', display: 'block', marginBottom: '10px' }}>
+                          <div style={{ background: '#1E1917', borderRadius: '8px', padding: '14px', border: '1px solid #3A302B' }}>
+                            <strong style={{ fontSize: '13px', color: '#FFB877', display: 'block', marginBottom: '10px' }}>
                               {t('coord.evalDelivered', { count: app.advisor_evaluations?.length || 0 })}
                             </strong>
                             {(!app.advisor_evaluations || app.advisor_evaluations.length === 0) ? (
-                              <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
+                              <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>
                                 {t('coord.noEvalLogged')}
                               </p>
                             ) : (
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
                                 {app.advisor_evaluations.map((ev) => (
-                                  <div key={ev.evaluation_id} style={{ background: '#0b1120', padding: '12px', borderRadius: '6px', border: '1px solid #1e293b' }}>
+                                  <div key={ev.evaluation_id} style={{ background: '#141110', padding: '12px', borderRadius: '6px', border: '1px solid #2E231D' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                      <strong style={{ fontSize: '13px', color: '#f8fafc' }}>{translateStatus(ev.type)}</strong>
-                                      <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#38bdf8' }}>
+                                      <strong style={{ fontSize: '13px', color: '#ffffff' }}>{translateStatus(ev.type)}</strong>
+                                      <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#FFB877' }}>
                                         {ev.score !== null ? `${ev.score} / 100` : t('coord.ungraded')}
                                       </span>
                                     </div>
-                                    <small style={{ color: '#64748b', display: 'block', marginBottom: '6px' }}>{t('coord.datePrefix', { date: ev.date })}</small>
-                                    <p style={{ margin: 0, fontSize: '12px', color: '#cbd5e1', lineHeight: '1.4' }}>
+                                    <small style={{ color: '#ffffff', display: 'block', marginBottom: '6px' }}>{t('coord.datePrefix', { date: ev.date })}</small>
+                                    <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: '1.4' }}>
                                       <strong>{t('coord.advFeedback')}</strong> {ev.feedback || t('coord.noneProvided')}
                                     </p>
                                   </div>
@@ -910,9 +910,9 @@ export default function CoordinatorDashboard() {
                             textAlign: 'left',
                             padding: '12px',
                             borderRadius: '8px',
-                            background: active ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 23, 42, 0.55)',
-                            border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.18)',
-                            color: '#f1f5f9',
+                            background: active ? '#3A2411' : '#141110',
+                            border: active ? '1px solid #FFB877' : '1px solid #3A302B',
+                            color: '#ffffff',
                             cursor: 'pointer',
                           }}
                         >
@@ -924,7 +924,7 @@ export default function CoordinatorDashboard() {
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
+                          <div style={{ fontSize: '12px', color: '#ffffff', marginTop: '4px' }}>
                             {th.student?.department ? translateDepartment(th.student.department) : ''} · CGPA: {th.student?.cgpa || t('common.na')}
                           </div>
                           <div style={{ marginTop: '6px' }}>
@@ -940,17 +940,17 @@ export default function CoordinatorDashboard() {
 
                 <div className="dash-card">
                   {!selectedThreadId ? (
-                    <p style={{ color: '#94a3b8', fontSize: '14px' }}>{t('coord.selectThreadPrompt')}</p>
+                    <p style={{ color: '#ffffff', fontSize: '14px' }}>{t('coord.selectThreadPrompt')}</p>
                   ) : (
                     <>
                       {(() => {
                         const activeThread = chatThreads.find((x) => x.thread_id === selectedThreadId)
                         if (!activeThread) return null
                         return (
-                          <div style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.2)', paddingBottom: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                          <div style={{ borderBottom: '1px solid #3A302B', paddingBottom: '10px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                             <div>
-                              <strong style={{ fontSize: '16px', color: '#f8fafc' }}>{activeThread.student?.name}</strong>
-                              <div style={{ fontSize: '12px', color: '#94a3b8' }}>
+                              <strong style={{ fontSize: '16px', color: '#ffffff' }}>{activeThread.student?.name}</strong>
+                              <div style={{ fontSize: '12px', color: '#ffffff' }}>
                                 {activeThread.student?.email} · {activeThread.student?.department ? translateDepartment(activeThread.student.department) : ''} · CGPA {activeThread.student?.cgpa || t('common.na')} · {activeThread.student?.graduation_year || ''}
                               </div>
                             </div>
@@ -985,7 +985,7 @@ export default function CoordinatorDashboard() {
                         <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                             <div>
-                              <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+                              <label style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>
                                 {t('coord.attachFileLabel')}
                               </label>
                               <input
@@ -995,7 +995,7 @@ export default function CoordinatorDashboard() {
                               />
                             </div>
                             {chatFile && (
-                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#6ee7b7', cursor: 'pointer' }}>
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#86EFAC', cursor: 'pointer' }}>
                                 <input
                                   type="checkbox"
                                   checked={markAsOfficialLetter}
@@ -1096,7 +1096,7 @@ export default function CoordinatorDashboard() {
             <p className="modal-sub">
               {t('coord.coverModalSub', { name: viewCoverLetterApp.student_name, company: viewCoverLetterApp.company_name })}
             </p>
-            <div style={{ background: '#0b1120', padding: '16px', borderRadius: '8px', border: '1px solid #1e293b', whiteSpace: 'pre-wrap', lineHeight: '1.6', fontSize: '13px', color: '#e2e8f0', maxHeight: '350px', overflowY: 'auto', marginBottom: '20px' }}>
+            <div style={{ background: '#141110', padding: '16px', borderRadius: '8px', border: '1px solid #2E231D', whiteSpace: 'pre-wrap', lineHeight: '1.6', fontSize: '13px', color: '#ffffff', maxHeight: '350px', overflowY: 'auto', marginBottom: '20px' }}>
               {viewCoverLetterApp.cover_letter}
             </div>
             <div className="modal-buttons">

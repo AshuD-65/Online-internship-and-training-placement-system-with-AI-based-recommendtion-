@@ -158,7 +158,7 @@ export default function AdvisorDashboard() {
       <div className="dashboard-content">
         <header className="dashboard-hero">
           <div className="dash-hero-info">
-            <Link to="/" style={{ color: '#94a3b8', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+            <Link to="/" style={{ color: '#ffffff', textDecoration: 'none', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
               {t('common.backHome')}
             </Link>
             <span className="dash-badge">{t('adv.badge')}</span>
@@ -196,9 +196,9 @@ export default function AdvisorDashboard() {
                 style={{
                   padding: '8px 14px',
                   borderRadius: '8px',
-                  background: '#131b2e',
-                  border: '1px solid #243354',
-                  color: '#e2e8f0',
+                  background: '#1E1917',
+                  border: '1px solid #3A302B',
+                  color: '#ffffff',
                   minWidth: '240px',
                   fontSize: '13px',
                 }}
@@ -230,17 +230,17 @@ export default function AdvisorDashboard() {
                     <tr key={p.placement_id}>
                       <td>
                         <strong>{p.intern_name}</strong>
-                        <div style={{ fontSize: '11px', color: '#8899b8' }}>{t('adv.placementNum', { id: p.placement_id })}</div>
+                        <div style={{ fontSize: '11px', color: '#ffffff' }}>{t('adv.placementNum', { id: p.placement_id })}</div>
                       </td>
                       <td>
-                        <strong style={{ color: '#38bdf8' }}>{p.internship_title}</strong>
+                        <strong style={{ color: '#FFB877' }}>{p.internship_title}</strong>
                         {p.organization_name && (
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>{p.organization_name}</div>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.organization_name}</div>
                         )}
                       </td>
                       <td>
                         <div>{p.intern_email}</div>
-                        <small style={{ color: '#8899b8' }}>{p.intern_phone || t('adv.phoneMissing')}</small>
+                        <small style={{ color: '#ffffff' }}>{p.intern_phone || t('adv.phoneMissing')}</small>
                       </td>
                       <td>
                         <small>
@@ -262,8 +262,8 @@ export default function AdvisorDashboard() {
                                 setOpenDropdownId(openDropdownId === p.placement_id ? null : p.placement_id)
                               }}
                               style={{
-                                background: openDropdownId === p.placement_id ? '#0284c7' : 'rgba(56, 189, 248, 0.16)',
-                                border: '1px solid #38bdf8',
+                                background: openDropdownId === p.placement_id ? '#D9731A' : '#3A2411',
+                                border: '1px solid #FFB877',
                                 color: '#fff',
                                 padding: '6px 14px',
                                 borderRadius: '6px',
@@ -273,7 +273,7 @@ export default function AdvisorDashboard() {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '6px',
-                                boxShadow: '0 2px 6px rgba(56, 189, 248, 0.25)',
+                                boxShadow: '0 2px 6px rgba(242, 140, 40, 0.45)',
                                 transition: 'all 0.15s ease',
                               }}
                             >
@@ -286,10 +286,10 @@ export default function AdvisorDashboard() {
                                   position: 'absolute',
                                   right: 0,
                                   top: 'calc(100% + 6px)',
-                                  background: '#090d16',
-                                  border: '1px solid #38bdf8',
+                                  background: '#141110',
+                                  border: '1px solid #FFB877',
                                   borderRadius: '8px',
-                                  boxShadow: '0 20px 40px rgba(0,0,0,0.9), 0 0 15px rgba(56, 189, 248, 0.18)',
+                                  boxShadow: '0 20px 40px rgba(0,0,0,0.9), 0 0 15px #3A2411',
                                   minWidth: '245px',
                                   zIndex: 99999,
                                   padding: '6px',
@@ -325,7 +325,7 @@ export default function AdvisorDashboard() {
                                 >
                                   {t('adv.actProg')}
                                 </button>
-                                <div style={{ height: '1px', background: '#1e293b', margin: '4px 0' }} />
+                                <div style={{ height: '1px', background: '#2E231D', margin: '4px 0' }} />
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -333,7 +333,7 @@ export default function AdvisorDashboard() {
                                     openActionModal('history', p)
                                   }}
                                   className="advisor-drop-item"
-                                  style={{ color: '#94a3b8' }}
+                                  style={{ color: '#ffffff' }}
                                 >
                                   {t('adv.actHistory')}
                                 </button>
@@ -358,12 +358,12 @@ export default function AdvisorDashboard() {
                 {t('adv.internSub', { name: activeModal.placement.intern_name, id: activeModal.placement.placement_id })}
               </p>
 
-              <div style={{ background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '6px', padding: '10px 12px', marginBottom: '16px', fontSize: '12px', color: '#7dd3fc' }}>
+              <div style={{ background: '#3A2411', border: '1px solid rgba(242, 140, 40, 0.45)', borderRadius: '6px', padding: '10px 12px', marginBottom: '16px', fontSize: '12px', color: '#FFB877' }}>
                 {t('adv.evalInfo')}
               </div>
 
               {modalFeedback && (
-                <div style={{ color: '#f87171', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
+                <div style={{ color: '#FF8A80', background: 'rgba(255, 138, 128, 0.12)', border: '1px solid rgba(255, 138, 128, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
                   {modalFeedback}
                 </div>
               )}
@@ -415,7 +415,7 @@ export default function AdvisorDashboard() {
               </p>
 
               {modalFeedback && (
-                <div style={{ color: '#f87171', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
+                <div style={{ color: '#FF8A80', background: 'rgba(255, 138, 128, 0.12)', border: '1px solid rgba(255, 138, 128, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
                   {modalFeedback}
                 </div>
               )}
@@ -476,7 +476,7 @@ export default function AdvisorDashboard() {
               </p>
 
               {modalFeedback && (
-                <div style={{ color: '#f87171', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
+                <div style={{ color: '#FF8A80', background: 'rgba(255, 138, 128, 0.12)', border: '1px solid rgba(255, 138, 128, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
                   {modalFeedback}
                 </div>
               )}
@@ -546,21 +546,21 @@ export default function AdvisorDashboard() {
                 <p className="loading-text">{t('adv.loadingHistory')}</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '60vh', overflowY: 'auto' }}>
-                  <div style={{ background: '#0b1120', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                    <strong style={{ color: '#38bdf8', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
+                  <div style={{ background: '#141110', padding: '14px', borderRadius: '8px', border: '1px solid #2E231D' }}>
+                    <strong style={{ color: '#FFB877', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
                       {t('adv.evalHistory', { count: historyData.evaluations.length })}
                     </strong>
                     {historyData.evaluations.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{t('adv.noEvals')}</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>{t('adv.noEvals')}</p>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {historyData.evaluations.map((ev, i) => (
-                          <div key={i} style={{ background: '#131b2e', padding: '10px 12px', borderRadius: '6px', border: '1px solid #243354' }}>
+                          <div key={i} style={{ background: '#1E1917', padding: '10px 12px', borderRadius: '6px', border: '1px solid #3A302B' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                              <span style={{ fontSize: '12px', color: '#94a3b8' }}>{t('coord.datePrefix', { date: ev.evaluation_date })}</span>
-                              <strong style={{ color: '#38bdf8', fontSize: '13px' }}>{t('adv.scoreOutOf', { score: ev.score })}</strong>
+                              <span style={{ fontSize: '12px', color: '#ffffff' }}>{t('coord.datePrefix', { date: ev.evaluation_date })}</span>
+                              <strong style={{ color: '#FFB877', fontSize: '13px' }}>{t('adv.scoreOutOf', { score: ev.score })}</strong>
                             </div>
-                            <p style={{ margin: 0, fontSize: '12px', color: '#e2e8f0', lineHeight: 1.4 }}>
+                            <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: 1.4 }}>
                               <strong>{t('adv.feedbackPrefix')}</strong> {ev.feedback}
                             </p>
                           </div>
@@ -569,12 +569,12 @@ export default function AdvisorDashboard() {
                     )}
                   </div>
 
-                  <div style={{ background: '#0b1120', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                    <strong style={{ color: '#4ade80', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
+                  <div style={{ background: '#141110', padding: '14px', borderRadius: '8px', border: '1px solid #2E231D' }}>
+                    <strong style={{ color: '#86EFAC', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
                       {t('adv.attHistory', { count: historyData.attendance.length })}
                     </strong>
                     {historyData.attendance.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{t('adv.noAtt')}</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>{t('adv.noAtt')}</p>
                     ) : (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {historyData.attendance.map((att, i) => (
@@ -584,8 +584,8 @@ export default function AdvisorDashboard() {
                               fontSize: '11px',
                               padding: '4px 8px',
                               borderRadius: '4px',
-                              background: att.status === 'present' ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-                              color: att.status === 'present' ? '#4ade80' : '#f87171',
+                              background: att.status === 'present' ? 'rgba(134, 239, 172, 0.16)' : 'rgba(255, 138, 128, 0.15)',
+                              color: att.status === 'present' ? '#86EFAC' : '#FF8A80',
                               border: '1px solid rgba(255,255,255,0.08)',
                             }}
                           >
@@ -596,20 +596,20 @@ export default function AdvisorDashboard() {
                     )}
                   </div>
 
-                  <div style={{ background: '#0b1120', padding: '14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                    <strong style={{ color: '#fbbf24', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
+                  <div style={{ background: '#141110', padding: '14px', borderRadius: '8px', border: '1px solid #2E231D' }}>
+                    <strong style={{ color: '#FFB877', fontSize: '13px', display: 'block', marginBottom: '8px' }}>
                       {t('adv.progHistory', { count: historyData.progress.length })}
                     </strong>
                     {historyData.progress.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{t('adv.noProg')}</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>{t('adv.noProg')}</p>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {historyData.progress.map((pr, i) => (
-                          <div key={i} style={{ background: '#131b2e', padding: '10px 12px', borderRadius: '6px', border: '1px solid #243354' }}>
-                            <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>{t('coord.datePrefix', { date: pr.progress_date })}</div>
-                            <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#e2e8f0' }}>{pr.progress_description}</p>
-                            {pr.achievements && <small style={{ color: '#4ade80', display: 'block' }}>🏆 {pr.achievements}</small>}
-                            {pr.challenges && <small style={{ color: '#f87171', display: 'block' }}>⚠️ {pr.challenges}</small>}
+                          <div key={i} style={{ background: '#1E1917', padding: '10px 12px', borderRadius: '6px', border: '1px solid #3A302B' }}>
+                            <div style={{ fontSize: '11px', color: '#ffffff', marginBottom: '4px' }}>{t('coord.datePrefix', { date: pr.progress_date })}</div>
+                            <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#ffffff' }}>{pr.progress_description}</p>
+                            {pr.achievements && <small style={{ color: '#86EFAC', display: 'block' }}>🏆 {pr.achievements}</small>}
+                            {pr.challenges && <small style={{ color: '#FF8A80', display: 'block' }}>⚠️ {pr.challenges}</small>}
                           </div>
                         ))}
                       </div>

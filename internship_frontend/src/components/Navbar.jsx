@@ -63,7 +63,7 @@ export default function Navbar() {
 
         {user ? (
           <>
-            <Link to="/" className="nav-link" style={{ color: '#94a3b8' }}>
+            <Link to="/" className="nav-link" style={{ color: '#ffffff' }}>
               {t('nav.home')}
             </Link>
             <Link to={getDashboardPath(user.role)} className="nav-current">
