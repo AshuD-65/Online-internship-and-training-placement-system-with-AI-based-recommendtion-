@@ -2,20 +2,21 @@ import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import LanguageToggle from './LanguageToggle'
 import api from '../api/client'
 
-export default function Navbar() {
+export default function Navbar({ languageOnly = false }) {
   const { user, logout, getDashboardPath } = useAuth()
-  const { lang, toggleLang, t, translateRole } = useLanguage()
+  const { lang, t, translateRole } = useLanguage()
   const [notifications, setNotifications] = useState([])
   const [showNotifications, setShowNotifications] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
-    if (user) {
+    if (user && !languageOnly) {
       fetchNotifications()
     }
-  }, [user])
+  }, [user, languageOnly])
 
   const fetchNotifications = async () => {
     try {
@@ -52,16 +53,9 @@ export default function Navbar() {
       </Link>
 
       <div className="nav-links">
-        <button
-          type="button"
-          className="lang-toggle-btn"
-          onClick={toggleLang}
-          title={t('lang.toggleTitle')}
-        >
-          🌐 {t('lang.switchTo')}
-        </button>
+        <LanguageToggle />
 
-        {user ? (
+        {!languageOnly && user && (
           <>
             <Link to="/" className="nav-link" style={{ color: '#ffffff' }}>
               {t('nav.home')}
@@ -117,16 +111,6 @@ export default function Navbar() {
             <button onClick={logout} className="logout-btn">
               {t('nav.signOut')}
             </button>
-          </>
-        ) : (
-          <>
-            <Link to="/" className="nav-current">{t('nav.home')}</Link>
-            <a href="#features">{t('nav.platform')}</a>
-            <a href="#how-it-works">{t('nav.howItWorks')}</a>
-            <Link to="/login" className="nav-login">{t('nav.signIn')}</Link>
-            <Link to="/register" className="nav-button">
-              {t('nav.getStarted')} <span>↗</span>
-            </Link>
           </>
         )}
       </div>

@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import LanguageToggle from '../components/LanguageToggle'
 
 export default function Login() {
   const { login, getDashboardPath } = useAuth()
-  const { t, toggleLang } = useLanguage()
+  const { t } = useLanguage()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -93,14 +94,7 @@ export default function Login() {
             <b>{t('brand.connect')}</b>
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              type="button"
-              className="lang-toggle-btn"
-              onClick={toggleLang}
-              title={t('lang.toggleTitle')}
-            >
-              🌐 {t('lang.switchTo')}
-            </button>
+            <LanguageToggle />
             <Link to="/" style={{ color: '#ffffff', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
               {t('common.home')}
             </Link>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/client'
 import { ETHIOPIAN_UNIVERSITIES, UNIVERSITY_DEPARTMENTS } from '../data/ethiopianUniversities'
 import { useLanguage } from '../context/LanguageContext'
+import LanguageToggle from '../components/LanguageToggle'
 
 const ROLE_PARAM_MAP = {
   candidate: 'candidate',
@@ -55,7 +56,7 @@ const emptyCandidateFields = () => ({
 
 export default function Register() {
   const navigate = useNavigate()
-  const { t, toggleLang, translateUniversity, translateDepartment } = useLanguage()
+  const { t, translateUniversity, translateDepartment } = useLanguage()
 
   const ROLE_TABS = [
     { id: 'candidate', label: t('reg.tabCandidate') },
@@ -465,14 +466,7 @@ export default function Register() {
             <b>{t('brand.connect')}</b>
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              type="button"
-              className="lang-toggle-btn"
-              onClick={toggleLang}
-              title={t('lang.toggleTitle')}
-            >
-              🌐 {t('lang.switchTo')}
-            </button>
+            <LanguageToggle />
             <Link to="/" style={{ color: '#ffffff', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
               {t('common.home')}
             </Link>

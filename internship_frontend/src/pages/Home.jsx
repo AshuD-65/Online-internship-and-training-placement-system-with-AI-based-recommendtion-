@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import Navbar from '../components/Navbar'
@@ -84,7 +84,6 @@ function DashboardPreview({ reduceMotion, t }) {
 export default function Home() {
   const { t } = useLanguage()
   const reduceMotion = useReducedMotion()
-  const [activeSection, setActiveSection] = useState(0)
 
   const features = [
     {
@@ -117,14 +116,6 @@ export default function Home() {
     ['04', t('home.step4Title'), t('home.step4Desc')],
   ]
 
-  useEffect(() => {
-    if (reduceMotion) return
-    const timer = setInterval(() => {
-      setActiveSection((prev) => (prev + 1) % 4)
-    }, 9000)
-    return () => clearInterval(timer)
-  }, [reduceMotion])
-
   const reveal = {
     hidden: { opacity: 0, y: reduceMotion ? 0 : 28 },
     visible: {
@@ -136,12 +127,11 @@ export default function Home() {
 
   return (
     <div className="app">
-      <Navbar />
+      <Navbar languageOnly />
 
-      <main className="presentation-stage">
-        {/* SLIDE 1: HERO */}
-        <section className={`presentation-slide ${activeSection === 0 ? 'active' : ''}`}>
-          <main className="hero-section">
+      <main className="home-sections">
+        {/* SECTION 1: HERO */}
+        <section className="hero-section">
             <div className="hero-grid" />
             <div className="hero-content">
               <motion.div className="eyebrow"
@@ -247,12 +237,10 @@ export default function Home() {
 
             <DashboardPreview reduceMotion={reduceMotion} t={t} />
             <div className="hero-bottom-note"><span /> {t('home.bottomNote')} <span /></div>
-          </main>
         </section>
 
-        {/* SLIDE 2: FEATURES */}
-        <section className={`presentation-slide ${activeSection === 1 ? 'active' : ''}`}>
-          <section className="features" id="features">
+        {/* SECTION 2: FEATURES */}
+        <section className="features" id="features">
             <motion.div className="section-heading" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }}>
               <span className="section-kicker">{t('home.featuresKicker')}</span>
               <h2>{t('home.featuresTitle1')}<br />{t('home.featuresTitle2')} <em>{t('home.featuresTitleEm')}</em></h2>
@@ -273,12 +261,10 @@ export default function Home() {
                 </motion.article>
               ))}
             </div>
-          </section>
         </section>
 
-        {/* SLIDE 3: HOW IT WORKS */}
-        <section className={`presentation-slide ${activeSection === 2 ? 'active' : ''}`}>
-          <section className="how-it-works" id="how-it-works">
+        {/* SECTION 3: HOW IT WORKS */}
+        <section className="how-it-works" id="how-it-works">
             <div className="how-layout">
               <motion.div className="how-intro" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true }}>
                 <span className="section-kicker">{t('home.howKicker')}</span>
@@ -300,12 +286,10 @@ export default function Home() {
                 ))}
               </div>
             </div>
-          </section>
         </section>
 
-        {/* SLIDE 4: FINAL CTA */}
-        <section className={`presentation-slide ${activeSection === 3 ? 'active' : ''}`}>
-          <section className="final-cta">
+        {/* SECTION 4: FINAL CTA */}
+        <section className="final-cta">
             <div className="cta-orb cta-orb-one" /><div className="cta-orb cta-orb-two" />
             <motion.div variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true }}>
               <span className="section-kicker">{t('home.ctaKicker')}</span>
@@ -323,21 +307,7 @@ export default function Home() {
                 </Link>
               </div>
             </motion.div>
-          </section>
         </section>
-
-        {/* Carousel indicator controls */}
-        <div className="slide-navigation" aria-label={t('home.slideNavAria')}>
-          {[0, 1, 2, 3].map((index) => (
-            <button
-              type="button"
-              key={index}
-              className={activeSection === index ? 'active' : ''}
-              onClick={() => setActiveSection(index)}
-              aria-label={t('home.goToSlide', { n: index + 1 })}
-            />
-          ))}
-        </div>
       </main>
 
       <footer className="site-footer">
