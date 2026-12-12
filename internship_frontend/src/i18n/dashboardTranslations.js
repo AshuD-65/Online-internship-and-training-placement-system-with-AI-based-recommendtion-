@@ -39,7 +39,7 @@ export const dashboardTranslations = {
     'cand.recommendedBadge': 'Recommended',
     'cand.recCompatDesc': 'High compatibility calculated based on your matched skillset.',
     'cand.matchedSkills': 'Matched Skills:',
-    'cand.generalMatch': 'General Profile Match',
+    'cand.generalMatch': 'Profile-based Match',
     'cand.applyAiBtn': 'Apply with AI Profile ↗',
     'cand.allOppsTitle': 'All Published Opportunities ({count})',
     'cand.remoteHybrid': 'Remote/Hybrid',

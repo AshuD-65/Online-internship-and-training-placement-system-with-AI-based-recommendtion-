@@ -194,11 +194,7 @@ export default function CandidateDashboard() {
     const matchedFull =
       allInternships.find((i) => i.internship_id === internshipObj.internship_id) || internshipObj
     setSelectedInternship(matchedFull)
-    const defaultDirect =
-      canUseCoordinatorChat &&
-      hasRecommendationLetter &&
-      matchedFull.accepts_non_academic !== false
-    setApplyMode(defaultDirect ? 'direct' : 'coordinator_approval')
+    setApplyMode(canUseCoordinatorChat ? 'coordinator_approval' : 'direct')
     setApplyMsg('')
     setCoverLetter('')
     setNonAcademicForm({
@@ -356,6 +352,28 @@ export default function CandidateDashboard() {
     'UI/UX Design', 'Git', 'Docker', 'REST APIs', 'Cybersecurity',
   ]
 
+  const departmentSkills = {
+    'Computer Science': ['Python', 'Java', 'JavaScript', 'React', 'SQL', 'Git', 'Docker', 'Data Structures', 'Cybersecurity'],
+    'Software Engineering': ['Python', 'JavaScript', 'React', 'Node.js', 'SQL', 'Git', 'REST APIs', 'Docker', 'Software Testing'],
+    'Information Technology': ['Networking', 'Linux', 'Cloud Computing', 'Cybersecurity', 'Database Administration', 'IT Support', 'Windows Server'],
+    'Information Systems': ['SQL', 'Business Analysis', 'Excel', 'PowerBI', 'Data Analysis', 'ERP Systems', 'Project Management'],
+    'Electrical and Computer Engineering': ['Circuit Design', 'Embedded Systems', 'MATLAB', 'C++', 'PLC', 'Arduino', 'IoT'],
+    'Mechanical Engineering': ['AutoCAD', 'SolidWorks', 'MATLAB', 'Manufacturing', 'Thermodynamics', 'CAD/CAM'],
+    'Civil Engineering': ['AutoCAD', 'Civil 3D', 'Structural Design', 'Surveying', 'Construction Management', 'Revit'],
+    'Industrial Engineering': ['Operations Research', 'Lean Manufacturing', 'Process Improvement', 'Excel', 'Six Sigma', 'Project Management'],
+    'Accounting and Finance': ['Accounting', 'Excel', 'Financial Analysis', 'Bookkeeping', 'Taxation', 'QuickBooks', 'Auditing'],
+    'Business Administration': ['Leadership', 'Strategic Planning', 'Project Management', 'Communication', 'Microsoft Office'],
+    'Management': ['Leadership', 'Strategic Planning', 'Negotiation', 'Project Management', 'Communication'],
+    'Marketing Management': ['Digital Marketing', 'Market Research', 'SEO', 'Content Marketing', 'Sales', 'Social Media'],
+    'Economics': ['Econometrics', 'Data Analysis', 'Excel', 'Stata', 'R', 'SPSS', 'Research'],
+    'Public Health': ['Public Health Research', 'Epidemiology', 'SPSS', 'Data Analysis', 'Health Education', 'Monitoring and Evaluation'],
+    'Nursing': ['Patient Care', 'Clinical Nursing', 'First Aid', 'Health Assessment', 'Medical Documentation'],
+    'Medicine': ['Clinical Diagnosis', 'Patient Care', 'Medical Research', 'Emergency Care'],
+    'Pharmacy': ['Pharmaceutical Care', 'Drug Information', 'Clinical Pharmacy', 'Laboratory Techniques'],
+    'Law': ['Legal Research', 'Contract Drafting', 'Case Analysis', 'Legal Writing', 'Negotiation'],
+  }
+  const departmentSkillOptions = departmentSkills[profile?.department] || popularSkills
+
   const handleAddSkill = async (newSkillName) => {
     const trimmed = (newSkillName || '').trim()
     if (!trimmed) return
@@ -415,35 +433,12 @@ export default function CandidateDashboard() {
     if (!selectedInternship) return
     setApplying(true)
     setApplyMsg('')
-    const usingDirect = canUseCoordinatorChat && applyMode === 'direct'
     try {
-      let res
-      if (usingDirect) {
-        const formData = new FormData()
-        formData.append('internship_id', String(selectedInternship.internship_id))
-        formData.append('apply_mode', 'direct')
-        formData.append('cover_letter', coverLetter)
-        if (nonAcademicForm.recommendation_message_id) {
-          formData.append('recommendation_message_id', nonAcademicForm.recommendation_message_id)
-        }
-        formData.append('preferred_start_date', nonAcademicForm.preferred_start_date)
-        formData.append('availability_duration', nonAcademicForm.availability_duration)
-        formData.append('contact_phone', nonAcademicForm.contact_phone)
-        if (nonAcademicForm.portfolio_url.trim()) {
-          formData.append('portfolio_url', nonAcademicForm.portfolio_url.trim())
-        }
-        if (nonAcademicForm.cv_file) {
-          formData.append('cv_file', nonAcademicForm.cv_file)
-        }
-        res = await api.post('/applications/submit/', formData)
-      } else {
-        res = await api.post('/applications/submit/', {
-          internship_id: selectedInternship.internship_id,
-          apply_mode: 'coordinator_approval',
-          cover_letter: coverLetter,
-        })
-      }
-      setApplyMsg(res.data?.message || (usingDirect ? t('cand.appSubmittedDirect') : t('cand.appSubmitted')))
+      const res = await api.post('/applications/submit/', {
+        internship_id: selectedInternship.internship_id,
+        apply_mode: 'coordinator_approval',
+      })
+      setApplyMsg(res.data?.message || t('cand.appSubmitted'))
       setTimeout(() => {
         setSelectedInternship(null)
         setCoverLetter('')
@@ -1011,6 +1006,7 @@ export default function CandidateDashboard() {
                       type="text"
                       value={skillInput}
                       onChange={(e) => setSkillInput(e.target.value)}
+                      list="candidate-skill-options"
                       placeholder={t('cand.skillPlaceholder')}
                       style={{
                         flex: 1,
@@ -1022,6 +1018,11 @@ export default function CandidateDashboard() {
                         fontSize: '13px',
                       }}
                     />
+                    <datalist id="candidate-skill-options">
+                      {departmentSkillOptions.map((skill) => (
+                        <option key={skill} value={skill} />
+                      ))}
+                    </datalist>
                     <button
                       type="submit"
                       className="btn-confirm"
@@ -1036,7 +1037,7 @@ export default function CandidateDashboard() {
                       {t('cand.quickSuggestions')}
                     </small>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
-                      {popularSkills
+                      {departmentSkillOptions
                         .filter((ps) => !currentSkills.some((s) => s.skill_name?.toLowerCase() === ps.toLowerCase()))
                         .slice(0, 8)
                         .map((ps) => (
@@ -1222,183 +1223,43 @@ export default function CandidateDashboard() {
       {selectedInternship && (
         <div className="modal-backdrop">
           <div className="modal-card" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3>{t('cand.applyModalTitle', { title: selectedInternship.title })}</h3>
-            <p className="modal-sub">{t('cand.applyModalSub')}</p>
-
-            {canUseCoordinatorChat && hasRecommendationLetter && selectedInternship.accepts_non_academic !== false && (
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => setApplyMode('direct')}
-                  className={`btn-sm ${applyMode === 'direct' ? 'btn-accept' : 'secondary'}`}
-                  style={{ flex: 1, padding: '8px 12px', fontSize: '12px' }}
-                >
-                  {t('cand.modeDirectBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setApplyMode('coordinator_approval')}
-                  className={`btn-sm ${applyMode === 'coordinator_approval' ? 'btn-accept' : 'secondary'}`}
-                  style={{ flex: 1, padding: '8px 12px', fontSize: '12px' }}
-                >
-                  {t('cand.modeCoordApprovalBtn')}
-                </button>
-              </div>
-            )}
-
-            {canUseCoordinatorChat && applyMode !== 'direct' && (
-              <div style={{ marginBottom: '12px' }}>
-                <p className="modal-sub" style={{ color: '#FFB877', fontSize: '13px', background: '#3A2411', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(242, 140, 40, 0.45)', marginBottom: '6px' }}>
-                  {t('cand.coordQueueNotice')}
-                </p>
-                {!hasRecommendationLetter && selectedInternship.accepts_non_academic !== false && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedInternship(null)
-                      setShowChat(true)
-                      loadChatThreadAndMessages()
-                    }}
-                    style={{ background: 'none', border: 'none', color: '#FFB877', fontSize: '12px', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
-                  >
-                    {t('cand.wantDirectApplyHint')}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {canUseCoordinatorChat && applyMode === 'direct' && (
-              <>
-                <p className="modal-sub" style={{ color: '#86EFAC', fontSize: '13px', background: 'rgba(134, 239, 172, 0.08)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(134, 239, 172, 0.25)' }}>
-                  {t('cand.nonAcademicDirectNotice')}
-                </p>
-
-                <div
-                  style={{
-                    background: '#141110',
-                    border: '1px solid #3A302B',
-                    borderRadius: '8px',
-                    padding: '10px 14px',
-                    marginBottom: '12px',
-                    fontSize: '12px',
-                    color: '#ffffff',
-                  }}
-                >
-                  <strong style={{ display: 'block', marginBottom: '6px', color: '#ffffff' }}>{t('cand.reqCheckTitle')}</strong>
-                  {selectedInternship.requirements && (
-                    <div style={{ marginBottom: '4px' }}>• {selectedInternship.requirements}</div>
-                  )}
-                  {selectedInternship.min_cgpa && (
-                    <div style={{ marginBottom: '4px', color: parseFloat(profile?.cgpa || 0) >= parseFloat(selectedInternship.min_cgpa) ? '#86EFAC' : '#FF8A80' }}>
-                      • {t('cand.minCgpaLabel', { cgpa: selectedInternship.min_cgpa })} (Yours: {profile?.cgpa || t('common.na')})
-                    </div>
-                  )}
-                  <div style={{ color: '#86EFAC' }}>
-                    • ✓ {t('cand.letterStatusReceived')}
-                  </div>
-                </div>
-              </>
-            )}
-
+            <h3>{selectedInternship.title}</h3>
+            <p className="modal-sub">{selectedInternship.organization_name || selectedInternship.organization?.organization_name || 'Company'}</p>
             {applyMsg && <div className="feedback-banner">{applyMsg}</div>}
 
-            <div className="dash-form">
-              {canUseCoordinatorChat && applyMode === 'direct' && (
-                <>
-                  <div className="form-field">
-                    <label>{t('cand.selectRecLetter')}</label>
-                    <select
-                      value={nonAcademicForm.recommendation_message_id}
-                      onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, recommendation_message_id: e.target.value })}
-                      required
-                    >
-                      {recommendationLetters.map((ltr) => (
-                        <option key={ltr.message_id} value={ltr.message_id}>
-                          {ltr.file_name} ({ltr.issued_by})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            <div style={{ display: 'grid', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px' }}>
+                <strong style={{ color: '#FFB877', display: 'block', marginBottom: '6px' }}>Internship details</strong>
+                <p style={{ color: '#fff', margin: '0 0 8px', whiteSpace: 'pre-line' }}>{selectedInternship.description || 'No description provided.'}</p>
+                <div style={{ color: '#ccc', fontSize: '13px', display: 'grid', gap: '5px' }}>
+                  <div><b>Requirements:</b> {selectedInternship.requirements || 'Not specified'}</div>
+                  <div><b>Location:</b> {selectedInternship.location || 'Not specified'}</div>
+                  <div><b>Type:</b> {selectedInternship.internship_type || 'Not specified'}</div>
+                  <div><b>Positions:</b> {selectedInternship.available_positions || 'Not specified'}</div>
+                  <div><b>Application deadline:</b> {selectedInternship.application_deadline || 'Not specified'}</div>
+                  <div><b>Start date:</b> {selectedInternship.start_date || 'Not specified'}</div>
+                  <div><b>End date:</b> {selectedInternship.end_date || 'Not specified'}</div>
+                  {selectedInternship.min_cgpa && <div><b>Minimum CGPA:</b> {selectedInternship.min_cgpa}</div>}
+                </div>
+              </div>
 
-                  <div className="form-row">
-                    <div className="form-field">
-                      <label>{t('cand.prefStartDate')}</label>
-                      <input
-                        type="date"
-                        value={nonAcademicForm.preferred_start_date}
-                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, preferred_start_date: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-field">
-                      <label>{t('cand.availabilityDuration')}</label>
-                      <select
-                        value={nonAcademicForm.availability_duration}
-                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, availability_duration: e.target.value })}
-                        required
-                      >
-                        <option value="">{t('cand.chooseDuration')}</option>
-                        <option value="1 Month">1 Month</option>
-                        <option value="2 Months">2 Months</option>
-                        <option value="3 Months">3 Months</option>
-                        <option value="4 Months">4 Months</option>
-                        <option value="6 Months">6 Months</option>
-                        <option value="Summer Break">Summer Break</option>
-                      </select>
-                    </div>
-                  </div>
+              <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px' }}>
+                <strong style={{ color: '#FFB877', display: 'block', marginBottom: '6px' }}>Company information</strong>
+                <div style={{ color: '#ccc', fontSize: '13px', display: 'grid', gap: '5px' }}>
+                  <div><b>Name:</b> {selectedInternship.organization?.organization_name || selectedInternship.organization_name || 'Not specified'}</div>
+                  {selectedInternship.organization?.description && <div><b>About:</b> {selectedInternship.organization.description}</div>}
+                  {selectedInternship.organization?.address && <div><b>Address:</b> {selectedInternship.organization.address}</div>}
+                  {selectedInternship.organization?.email && <div><b>Email:</b> {selectedInternship.organization.email}</div>}
+                  {selectedInternship.organization?.phone && <div><b>Phone:</b> {selectedInternship.organization.phone}</div>}
+                  {selectedInternship.organization?.website && <div><b>Website:</b> {selectedInternship.organization.website}</div>}
+                </div>
+              </div>
 
-                  <div className="form-row">
-                    <div className="form-field">
-                      <label>{t('cand.contactPhone')}</label>
-                      <input
-                        type="tel"
-                        value={nonAcademicForm.contact_phone}
-                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, contact_phone: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="form-field">
-                      <label>{t('cand.portfolioUrl')}</label>
-                      <input
-                        type="url"
-                        placeholder="https://github.com/username"
-                        value={nonAcademicForm.portfolio_url}
-                        onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, portfolio_url: e.target.value })}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="form-field">
-                    <label>
-                      {t('cand.cvUploadLabel')} {selectedInternship.requires_cv !== false && !documentsStatus?.cv_document ? '*' : ''}
-                    </label>
-                    {documentsStatus?.cv_document && (
-                      <small style={{ color: '#86EFAC', display: 'block', marginBottom: '6px', fontSize: '12px' }}>
-                        {t('cand.usingSavedCvNote', { name: documentsStatus.cv_document.file_name })}
-                      </small>
-                    )}
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                      onChange={(e) => setNonAcademicForm({ ...nonAcademicForm, cv_file: e.target.files?.[0] || null })}
-                      required={selectedInternship.requires_cv !== false && !documentsStatus?.cv_document}
-                    />
-                  </div>
-
-                  <label style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff', display: 'block', marginBottom: '6px' }}>
-                    {t('cand.motivationLabel')}
-                  </label>
-                </>
-              )}
-
-              <textarea
-                rows={canUseCoordinatorChat && applyMode === 'direct' ? 4 : 6}
-                placeholder={t('cand.coverLetterPlaceholder')}
-                value={coverLetter}
-                onChange={(e) => setCoverLetter(e.target.value)}
-                className="modal-textarea"
-              />
+              <div className="feedback-banner" style={{ margin: 0 }}>
+                {canUseCoordinatorChat
+                  ? 'Your complete profile, saved CV, and recommendation letter (if issued) will be sent to your University Coordinator for review.'
+                  : 'Your complete profile, saved CV, and recommendation letter (if required) will be sent directly to the company.'}
+              </div>
             </div>
 
             <div className="modal-buttons">

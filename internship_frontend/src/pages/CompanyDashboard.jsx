@@ -48,7 +48,7 @@ export default function CompanyDashboard() {
   const [certForm, setCertForm] = useState({ certificate_number: '', file: null })
 
   const [feedbackMsg, setFeedbackMsg] = useState('')
-  const [advisorForm, setAdvisorForm] = useState({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '', password: '' })
+  const [advisorForm, setAdvisorForm] = useState({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '' })
   const [advisorFeedback, setAdvisorFeedback] = useState('')
   const [rejectionError, setRejectionError] = useState(null)
 
@@ -219,7 +219,7 @@ export default function CompanyDashboard() {
     setAdvisorFeedback('')
     try {
       await api.post('/company/advisors/register/', advisorForm)
-      setAdvisorForm({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '', password: '' })
+      setAdvisorForm({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '' })
       setAdvisorFeedback(t('comp.advisorRegistered'))
       await loadCompanyData()
     } catch (err) {
@@ -675,13 +675,23 @@ export default function CompanyDashboard() {
               </div>
             </div>
 
-            <form onSubmit={handleRegisterAdvisor} className="dash-form" style={{ marginBottom: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-              <input placeholder={t('comp.advFirstName')} value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required />
-              <input placeholder={t('comp.advLastName')} value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required />
-              <input type="email" placeholder={t('comp.advEmail')} value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required />
-              <input type="tel" placeholder={t('comp.advPhone')} value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} />
-              <input placeholder={t('comp.advSpec')} value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} />
-              <input type="password" placeholder={t('comp.advPass')} minLength={8} value={advisorForm.password} onChange={(e) => setAdvisorForm({ ...advisorForm, password: e.target.value })} required />
+            <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ marginBottom: 24, padding: 20 }}>
+              <div className="dash-card-head" style={{ marginBottom: 14 }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>Register a company advisor</h3>
+                  <p className="dash-sub" style={{ marginBottom: 0 }}>The system creates a secure temporary password and sends it to the advisor email.</p>
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-field"><label>First name *</label><input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required /></div>
+                <div className="form-field"><label>Last name *</label><input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required /></div>
+              </div>
+              <div className="form-row">
+                <div className="form-field"><label>Email address *</label><input type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required /></div>
+                <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
+              </div>
+              <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
+              <div className="feedback-banner" style={{ marginBottom: 12 }}>No password field is needed. Credentials are generated and emailed automatically.</div>
               <button type="submit" className="btn-confirm">{t('comp.registerAdvisorBtn')}</button>
             </form>
             {advisorFeedback && <div className="feedback-banner" role="status">{advisorFeedback}</div>}

@@ -199,6 +199,14 @@ def internship_list(request):
         results.append({
             'internship_id': internship.internship_id,
             'organization_name': internship.organization.organization_name if internship.organization else None,
+            'organization': {
+                'organization_name': internship.organization.organization_name if internship.organization else None,
+                'email': internship.organization.email if internship.organization else None,
+                'phone': internship.organization.phone if internship.organization else None,
+                'address': internship.organization.address if internship.organization else None,
+                'website': internship.organization.website if internship.organization else None,
+                'description': internship.organization.description if internship.organization else None,
+            } if internship.organization else None,
             'title': internship.title,
             'description': internship.description,
             'requirements': internship.requirements,
@@ -1662,10 +1670,10 @@ def company_advisor_register(request):
     if err_response:
         return err_response
     first = (request.data.get('first_name') or '').strip(); last = (request.data.get('last_name') or '').strip()
-    email = (request.data.get('email') or '').strip().lower(); password = request.data.get('password') or ''
+    email = (request.data.get('email') or '').strip().lower()
     phone = (request.data.get('phone_number') or '').strip()
-    if not first or not last or not email or len(password) < 8:
-        return Response({'error': 'First name, last name, email, and a password of at least 8 characters are required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if not first or not last or not email:
+        return Response({'error': 'First name, last name, and email are required.'}, status=status.HTTP_400_BAD_REQUEST)
     if Users.objects.filter(email__iexact=email).exists():
         return Response({'error': 'This email is already registered.'}, status=status.HTTP_400_BAD_REQUEST)
     if phone_number_in_use(phone):
@@ -1673,11 +1681,26 @@ def company_advisor_register(request):
     role = Roles.objects.filter(role_name='Company Advisor').first()
     if not role:
         return Response({'error': 'Company Advisor role is not configured.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    password = secrets.token_urlsafe(12)
     now = timezone.now()
     with transaction.atomic():
         user = Users.objects.create(role=role, first_name=first, last_name=last, email=email, password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), phone_number=phone or None, created_at=now, updated_at=now)
         advisor = CompanyAdvisors.objects.create(user=user, organization=admin.organization, specialization=(request.data.get('specialization') or '').strip() or None, created_at=now)
-    return Response({'message': 'Company advisor registered.', 'advisor_id': advisor.advisor_id}, status=status.HTTP_201_CREATED)
+    subject = 'Your InternConnect Company Advisor account'
+    message = (
+        f'Hello {first} {last},\n\n'
+        f'Your Company Advisor account for {admin.organization.organization_name} has been created.\n'
+        f'Email: {email}\nTemporary password: {password}\n\n'
+        'Please sign in and change your password immediately.'
+    )
+    try:
+        send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+    except Exception as exc:
+        return Response(
+            {'error': f'Advisor was created, but the password email could not be sent: {exc}'},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    return Response({'message': 'Company advisor registered and credentials sent by email.', 'advisor_id': advisor.advisor_id}, status=status.HTTP_201_CREATED)
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
