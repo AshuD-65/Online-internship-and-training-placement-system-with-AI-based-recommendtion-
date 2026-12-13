@@ -1217,6 +1217,38 @@ def update_internship(request, internship_id):
     })
 
 
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_internship(request, internship_id):
+    try:
+        company_admin = OrganizationAdmins.objects.get(user_id=request.user.user_id)
+    except OrganizationAdmins.DoesNotExist:
+        return Response(
+            {"error": "You are not assigned as a Company Admin."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    try:
+        internship = Internships.objects.get(
+            internship_id=internship_id,
+            organization=company_admin.organization,
+        )
+    except Internships.DoesNotExist:
+        return Response(
+            {"error": "Internship not found for your organization."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    if Applications.objects.filter(internship=internship).exists():
+        return Response(
+            {"error": "This opportunity cannot be deleted because candidates have applied."},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    internship.delete()
+    return Response({"message": "Internship deleted successfully."})
+
+
 @api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def update_internship_status(request, internship_id):

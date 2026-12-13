@@ -6,6 +6,7 @@ export default function FreeDateInput({
   value,
   onChange,
   required = false,
+  min,
 }) {
   const { t } = useLanguage()
   const [day, setDay] = useState('')
@@ -291,6 +292,7 @@ export default function FreeDateInput({
           ref={pickerRef}
           type="date"
           value={value || ''}
+          min={min}
           onChange={handleCalendarPicker}
           style={{
             position: 'absolute',

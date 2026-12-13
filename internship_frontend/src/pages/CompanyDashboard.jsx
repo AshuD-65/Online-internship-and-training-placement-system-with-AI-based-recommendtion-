@@ -14,6 +14,7 @@ export default function CompanyDashboard() {
 
   const [internships, setInternships] = useState([])
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [editingInternship, setEditingInternship] = useState(null)
   const [createForm, setCreateForm] = useState({
     title: '',
     description: '',
@@ -93,9 +94,44 @@ export default function CompanyDashboard() {
     }
   }
 
+  const resetCreateForm = () => {
+    setEditingInternship(null)
+    setFeedbackMsg('')
+    setCreateForm({
+      title: '',
+      description: '',
+      requirements: '',
+      location: '',
+      internship_type: 'on-site',
+      compensation_type: 'paid',
+      application_deadline: '',
+      start_date: '',
+      end_date: '',
+      available_positions: 1,
+      accepts_non_academic: true,
+      requires_recommendation_letter: true,
+      requires_cv: true,
+      min_cgpa: '',
+    })
+  }
+
   const handleCreateInternship = async (e) => {
     e.preventDefault()
     setFeedbackMsg('')
+
+    if (!createForm.location.trim()) {
+      setFeedbackMsg('Location is required.')
+      return
+    }
+    if (!createForm.application_deadline) {
+      setFeedbackMsg('Application deadline is required.')
+      return
+    }
+    const today = new Date().toISOString().split('T')[0]
+    if (createForm.application_deadline < today) {
+      setFeedbackMsg('Application deadline cannot be in the past.')
+      return
+    }
 
     const compTag = createForm.compensation_type === 'unpaid' ? '[Unpaid Internship]' : '[Paid Internship]'
     const userDesc = createForm.description.trim()
@@ -105,15 +141,15 @@ export default function CompanyDashboard() {
       title: createForm.title.trim(),
       description: finalDesc,
       requirements: createForm.requirements.trim() || null,
-      location: createForm.location.trim() || null,
+      location: createForm.location.trim(),
       internship_type: (createForm.internship_type || 'on-site').toLowerCase(),
       available_positions: Number(createForm.available_positions) || 1,
-      application_deadline: createForm.application_deadline || null,
+      application_deadline: createForm.application_deadline,
       start_date: createForm.start_date || null,
       end_date: createForm.end_date || null,
-      accepts_non_academic: Boolean(createForm.accepts_non_academic),
-      requires_recommendation_letter: Boolean(createForm.requires_recommendation_letter),
-      requires_cv: Boolean(createForm.requires_cv),
+      accepts_non_academic: true,
+      requires_recommendation_letter: false,
+      requires_cv: true,
       min_cgpa: createForm.min_cgpa ? Number(createForm.min_cgpa) : null,
     }
 
@@ -128,9 +164,15 @@ export default function CompanyDashboard() {
     }
 
     try {
-      await api.post('/company/internships/create/', payload)
-      alert(t('comp.internshipCreated'))
+      if (editingInternship) {
+        await api.patch(`/company/internships/${editingInternship.internship_id}/update/`, payload)
+        alert('Internship updated successfully.')
+      } else {
+        await api.post('/company/internships/create/', payload)
+        alert(t('comp.internshipCreated'))
+      }
       setShowCreateModal(false)
+      setEditingInternship(null)
       setCreateForm({
         title: '',
         description: '',
@@ -168,6 +210,40 @@ export default function CompanyDashboard() {
       loadCompanyData()
     } catch (err) {
       alert(t('comp.statusUpdateFail', { detail: err.response?.data?.error || err.message }))
+    }
+  }
+
+  const handleEditInternship = (internship) => {
+    setEditingInternship(internship)
+    setFeedbackMsg('')
+    const description = (internship.description || '')
+      .replace(/^\[(?:Paid|Unpaid) Internship\]\s*/, '')
+    setCreateForm({
+      title: internship.title || '',
+      description,
+      requirements: internship.requirements || '',
+      location: internship.location || '',
+      internship_type: internship.internship_type || 'on-site',
+      compensation_type: (internship.description || '').includes('[Unpaid Internship]') ? 'unpaid' : 'paid',
+      application_deadline: internship.application_deadline || '',
+      start_date: internship.start_date || '',
+      end_date: internship.end_date || '',
+      available_positions: internship.available_positions || 1,
+      accepts_non_academic: true,
+      requires_recommendation_letter: false,
+      requires_cv: true,
+      min_cgpa: internship.min_cgpa || '',
+    })
+    setShowCreateModal(true)
+  }
+
+  const handleDeleteInternship = async (internship) => {
+    if (!window.confirm(`Delete "${internship.title}"?`)) return
+    try {
+      await api.delete(`/company/internships/${internship.internship_id}/delete/`)
+      await loadCompanyData()
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete internship.')
     }
   }
 
@@ -359,7 +435,7 @@ export default function CompanyDashboard() {
                 <h2>{t('comp.managedTitle')}</h2>
                 <p className="section-desc">{t('comp.managedDesc')}</p>
               </div>
-              <button onClick={() => setShowCreateModal(true)} className="primary-button">
+              <button onClick={() => { resetCreateForm(); setShowCreateModal(true) }} className="primary-button">
                 {t('comp.postNewBtn')}
               </button>
             </div>
@@ -369,7 +445,7 @@ export default function CompanyDashboard() {
             ) : internships.length === 0 ? (
               <div className="empty-state-box">
                 <p>{t('comp.noInternships')}</p>
-                <button onClick={() => setShowCreateModal(true)} className="primary-button" style={{ marginTop: '10px' }}>
+                <button onClick={() => { resetCreateForm(); setShowCreateModal(true) }} className="primary-button" style={{ marginTop: '10px' }}>
                   {t('comp.postFirstBtn')}
                 </button>
               </div>
@@ -393,10 +469,23 @@ export default function CompanyDashboard() {
                       <span>{t('comp.positionsLabel', { count: intn.available_positions })}</span>
                       <span>{t('comp.deadlineLabel', { date: intn.application_deadline || t('cand.open') })}</span>
                       {intn.min_cgpa && <span>{t('cand.minCgpaLabel', { cgpa: intn.min_cgpa })}</span>}
-                      <span>{intn.accepts_non_academic === false ? t('cand.nonAcademicNotAccepted') : t('cand.acceptsNonAcademicTag')}</span>
                     </div>
 
                     <div className="job-card-actions" style={{ marginTop: '15px' }}>
+                      <button
+                        onClick={() => handleEditInternship(intn)}
+                        className="btn-sm secondary"
+                        style={{ marginRight: '6px' }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteInternship(intn)}
+                        className="btn-sm btn-reject"
+                        style={{ marginRight: '6px' }}
+                      >
+                        Delete
+                      </button>
                       {intn.status === 'draft' && (
                         <button
                           onClick={() => handleInternshipStatus(intn.internship_id, 'published')}
@@ -720,7 +809,7 @@ export default function CompanyDashboard() {
       {showCreateModal && (
         <div className="modal-backdrop">
           <div className="modal-card modal-wide">
-            <h3>{t('comp.createModalTitle')}</h3>
+            <h3>{editingInternship ? 'Edit Opportunity' : t('comp.createModalTitle')}</h3>
             <p className="modal-sub">{t('comp.createModalSub')}</p>
 
             {feedbackMsg && <div className="feedback-banner">{feedbackMsg}</div>}
@@ -759,8 +848,9 @@ export default function CompanyDashboard() {
 
               <div className="form-row">
                 <div className="form-field">
-                  <label>{t('comp.location')}</label>
+                  <label>{t('comp.location')} *</label>
                   <input
+                    required
                     value={createForm.location}
                     onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
                     placeholder={t('comp.locationPh')}
@@ -804,6 +894,8 @@ export default function CompanyDashboard() {
                   label={t('comp.appDeadline')}
                   value={createForm.application_deadline}
                   onChange={(val) => setCreateForm({ ...createForm, application_deadline: val })}
+                  required
+                  min={new Date().toISOString().split('T')[0]}
                 />
               </div>
 
@@ -820,66 +912,25 @@ export default function CompanyDashboard() {
                 />
               </div>
 
-              <div
-                style={{
-                  marginTop: '12px',
-                  padding: '12px',
-                  borderRadius: '8px',
-                  background: '#141110',
-                  border: '1px solid #3A302B',
-                }}
-              >
-                <strong style={{ display: 'block', fontSize: '13px', color: '#FFB877', marginBottom: '8px' }}>
-                  {t('comp.nonAcadSectionTitle')}
-                </strong>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', marginBottom: '8px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={createForm.accepts_non_academic}
-                    onChange={(e) => setCreateForm({ ...createForm, accepts_non_academic: e.target.checked })}
-                  />
-                  {t('comp.acceptsNonAcad')}
-                </label>
-                {createForm.accepts_non_academic && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={createForm.requires_recommendation_letter}
-                        onChange={(e) => setCreateForm({ ...createForm, requires_recommendation_letter: e.target.checked })}
-                      />
-                      {t('comp.reqRecLetter')}
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={createForm.requires_cv}
-                        onChange={(e) => setCreateForm({ ...createForm, requires_cv: e.target.checked })}
-                      />
-                      {t('comp.reqCv')}
-                    </label>
-                    <div className="form-field" style={{ marginTop: '4px' }}>
-                      <label style={{ fontSize: '12px' }}>{t('comp.minCgpa')}</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="1.50"
-                        max="4.00"
-                        placeholder="2.50"
-                        value={createForm.min_cgpa}
-                        onChange={(e) => setCreateForm({ ...createForm, min_cgpa: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                )}
+              <div className="form-field" style={{ marginTop: '12px' }}>
+                <label>{t('comp.minCgpa')}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1.50"
+                  max="4.00"
+                  placeholder="2.50"
+                  value={createForm.min_cgpa}
+                  onChange={(e) => setCreateForm({ ...createForm, min_cgpa: e.target.value })}
+                />
               </div>
 
               <div className="modal-buttons" style={{ marginTop: '20px' }}>
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn-cancel">
+                <button type="button" onClick={() => { setShowCreateModal(false); resetCreateForm() }} className="btn-cancel">
                   {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn-confirm">
-                  {t('comp.publishInternship')}
+                  {editingInternship ? 'Save Changes' : t('comp.publishInternship')}
                 </button>
               </div>
             </form>

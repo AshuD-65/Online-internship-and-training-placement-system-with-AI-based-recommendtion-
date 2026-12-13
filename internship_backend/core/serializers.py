@@ -239,6 +239,12 @@ class FlexibleDateField(serializers.DateField):
 class InternshipCreateSerializer(serializers.ModelSerializer):
     description = serializers.CharField(required=False, allow_blank=True)
     requirements = serializers.CharField(required=True, allow_blank=False)
+    location = serializers.CharField(required=True, allow_blank=False, max_length=255)
+    application_deadline = FlexibleDateField(
+        required=True,
+        allow_null=False,
+        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
+    )
     accepts_non_academic = serializers.BooleanField(required=False, default=True)
     requires_recommendation_letter = serializers.BooleanField(required=False, default=True)
     requires_cv = serializers.BooleanField(required=False, default=True)
@@ -247,11 +253,6 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
         decimal_places=2,
         required=False,
         allow_null=True,
-    )
-    application_deadline = FlexibleDateField(
-        required=False,
-        allow_null=True,
-        input_formats=['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y', '%Y/%m/%d', 'iso-8601']
     )
     start_date = FlexibleDateField(
         required=False,
@@ -299,6 +300,18 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Requirements and required skills are required.")
         return value.strip()
 
+    def validate_location(self, value):
+        if not value or not value.strip():
+            raise serializers.ValidationError("Location is required.")
+        return value.strip()
+
+    def validate_application_deadline(self, value):
+        if value is None:
+            raise serializers.ValidationError("Application deadline is required.")
+        if value < timezone.localdate():
+            raise serializers.ValidationError("Application deadline cannot be in the past.")
+        return value
+
     def validate_internship_type(self, value):
         if not value:
             return "on-site"
@@ -339,6 +352,7 @@ class InternshipCreateSerializer(serializers.ModelSerializer):
 
 
 class InternshipUpdateSerializer(serializers.ModelSerializer):
+    location = serializers.CharField(required=False, allow_blank=False, max_length=255)
     accepts_non_academic = serializers.BooleanField(required=False)
     requires_recommendation_letter = serializers.BooleanField(required=False)
     requires_cv = serializers.BooleanField(required=False)
@@ -397,6 +411,16 @@ class InternshipUpdateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Available positions must be at least 1."
             )
+        return value
+
+    def validate_location(self, value):
+        if not value or not value.strip():
+            raise serializers.ValidationError("Location is required.")
+        return value.strip()
+
+    def validate_application_deadline(self, value):
+        if value is not None and value < timezone.localdate():
+            raise serializers.ValidationError("Application deadline cannot be in the past.")
         return value
 
     def validate(self, attrs):
