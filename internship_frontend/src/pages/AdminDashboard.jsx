@@ -133,7 +133,6 @@ export default function AdminDashboard() {
   }
 
   const handleDeleteSkill = async (skillId, skillName) => {
-    if (!window.confirm(t('adm.confirmDeleteSkill', { name: skillName }))) return
     try {
       await api.delete(`/platform/skills/${skillId}/`)
       showNotice('success', t('adm.skillRemovedNotice', { name: skillName }))

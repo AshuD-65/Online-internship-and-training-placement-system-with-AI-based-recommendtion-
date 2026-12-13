@@ -1487,6 +1487,10 @@ def create_offer(request):
 
     application_id = serializer.validated_data["application_id"]
     response_deadline = serializer.validated_data.get("response_deadline")
+    interview_date = serializer.validated_data.get("interview_date")
+    interview_time = (serializer.validated_data.get("interview_time") or "").strip()
+    interview_location = (serializer.validated_data.get("interview_location") or "").strip()
+    offer_message = (serializer.validated_data.get("offer_message") or "").strip()
 
     try:
         application = Applications.objects.select_related(
@@ -1525,6 +1529,11 @@ def create_offer(request):
             {"error": "The response deadline cannot be in the past."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    if interview_date and interview_date < today:
+        return Response(
+            {"error": "Interview date cannot be in the past."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     offer = Offers.objects.create(
         application=application,
@@ -1552,15 +1561,43 @@ def create_offer(request):
     application.save(update_fields=["status", "updated_at"])
 
     # Notify the candidate about the new offer
+    interview_lines = []
+    if interview_date:
+        interview_lines.append(f"Interview date: {interview_date.strftime('%Y-%m-%d')}")
+    if interview_time:
+        interview_lines.append(f"Interview time: {interview_time}")
+    if interview_location:
+        interview_lines.append(f"Interview location: {interview_location}")
+
+    offer_details = "\n".join([
+        f"Opportunity: {application.internship.title}",
+        f"Location: {application.internship.location or 'To be confirmed'}",
+        f"Offer date: {today.strftime('%Y-%m-%d')}",
+        f"Response deadline: {response_deadline.strftime('%Y-%m-%d') if response_deadline else 'No deadline specified'}",
+        *interview_lines,
+        offer_message,
+    ])
+
     create_user_notification(
         user=application.applicant.user,
         title="Internship Offer Received",
-        message=(
-            f"You have received an internship offer for "
-            f"'{application.internship.title}'."
-        ),
+        message=offer_details,
         notification_type="offer",
     )
+
+    try:
+        send_mail(
+            f"Offer for {application.internship.title}",
+            f"Hello {application.applicant.user.first_name},\n\n"
+            f"You have received an offer.\n\n{offer_details}\n\n"
+            "Please sign in to InternConnect to accept or decline the offer.",
+            settings.DEFAULT_FROM_EMAIL,
+            [application.applicant.user.email],
+            fail_silently=False,
+        )
+    except Exception:
+        # The in-app notification remains the reliable source if email delivery is unavailable.
+        pass
 
     return Response(
         {
@@ -1695,6 +1732,49 @@ def company_advisors(request):
     })
 
 
+def _send_advisor_credentials(email, first, last, password, organization_name):
+    subject = 'Your InternConnect Company Advisor account'
+    message = (
+        f'Hello {first} {last},\n\n'
+        f'Your Company Advisor account for {organization_name} has been created.\n'
+        f'Email: {email}\n'
+        f'Temporary password: {password}\n\n'
+        'Please sign in and change your password immediately.'
+    )
+    brevo_api_key = os.getenv('BREVO_API_KEY', '').strip()
+    if brevo_api_key:
+        import json
+        import urllib.request
+        sender_email = (
+            os.getenv('BREVO_SENDER_EMAIL', '').strip()
+            or getattr(settings, 'DEFAULT_FROM_EMAIL', '').strip()
+            or getattr(settings, 'EMAIL_HOST_USER', '').strip()
+        )
+        if not sender_email or sender_email == 'noreply@internconnect.local':
+            raise ValueError('A verified Brevo sender email is required.')
+        body = json.dumps({
+            'sender': {'name': 'InternConnect', 'email': sender_email},
+            'to': [{'email': email}],
+            'subject': subject,
+            'textContent': message,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            'https://api.brevo.com/v3/smtp/email',
+            data=body,
+            headers={
+                'api-key': brevo_api_key,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            },
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=15) as response:
+            if not (200 <= response.status < 300):
+                raise ValueError(f'Brevo API returned HTTP {response.status}.')
+        return
+    send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def company_advisor_register(request):
@@ -1718,21 +1798,52 @@ def company_advisor_register(request):
     with transaction.atomic():
         user = Users.objects.create(role=role, first_name=first, last_name=last, email=email, password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), phone_number=phone or None, created_at=now, updated_at=now)
         advisor = CompanyAdvisors.objects.create(user=user, organization=admin.organization, specialization=(request.data.get('specialization') or '').strip() or None, created_at=now)
-    subject = 'Your InternConnect Company Advisor account'
-    message = (
-        f'Hello {first} {last},\n\n'
-        f'Your Company Advisor account for {admin.organization.organization_name} has been created.\n'
-        f'Email: {email}\nTemporary password: {password}\n\n'
-        'Please sign in and change your password immediately.'
-    )
     try:
-        send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+        _send_advisor_credentials(
+            email,
+            first,
+            last,
+            password,
+            admin.organization.organization_name,
+        )
     except Exception as exc:
         return Response(
             {'error': f'Advisor was created, but the password email could not be sent: {exc}'},
             status=status.HTTP_502_BAD_GATEWAY,
         )
     return Response({'message': 'Company advisor registered and credentials sent by email.', 'advisor_id': advisor.advisor_id}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_company_advisor(request, advisor_id):
+    admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
+
+    try:
+        advisor = CompanyAdvisors.objects.select_related("user").get(
+            advisor_id=advisor_id,
+            organization_id=admin.organization_id,
+        )
+    except CompanyAdvisors.DoesNotExist:
+        return Response(
+            {"error": "Advisor not found in your organization."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    if AdvisorAssignments.objects.filter(advisor=advisor).exists():
+        return Response(
+            {"error": "This advisor cannot be deleted while assigned to a placement."},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    user = advisor.user
+    with transaction.atomic():
+        advisor.delete()
+        user.delete()
+
+    return Response({"message": "Company advisor deleted successfully."})
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])

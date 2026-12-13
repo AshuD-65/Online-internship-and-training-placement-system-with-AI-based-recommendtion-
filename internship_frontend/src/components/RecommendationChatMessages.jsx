@@ -14,11 +14,12 @@ export default function RecommendationChatMessages({
   const [editingId, setEditingId] = useState(null)
   const [editDraft, setEditDraft] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [feedback, setFeedback] = useState('')
 
   const handleSave = async (msg) => {
     const trimmed = editDraft.trim()
     if (!trimmed && !msg.has_attachment) {
-      alert(t('chat.editEmptyErr'))
+      setFeedback(t('chat.editEmptyErr'))
       return
     }
     setBusyId(msg.message_id)
@@ -32,7 +33,6 @@ export default function RecommendationChatMessages({
   }
 
   const handleDelete = async (msg) => {
-    if (!window.confirm(t('chat.confirmDeleteMsg'))) return
     setBusyId(msg.message_id)
     try {
       await onDeleteMessage(msg)
@@ -64,6 +64,11 @@ export default function RecommendationChatMessages({
         marginBottom: '14px',
       }}
     >
+      {feedback && (
+        <div className="feedback-banner" role="status" style={{ marginBottom: '4px' }}>
+          {feedback}
+        </div>
+      )}
       {messages.length === 0 ? (
         <p style={{ color: '#ffffff', fontSize: '13px', textAlign: 'center', margin: '24px 0' }}>
           {emptyText}

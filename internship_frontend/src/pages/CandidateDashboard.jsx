@@ -455,10 +455,10 @@ export default function CandidateDashboard() {
   const handleOfferResponse = async (offerId, responseStatus) => {
     try {
       await api.post(`/offers/${offerId}/respond/`, { status: responseStatus })
-      alert(t('cand.offerSuccess', { status: translateStatus(responseStatus) }))
+      setApplyMsg(t('cand.offerSuccess', { status: translateStatus(responseStatus) }))
       loadDashboardData()
     } catch (err) {
-      alert(t('cand.offerError', { detail: err.response?.data?.error || err.message }))
+      setApplyMsg(t('cand.offerError', { detail: err.response?.data?.error || err.message }))
     }
   }
 

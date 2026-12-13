@@ -90,7 +90,7 @@ export default function AdvisorDashboard() {
         score: Number(evalForm.score),
         feedback: evalForm.feedback.trim(),
       })
-      alert(t('adv.evalDelivered'))
+      setModalFeedback(t('adv.evalDelivered'))
       setActiveModal(null)
       loadAdvisorData()
     } catch (err) {
@@ -111,7 +111,7 @@ export default function AdvisorDashboard() {
         status: attForm.status,
         remarks: attForm.remarks.trim() || null,
       })
-      alert(t('adv.attSaved'))
+      setModalFeedback(t('adv.attSaved'))
       setActiveModal(null)
       loadAdvisorData()
     } catch (err) {
@@ -133,7 +133,7 @@ export default function AdvisorDashboard() {
         achievements: progForm.achievements.trim() || null,
         challenges: progForm.challenges.trim() || null,
       })
-      alert(t('adv.progSaved'))
+      setModalFeedback(t('adv.progSaved'))
       setActiveModal(null)
       loadAdvisorData()
     } catch (err) {

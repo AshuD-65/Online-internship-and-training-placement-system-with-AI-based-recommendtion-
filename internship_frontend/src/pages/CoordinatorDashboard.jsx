@@ -192,12 +192,12 @@ export default function CoordinatorDashboard() {
         status: reviewStatus,
         remarks: remarks.trim() || undefined,
       })
-      alert(t('coord.appMarked', { status: translateStatus(reviewStatus) }))
+      setChatError(t('coord.appMarked', { status: translateStatus(reviewStatus) }))
       setSelectedVerification(null)
       setRemarks('')
       loadCoordinatorData()
     } catch (err) {
-      alert(t('coord.reviewFailed', { detail: err.response?.data?.error || err.message }))
+      setChatError(t('coord.reviewFailed', { detail: err.response?.data?.error || err.message }))
     } finally {
       setSubmitting(false)
     }
@@ -206,12 +206,11 @@ export default function CoordinatorDashboard() {
   const handleQuickAction = async (app, status) => {
     const appId = app.application_id || app.application?.application_id
     if (!appId) return
-    if (!window.confirm(t('coord.confirmQuick', { company: app.company_name || t('coord.theCompany'), status: translateStatus(status) }))) return
     try {
       await api.patch(`/coordinator/applications/${appId}/review/`, { status })
       loadCoordinatorData()
     } catch (err) {
-      alert(t('comp.actionFailed', { detail: err.response?.data?.error || err.message }))
+      setChatError(t('comp.actionFailed', { detail: err.response?.data?.error || err.message }))
     }
   }
 

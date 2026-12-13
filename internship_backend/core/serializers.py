@@ -474,6 +474,10 @@ class OfferCreateSerializer(serializers.Serializer):
         required=False,
         allow_null=True
     )
+    interview_date = serializers.DateField(required=False, allow_null=True)
+    interview_time = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    interview_location = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    offer_message = serializers.CharField(required=False, allow_blank=True, max_length=1000)
 
 
 class OfferResponseSerializer(serializers.Serializer):

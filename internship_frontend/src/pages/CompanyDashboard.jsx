@@ -37,6 +37,10 @@ export default function CompanyDashboard() {
   const [offerForm, setOfferForm] = useState({
     offer_date: new Date().toISOString().split('T')[0],
     response_deadline: '',
+    interview_date: '',
+    interview_time: '',
+    interview_location: '',
+    offer_message: '',
   })
 
   const [placements, setPlacements] = useState([])
@@ -166,10 +170,10 @@ export default function CompanyDashboard() {
     try {
       if (editingInternship) {
         await api.patch(`/company/internships/${editingInternship.internship_id}/update/`, payload)
-        alert('Internship updated successfully.')
+        setFeedbackMsg('Internship updated successfully.')
       } else {
         await api.post('/company/internships/create/', payload)
-        alert(t('comp.internshipCreated'))
+        setFeedbackMsg(t('comp.internshipCreated'))
       }
       setShowCreateModal(false)
       setEditingInternship(null)
@@ -209,7 +213,7 @@ export default function CompanyDashboard() {
       await api.patch(`/company/internships/${internshipId}/status/`, { status: newStatus })
       loadCompanyData()
     } catch (err) {
-      alert(t('comp.statusUpdateFail', { detail: err.response?.data?.error || err.message }))
+      setFeedbackMsg(t('comp.statusUpdateFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
@@ -238,12 +242,11 @@ export default function CompanyDashboard() {
   }
 
   const handleDeleteInternship = async (internship) => {
-    if (!window.confirm(`Delete "${internship.title}"?`)) return
     try {
       await api.delete(`/company/internships/${internship.internship_id}/delete/`)
       await loadCompanyData()
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to delete internship.')
+      setFeedbackMsg(err.response?.data?.error || 'Failed to delete internship.')
     }
   }
 
@@ -252,7 +255,7 @@ export default function CompanyDashboard() {
       await api.patch(`/company/applications/${applicationId}/status/`, { status: newStatus })
       loadCompanyData()
     } catch (err) {
-      alert(t('comp.appUpdateFail', { detail: err.response?.data?.error || err.message }))
+      setFeedbackMsg(t('comp.appUpdateFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
@@ -264,12 +267,16 @@ export default function CompanyDashboard() {
         application_id: showOfferModal.application_id,
         offer_date: offerForm.offer_date,
         response_deadline: offerForm.response_deadline || null,
+        interview_date: offerForm.interview_date || null,
+        interview_time: offerForm.interview_time.trim() || null,
+        interview_location: offerForm.interview_location.trim() || null,
+        offer_message: offerForm.offer_message.trim() || null,
       })
-      alert(t('comp.offerSent'))
+      setFeedbackMsg(t('comp.offerSent'))
       setShowOfferModal(null)
       loadCompanyData()
     } catch (err) {
-      alert(t('comp.offerFail', { detail: err.response?.data?.error || err.message }))
+      setFeedbackMsg(t('comp.offerFail', { detail: err.response?.data?.error || err.message }))
     }
   }
 
@@ -281,12 +288,22 @@ export default function CompanyDashboard() {
         placement_id: selectedPlacementForAdvisor.placement_id,
         advisor_id: Number(selectedAdvisorId),
       })
-      alert(t('comp.advisorAssigned'))
+      setAdvisorFeedback(t('comp.advisorAssigned'))
       setSelectedPlacementForAdvisor(null)
       setSelectedAdvisorId('')
       loadCompanyData()
     } catch (err) {
-      alert(t('comp.advisorAssignFail', { detail: err.response?.data?.error || err.message }))
+      setAdvisorFeedback(t('comp.advisorAssignFail', { detail: err.response?.data?.error || err.message }))
+    }
+  }
+
+  const handleDeleteAdvisor = async (advisor) => {
+    try {
+      await api.delete(`/company/advisors/${advisor.advisor_id}/delete/`)
+      setAdvisorFeedback('Company advisor deleted successfully.')
+      await loadCompanyData()
+    } catch (err) {
+      setAdvisorFeedback(err.response?.data?.error || 'Failed to delete the company advisor.')
     }
   }
 
@@ -313,15 +330,15 @@ export default function CompanyDashboard() {
         await api.patch(`/company/placements/${placement.placement_id}/activate/`, {
           actual_start_date: actionDate,
         })
-        alert(t('comp.placementActivated'))
+        setFeedbackMsg(t('comp.placementActivated'))
       } else if (type === 'complete') {
         await api.patch(`/company/placements/${placement.placement_id}/complete/`, {
           actual_end_date: actionDate,
         })
-        alert(t('comp.placementCompleted'))
+        setFeedbackMsg(t('comp.placementCompleted'))
       } else if (type === 'cert') {
         if (!certForm.file) {
-          alert(t('comp.selectPdfAlert'))
+          setFeedbackMsg(t('comp.selectPdfAlert'))
           return
         }
         const fd = new FormData()
@@ -332,13 +349,13 @@ export default function CompanyDashboard() {
         await api.post('/certificates/create/', fd, {
           headers: { 'Content-Type': 'multipart/form-data' },
         })
-        alert(t('comp.certIssued'))
+        setFeedbackMsg(t('comp.certIssued'))
       }
 
       setActionPlacement(null)
       loadCompanyData()
     } catch (err) {
-      alert(t('comp.actionFailed', { detail: err.response?.data?.error || err.message }))
+      setFeedbackMsg(t('comp.actionFailed', { detail: err.response?.data?.error || err.message }))
     }
   }
 
@@ -764,7 +781,7 @@ export default function CompanyDashboard() {
               </div>
             </div>
 
-            <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ marginBottom: 24, padding: 20 }}>
+            <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ margin: '0 auto 24px', padding: 20, maxWidth: 720, width: '100%' }}>
               <div className="dash-card-head" style={{ marginBottom: 14 }}>
                 <div>
                   <h3 style={{ margin: 0 }}>Register a company advisor</h3>
@@ -780,7 +797,6 @@ export default function CompanyDashboard() {
                 <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
               </div>
               <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
-              <div className="feedback-banner" style={{ marginBottom: 12 }}>No password field is needed. Credentials are generated and emailed automatically.</div>
               <button type="submit" className="btn-confirm">{t('comp.registerAdvisorBtn')}</button>
             </form>
             {advisorFeedback && <div className="feedback-banner" role="status">{advisorFeedback}</div>}
@@ -798,6 +814,14 @@ export default function CompanyDashboard() {
                     <p style={{ color: '#FFB877', fontSize: '12px', marginTop: '6px' }}>
                       {t('comp.specLabel', { val: adv.specialization || t('comp.generalMentor') })}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAdvisor(adv)}
+                      className="btn-sm btn-reject"
+                      style={{ marginTop: '12px' }}
+                    >
+                      Delete
+                    </button>
                   </div>
                 ))}
               </div>
@@ -958,7 +982,45 @@ export default function CompanyDashboard() {
                 label={t('comp.responseDeadline')}
                 value={offerForm.response_deadline}
                 onChange={(val) => setOfferForm({ ...offerForm, response_deadline: val })}
+                min={new Date().toISOString().split('T')[0]}
               />
+
+              <div className="form-row">
+                <FreeDateInput
+                  label="Interview Date"
+                  value={offerForm.interview_date}
+                  onChange={(val) => setOfferForm({ ...offerForm, interview_date: val })}
+                  min={new Date().toISOString().split('T')[0]}
+                />
+                <div className="form-field">
+                  <label>Interview Time</label>
+                  <input
+                    type="text"
+                    placeholder="10:30 AM"
+                    value={offerForm.interview_time}
+                    onChange={(e) => setOfferForm({ ...offerForm, interview_time: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-field">
+                <label>Interview Location / Link</label>
+                <input
+                  value={offerForm.interview_location}
+                  onChange={(e) => setOfferForm({ ...offerForm, interview_location: e.target.value })}
+                  placeholder="Office address or online meeting link"
+                />
+              </div>
+
+              <div className="form-field">
+                <label>Offer Message</label>
+                <textarea
+                  rows={3}
+                  value={offerForm.offer_message}
+                  onChange={(e) => setOfferForm({ ...offerForm, offer_message: e.target.value })}
+                  placeholder="Additional instructions or welcome message"
+                />
+              </div>
 
               <div className="modal-buttons">
                 <button type="button" onClick={() => setShowOfferModal(null)} className="btn-cancel">
