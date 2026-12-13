@@ -1,7 +1,11 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/client'
-import { ETHIOPIAN_UNIVERSITIES, UNIVERSITY_DEPARTMENTS } from '../data/ethiopianUniversities'
+import {
+  ETHIOPIAN_UNIVERSITIES,
+  UNIVERSITY_DEPARTMENTS,
+  UNIVERSITY_DEPARTMENTS_BY_UNIVERSITY,
+} from '../data/ethiopianUniversities'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
 
@@ -19,6 +23,28 @@ const NAME_REGEX = /^[A-Za-z][A-Za-z\s'.-]*$/
 const PHONE_CHARS_REGEX = /^\+?[0-9\s\-()]+$/
 const STAFF_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9/_-]*$/
 const URL_REGEX = /^https?:\/\/[^\s/$.?#].[^\s]*$/i
+const ETHIOPIAN_STATES = [
+  'Addis Ababa',
+  'Afar',
+  'Amhara',
+  'Benishangul-Gumuz',
+  'Central Ethiopia',
+  'Dire Dawa',
+  'Gambela',
+  'Harari',
+  'Oromia',
+  'Sidama',
+  'South Ethiopia',
+  'South West Ethiopia',
+  'Somali',
+  'Tigray',
+]
+const ETHIOPIAN_CITIES = [
+  'Addis Ababa', 'Adama', 'Adigrat', 'Assosa', 'Arba Minch', 'Awassa', 'Bahir Dar',
+  'Bishoftu', 'Debre Birhan', 'Debre Markos', 'Dessie', 'Dire Dawa', 'Gondar',
+  'Hawassa', 'Hosaena', 'Jimma', 'Jijiga', 'Mekelle', 'Shashamane', 'Sodo',
+  'Wolkite', 'Woldia',
+]
 
 function extractApiError(err, fallbackMsg) {
   const data = err.response?.data
@@ -78,6 +104,9 @@ export default function Register() {
     phone: '',
     website: '',
     address: '',
+    state: '',
+    city: '',
+    tinNumber: '',
     description: '',
     adminPassword: '',
     adminConfirmPassword: '',
@@ -210,6 +239,12 @@ export default function Register() {
 
   const handleCandidateChange = (e) => {
     const { name, value } = e.target
+    if (name === 'university') {
+      setCandidateData((prev) => ({ ...prev, university: value, department: '' }))
+      clearFieldError(name)
+      clearFieldError('department')
+      return
+    }
     setCandidateData((prev) => ({ ...prev, [name]: value }))
     if (name === 'graduationYear' && candidateCategory && value.trim().length >= 4) {
       const msg = validateCandidateSingleField(name, value, candidateCategory === '1')
@@ -273,7 +308,9 @@ export default function Register() {
     if (!candidateData.university || !ETHIOPIAN_UNIVERSITIES.includes(candidateData.university)) {
       errs.university = t('val.selectUniversity')
     }
-    if (!candidateData.department || !UNIVERSITY_DEPARTMENTS.includes(candidateData.department)) {
+    const departmentOptions =
+      UNIVERSITY_DEPARTMENTS_BY_UNIVERSITY[candidateData.university] || UNIVERSITY_DEPARTMENTS
+    if (!candidateData.department || !departmentOptions.includes(candidateData.department)) {
       errs.department = t('val.selectDepartment')
     }
 
@@ -301,6 +338,9 @@ export default function Register() {
     if (ph) errs.phone = ph
     const loc = validateTextField(companyData.address, t('lbl.location'))
     if (loc) errs.address = loc
+    if (!companyData.state) errs.state = 'Please select a state.'
+    if (!companyData.city) errs.city = 'Please select a city.'
+    if (!/^\d{10}$/.test(companyData.tinNumber.trim())) errs.tinNumber = 'TIN number must contain 10 digits.'
     const web = companyData.website.trim()
     if (web && !URL_REGEX.test(web)) {
       errs.website = t('val.validUrl')
@@ -400,6 +440,9 @@ export default function Register() {
         phone: companyData.phone.trim(),
         website: companyData.website.trim() || '',
         address: companyData.address.trim(),
+        state: companyData.state,
+        city: companyData.city,
+        tin_number: companyData.tinNumber.trim(),
         description: companyData.description.trim() || '',
         admin_password: companyData.adminPassword,
       })
@@ -625,43 +668,45 @@ export default function Register() {
               {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
             </div>
 
-            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>{t('reg.categoryLabel')}</label>
+            <div className="form-group">
+              <label>{t('reg.university')}</label>
               <select
-                name="categoryId"
-                className={inputClass('categoryId')}
-                value={candidateCategory}
-                onChange={handleCategoryChange}
+                name="university"
+                className={inputClass('university')}
+                value={candidateData.university}
+                onChange={handleCandidateChange}
                 required
               >
-                <option value="">{t('reg.selectCategory')}</option>
-                <option value="1">{t('reg.catStudent')}</option>
-                <option value="2">{t('reg.catGraduate')}</option>
+                <option value="">{t('reg.selectUniversity')}</option>
+                {ETHIOPIAN_UNIVERSITIES.map((uni) => (
+                  <option key={uni} value={uni}>
+                    {translateUniversity(uni)}
+                  </option>
+                ))}
               </select>
-              {fieldErrors.categoryId && <span className="field-error">{fieldErrors.categoryId}</span>}
+              {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
             </div>
+
+            {candidateData.university && (
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label>Student Type *</label>
+                <select
+                  name="categoryId"
+                  className={inputClass('categoryId')}
+                  value={candidateCategory}
+                  onChange={handleCategoryChange}
+                  required
+                >
+                  <option value="">Select academic or personal student</option>
+                  <option value="1">Academic Student</option>
+                  <option value="2">Personal / Non-academic Applicant</option>
+                </select>
+                {fieldErrors.categoryId && <span className="field-error">{fieldErrors.categoryId}</span>}
+              </div>
+            )}
 
             {hasChosenCategory && (
               <>
-                <div className="form-group">
-                  <label>{t('reg.university')}</label>
-                  <select
-                    name="university"
-                    className={inputClass('university')}
-                    value={candidateData.university}
-                    onChange={handleCandidateChange}
-                    required
-                  >
-                    <option value="">{t('reg.selectUniversity')}</option>
-                    {ETHIOPIAN_UNIVERSITIES.map((uni) => (
-                      <option key={uni} value={uni}>
-                        {translateUniversity(uni)}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
-                </div>
-
                 <div className="form-group">
                   <label>{t('reg.departmentMajor')}</label>
                   <select
@@ -672,7 +717,7 @@ export default function Register() {
                     required
                   >
                     <option value="">{t('reg.selectDeptMajor')}</option>
-                    {UNIVERSITY_DEPARTMENTS.map((dept) => (
+                    {(UNIVERSITY_DEPARTMENTS_BY_UNIVERSITY[candidateData.university] || UNIVERSITY_DEPARTMENTS).map((dept) => (
                       <option key={dept} value={dept}>
                         {translateDepartment(dept)}
                       </option>
@@ -830,6 +875,55 @@ export default function Register() {
                 required
               />
               {fieldErrors.address && <span className="field-error">{fieldErrors.address}</span>}
+            </div>
+
+            <div className="form-group">
+              <label>State / Region *</label>
+              <select
+                name="state"
+                className={inputClass('state')}
+                value={companyData.state}
+                onChange={handleCompanyChange}
+                required
+              >
+                <option value="">Select state / region</option>
+                {ETHIOPIAN_STATES.map((state) => (
+                  <option key={state} value={state}>{state}</option>
+                ))}
+              </select>
+              {fieldErrors.state && <span className="field-error">{fieldErrors.state}</span>}
+            </div>
+
+            <div className="form-group">
+              <label>City *</label>
+              <select
+                name="city"
+                className={inputClass('city')}
+                value={companyData.city}
+                onChange={handleCompanyChange}
+                required
+              >
+                <option value="">Select city</option>
+                {ETHIOPIAN_CITIES.map((city) => (
+                  <option key={city} value={city}>{city}</option>
+                ))}
+              </select>
+              {fieldErrors.city && <span className="field-error">{fieldErrors.city}</span>}
+            </div>
+
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label>Company TIN Number *</label>
+              <input
+                name="tinNumber"
+                inputMode="numeric"
+                className={inputClass('tinNumber')}
+                value={companyData.tinNumber}
+                onChange={handleCompanyChange}
+                placeholder="10-digit TIN number"
+                maxLength={10}
+                required
+              />
+              {fieldErrors.tinNumber && <span className="field-error">{fieldErrors.tinNumber}</span>}
             </div>
 
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>

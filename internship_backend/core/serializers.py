@@ -582,6 +582,9 @@ class OrganizationRegistrationSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20, required=True, allow_blank=False)
     website = serializers.CharField(max_length=255, required=False, allow_blank=True, allow_null=True)
     address = serializers.CharField(required=True, allow_blank=False)
+    state = serializers.CharField(max_length=100, required=True, allow_blank=False)
+    city = serializers.CharField(max_length=100, required=True, allow_blank=False)
+    tin_number = serializers.CharField(max_length=10, required=True, allow_blank=False)
     description = serializers.CharField(max_length=2000, required=False, allow_blank=True, allow_null=True)
     admin_password = serializers.CharField(min_length=8, write_only=True, trim_whitespace=False)
 
@@ -596,6 +599,12 @@ class OrganizationRegistrationSerializer(serializers.Serializer):
 
     def validate_address(self, value):
         return _validate_non_empty_text(value, "Company location", min_len=2)
+
+    def validate_tin_number(self, value):
+        cleaned = (value or "").strip()
+        if not re.fullmatch(r"\d{10}", cleaned):
+            raise serializers.ValidationError("TIN number must contain 10 digits.")
+        return cleaned
 
     def validate_website(self, value):
         cleaned = (value or "").strip()

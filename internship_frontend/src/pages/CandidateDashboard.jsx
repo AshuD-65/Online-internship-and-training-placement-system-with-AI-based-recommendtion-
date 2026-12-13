@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { downloadAuthenticatedFile } from '../utils/downloadFile'
 import RecommendationChatMessages from '../components/RecommendationChatMessages'
+import { DEPARTMENT_SKILLS } from '../data/ethiopianUniversities'
 
 export default function CandidateDashboard() {
   const { user, updateUser } = useAuth()
@@ -352,27 +353,7 @@ export default function CandidateDashboard() {
     'UI/UX Design', 'Git', 'Docker', 'REST APIs', 'Cybersecurity',
   ]
 
-  const departmentSkills = {
-    'Computer Science': ['Python', 'Java', 'JavaScript', 'React', 'SQL', 'Git', 'Docker', 'Data Structures', 'Cybersecurity'],
-    'Software Engineering': ['Python', 'JavaScript', 'React', 'Node.js', 'SQL', 'Git', 'REST APIs', 'Docker', 'Software Testing'],
-    'Information Technology': ['Networking', 'Linux', 'Cloud Computing', 'Cybersecurity', 'Database Administration', 'IT Support', 'Windows Server'],
-    'Information Systems': ['SQL', 'Business Analysis', 'Excel', 'PowerBI', 'Data Analysis', 'ERP Systems', 'Project Management'],
-    'Electrical and Computer Engineering': ['Circuit Design', 'Embedded Systems', 'MATLAB', 'C++', 'PLC', 'Arduino', 'IoT'],
-    'Mechanical Engineering': ['AutoCAD', 'SolidWorks', 'MATLAB', 'Manufacturing', 'Thermodynamics', 'CAD/CAM'],
-    'Civil Engineering': ['AutoCAD', 'Civil 3D', 'Structural Design', 'Surveying', 'Construction Management', 'Revit'],
-    'Industrial Engineering': ['Operations Research', 'Lean Manufacturing', 'Process Improvement', 'Excel', 'Six Sigma', 'Project Management'],
-    'Accounting and Finance': ['Accounting', 'Excel', 'Financial Analysis', 'Bookkeeping', 'Taxation', 'QuickBooks', 'Auditing'],
-    'Business Administration': ['Leadership', 'Strategic Planning', 'Project Management', 'Communication', 'Microsoft Office'],
-    'Management': ['Leadership', 'Strategic Planning', 'Negotiation', 'Project Management', 'Communication'],
-    'Marketing Management': ['Digital Marketing', 'Market Research', 'SEO', 'Content Marketing', 'Sales', 'Social Media'],
-    'Economics': ['Econometrics', 'Data Analysis', 'Excel', 'Stata', 'R', 'SPSS', 'Research'],
-    'Public Health': ['Public Health Research', 'Epidemiology', 'SPSS', 'Data Analysis', 'Health Education', 'Monitoring and Evaluation'],
-    'Nursing': ['Patient Care', 'Clinical Nursing', 'First Aid', 'Health Assessment', 'Medical Documentation'],
-    'Medicine': ['Clinical Diagnosis', 'Patient Care', 'Medical Research', 'Emergency Care'],
-    'Pharmacy': ['Pharmaceutical Care', 'Drug Information', 'Clinical Pharmacy', 'Laboratory Techniques'],
-    'Law': ['Legal Research', 'Contract Drafting', 'Case Analysis', 'Legal Writing', 'Negotiation'],
-  }
-  const departmentSkillOptions = departmentSkills[profile?.department] || popularSkills
+  const departmentSkillOptions = DEPARTMENT_SKILLS[profile?.department] || popularSkills
 
   const handleAddSkill = async (newSkillName) => {
     const trimmed = (newSkillName || '').trim()

@@ -283,10 +283,6 @@ export default function CompanyDashboard() {
   const handleCreateOffer = async (e) => {
     e.preventDefault()
     if (!showOfferModal) return
-    if (!['shortlisted', 'offered'].includes(showOfferModal.status)) {
-      setFeedbackMsg('Shortlist the candidate before sending an offer.')
-      return
-    }
     if (!offerForm.offer_date) {
       setFeedbackMsg('Offer date is required.')
       return
