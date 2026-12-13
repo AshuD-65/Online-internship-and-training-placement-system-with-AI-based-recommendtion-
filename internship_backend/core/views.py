@@ -202,6 +202,7 @@ def internship_list(request):
         ).first()
         if admin_assignment:
             company_logo = admin_assignment.user.profile_picture
+        application_count = Applications.objects.filter(internship_id=internship.internship_id).count()
         results.append({
             'internship_id': internship.internship_id,
             'organization_name': internship.organization.organization_name if internship.organization else None,
@@ -228,6 +229,7 @@ def internship_list(request):
             'requires_recommendation_letter': bool(internship.requires_recommendation_letter),
             'requires_cv': bool(internship.requires_cv),
             'min_cgpa': str(internship.min_cgpa) if internship.min_cgpa is not None else None,
+            'application_count': application_count,
         })
 
     return Response(results)

@@ -1,10 +1,69 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import Navbar from '../components/Navbar'
 import { useLanguage } from '../context/LanguageContext'
+import api from '../api/client'
+
+function AnimatedNumber({ value, reduceMotion = false }) {
+  const [displayValue, setDisplayValue] = useState(reduceMotion ? value : 0)
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setDisplayValue(value)
+      return
+    }
+    let frame = 0
+    const duration = 900
+    const startedAt = performance.now()
+    const tick = (now) => {
+      const progress = Math.min((now - startedAt) / duration, 1)
+      setDisplayValue(Math.round(value * (1 - Math.pow(1 - progress, 3))))
+      if (progress < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, reduceMotion])
+
+  return <>{displayValue.toLocaleString()}</>
+}
 
 function DashboardPreview({ reduceMotion, t }) {
+  const [opportunities, setOpportunities] = useState([])
+  const [openCount, setOpenCount] = useState(0)
+  const [applicationCount, setApplicationCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const loadLiveOpportunities = async () => {
+      try {
+        const res = await api.get('/internships/')
+        const all = Array.isArray(res.data) ? res.data : []
+        const published = all.filter((item) => item.status === 'published')
+        const ranked = [...published]
+          .sort((a, b) => (b.application_count || 0) - (a.application_count || 0))
+          .slice(0, 3)
+        if (active) {
+          setOpportunities(ranked)
+          setOpenCount(published.length)
+          setApplicationCount(published.reduce((sum, item) => sum + (item.application_count || 0), 0))
+        }
+      } catch {
+        if (active) {
+          setOpportunities([])
+          setOpenCount(0)
+          setApplicationCount(0)
+        }
+      }
+    }
+    loadLiveOpportunities()
+    const interval = window.setInterval(loadLiveOpportunities, 30000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [])
+
   return (
     <div className="preview-scene" aria-label={t('home.previewAria')}>
       <div className="scene-glow" />
@@ -48,21 +107,60 @@ function DashboardPreview({ reduceMotion, t }) {
               <div className="preview-profile">C</div>
             </div>
             <div className="preview-stats">
-              <div><small>{t('home.previewAiMatch')}</small><strong>94%</strong><span className="stat-up">{t('home.previewHighCompat')}</span></div>
-              <div><small>{t('home.previewOpenRoles')}</small><strong>18</strong><span>{t('home.previewActivePostings')}</span></div>
-              <div><small>{t('home.previewApps')}</small><strong>03</strong><span>{t('home.previewInReview')}</span></div>
+              <div>
+                <small>Live opportunities</small>
+                <strong><AnimatedNumber value={openCount} reduceMotion={reduceMotion} /></strong>
+                <span className="stat-up">Published now</span>
+              </div>
+              <div>
+                <small>Student choices</small>
+                <strong><AnimatedNumber value={applicationCount} reduceMotion={reduceMotion} /></strong>
+                <span>Applications received</span>
+              </div>
+              <div>
+                <small>Top opportunity</small>
+                <strong><AnimatedNumber value={opportunities[0]?.application_count || 0} reduceMotion={reduceMotion} /></strong>
+                <span className="stat-up">Most selected</span>
+              </div>
             </div>
-            <div className="preview-section-head"><strong>{t('home.previewRecsTitle')}</strong><span>{t('home.previewViewAll')}</span></div>
-            <div className="opportunity-row">
-              <div className="company-symbol symbol-blue">T</div>
-              <div className="opportunity-info"><strong>{t('home.previewJob1Title')}</strong><small>{t('home.previewJob1Meta')}</small></div>
-              <b>94% <small>{t('home.previewMatchWord')}</small></b>
+            <div className="preview-section-head">
+              <strong>Top opportunities chosen by students</strong>
+              <span>● Live</span>
             </div>
-            <div className="opportunity-row">
-              <div className="company-symbol symbol-violet">A</div>
-              <div className="opportunity-info"><strong>{t('home.previewJob2Title')}</strong><small>{t('home.previewJob2Meta')}</small></div>
-              <b>89% <small>{t('home.previewMatchWord')}</small></b>
-            </div>
+            {opportunities.length > 0 ? opportunities.map((item, index) => {
+              const companyName = item.organization_name || item.organization?.organization_name || 'Company'
+              const logo = item.organization?.logo
+              return (
+                <motion.div
+                  className="opportunity-row"
+                  key={item.internship_id}
+                  initial={{ opacity: 0, x: 18 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.35 + index * 0.12 }}
+                >
+                  {logo ? (
+                    <img className="company-symbol live-company-logo" src={logo} alt="" />
+                  ) : (
+                    <div className={`company-symbol ${index % 2 ? 'symbol-violet' : 'symbol-blue'}`}>
+                      {companyName.slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="opportunity-info">
+                    <strong>{item.title}</strong>
+                    <small>{companyName} · {item.location || 'Location flexible'}</small>
+                  </div>
+                  <b>{item.application_count || 0}<small>students</small></b>
+                </motion.div>
+              )
+            }) : (
+              <div className="opportunity-row opportunity-empty">
+                <div className="company-symbol symbol-blue">✦</div>
+                <div className="opportunity-info">
+                  <strong>Waiting for live opportunities</strong>
+                  <small>Published opportunities will appear here automatically.</small>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </motion.div>
@@ -70,12 +168,12 @@ function DashboardPreview({ reduceMotion, t }) {
       <motion.div className="float-chip chip-match"
         animate={reduceMotion ? {} : { y: [0, -12, 0] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}>
-        <span className="chip-icon">✦</span><div><small>{t('home.chipMatchTitle')}</small><strong>{t('home.chipMatchSub')}</strong></div>
+        <span className="chip-icon">✦</span><div><small>Live applications</small><strong><AnimatedNumber value={applicationCount} reduceMotion={reduceMotion} /> student choices</strong></div>
       </motion.div>
       <motion.div className="float-chip chip-opportunity"
         animate={reduceMotion ? {} : { y: [0, 10, 0] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}>
-        <span className="chip-icon chip-icon-green">↗</span><div><small>{t('home.chipOppTitle')}</small><strong>{t('home.chipOppSub')}</strong></div>
+        <span className="chip-icon chip-icon-green">↗</span><div><small>Available now</small><strong><AnimatedNumber value={openCount} reduceMotion={reduceMotion} /> opportunities</strong></div>
       </motion.div>
     </div>
   )
