@@ -95,6 +95,7 @@ export default function Register() {
   const [candidateCategory, setCandidateCategory] = useState(() =>
     initialRawType === 'student' ? '1' : ''
   )
+  const [candidateStudentType, setCandidateStudentType] = useState('')
 
   const [candidateData, setCandidateData] = useState(emptyCandidateFields)
 
@@ -220,7 +221,8 @@ export default function Register() {
 
   const handleCategoryChange = (e) => {
     setCandidateCategory(e.target.value)
-    setCandidateData((prev) => ({ ...prev, graduationYear: '' }))
+    setCandidateStudentType('')
+    setCandidateData((prev) => ({ ...prev, graduationYear: '', university: '', department: '' }))
     setError('')
     setFieldErrors({})
   }
@@ -301,6 +303,10 @@ export default function Register() {
 
     if (!['1', '2'].includes(candidateCategory)) {
       errs.categoryId = t('val.selectCategory')
+      return errs
+    }
+    if (candidateCategory === '1' && !candidateStudentType) {
+      errs.studentType = 'Please select academic or personal student.'
       return errs
     }
 
@@ -397,7 +403,9 @@ export default function Register() {
         last_name: candidateData.lastName.trim(),
         email: candidateData.email.trim(),
         phone_number: candidateData.phoneNumber.trim(),
-        category_id: Number(candidateCategory),
+        category_id: candidateCategory === '1'
+          ? (candidateStudentType === 'personal' ? 4 : 1)
+          : Number(candidateCategory),
         university: candidateData.university,
         department: candidateData.department,
         cgpa: parseFloat(candidateData.cgpa),
@@ -668,45 +676,60 @@ export default function Register() {
               {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
             </div>
 
-            <div className="form-group">
-              <label>{t('reg.university')}</label>
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label>{t('reg.categoryLabel')}</label>
               <select
-                name="university"
-                className={inputClass('university')}
-                value={candidateData.university}
-                onChange={handleCandidateChange}
+                name="categoryId"
+                className={inputClass('categoryId')}
+                value={candidateCategory}
+                onChange={handleCategoryChange}
                 required
               >
-                <option value="">{t('reg.selectUniversity')}</option>
-                {ETHIOPIAN_UNIVERSITIES.map((uni) => (
-                  <option key={uni} value={uni}>
-                    {translateUniversity(uni)}
-                  </option>
-                ))}
+                <option value="">{t('reg.selectCategory')}</option>
+                <option value="1">{t('reg.catStudent')}</option>
+                <option value="2">{t('reg.catGraduate')}</option>
               </select>
-              {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
+              {fieldErrors.categoryId && <span className="field-error">{fieldErrors.categoryId}</span>}
             </div>
 
-            {candidateData.university && (
+            {candidateCategory === '1' && (
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label>Student Type *</label>
                 <select
-                  name="categoryId"
-                  className={inputClass('categoryId')}
-                  value={candidateCategory}
-                  onChange={handleCategoryChange}
+                  value={candidateStudentType}
+                  onChange={(e) => setCandidateStudentType(e.target.value)}
+                  className={inputClass('studentType')}
                   required
                 >
-                  <option value="">Select academic or personal student</option>
-                  <option value="1">Academic Student</option>
-                  <option value="2">Personal / Non-academic Applicant</option>
+                  <option value="">Select student type</option>
+                  <option value="academic">Academic Student</option>
+                  <option value="personal">Personal Student</option>
                 </select>
-                {fieldErrors.categoryId && <span className="field-error">{fieldErrors.categoryId}</span>}
+                {fieldErrors.studentType && <span className="field-error">{fieldErrors.studentType}</span>}
               </div>
             )}
 
             {hasChosenCategory && (
               <>
+                <div className="form-group">
+                  <label>{t('reg.university')}</label>
+                  <select
+                    name="university"
+                    className={inputClass('university')}
+                    value={candidateData.university}
+                    onChange={handleCandidateChange}
+                    required
+                  >
+                    <option value="">{t('reg.selectUniversity')}</option>
+                    {ETHIOPIAN_UNIVERSITIES.map((uni) => (
+                      <option key={uni} value={uni}>
+                        {translateUniversity(uni)}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.university && <span className="field-error">{fieldErrors.university}</span>}
+                </div>
+
                 <div className="form-group">
                   <label>{t('reg.departmentMajor')}</label>
                   <select

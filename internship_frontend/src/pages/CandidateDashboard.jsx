@@ -387,12 +387,13 @@ export default function CandidateDashboard() {
   }
 
   const handleRemoveSkill = async (skillToRemove) => {
-    const updatedSkillNames = currentSkills
-      .filter((s) => s.skill_name.toLowerCase() !== skillToRemove.skill_name.toLowerCase())
-      .map((s) => s.skill_name)
+    const updatedSkillIds = currentSkills
+      .filter((s) => s.skill_id !== skillToRemove.skill_id)
+      .map((s) => s.skill_id)
+      .filter(Boolean)
     setSkillMsg('')
     try {
-      const res = await api.post('/skills/update/', { skills: updatedSkillNames })
+      const res = await api.post('/skills/update/', { skill_ids: updatedSkillIds })
       setCurrentSkills(res.data.skills || [])
       setSkillMsg(t('cand.skillRemoved', { skill: skillToRemove.skill_name }))
       const recsRes = await api.get('/recommendations/')
@@ -1186,7 +1187,7 @@ export default function CandidateDashboard() {
 
       {selectedInternship && (
         <div className="modal-backdrop">
-          <div className="modal-card" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="modal-card application-modal" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
               {selectedInternship.organization?.logo ? (
                 <img
@@ -1208,7 +1209,7 @@ export default function CandidateDashboard() {
             </div>
             {applyMsg && <div className="feedback-banner">{applyMsg}</div>}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(220px, .65fr)', gap: '12px', marginBottom: '16px' }}>
+            <div className="application-modal-grid" style={{ display: 'grid', gap: '12px', marginBottom: '16px' }}>
               <div style={{ background: 'linear-gradient(135deg, #17120f, #241910)', border: '1px solid #4A392C', borderRadius: '12px', padding: '16px' }}>
                 <strong style={{ color: '#FFB877', display: 'block', marginBottom: '8px' }}>Internship Details</strong>
                 <p style={{ color: '#fff', margin: '0 0 12px', whiteSpace: 'pre-line', lineHeight: 1.55 }}>{selectedInternship.description || 'No description provided.'}</p>

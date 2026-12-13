@@ -819,6 +819,15 @@ body,
 
 .modal-wide { max-width: 760px; }
 
+.application-modal {
+  max-width: 760px;
+  width: min(760px, calc(100vw - 32px));
+}
+
+.application-modal-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, .65fr);
+}
+
 .modal-card h3 {
   font: 700 20px 'Bricolage Grotesque', sans-serif;
   color: #ffffff;
@@ -1155,6 +1164,9 @@ input[type="date"] { color-scheme: dark; }
   .dash-stats-grid { width: 100%; justify-content: space-between; }
   .dash-two-col { grid-template-columns: 1fr; }
   .cards-grid { grid-template-columns: 1fr; }
+  .application-modal-grid { grid-template-columns: 1fr; }
+  .application-modal-grid > div { min-width: 0; }
+  .application-modal { width: calc(100vw - 24px); }
 }
 
 /* Role Switcher in Registration */

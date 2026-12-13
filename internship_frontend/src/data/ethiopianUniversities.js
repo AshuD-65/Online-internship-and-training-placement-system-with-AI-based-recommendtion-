@@ -108,7 +108,6 @@ export const UNIVERSITY_DEPARTMENTS = [
   'Software Engineering',
   'Statistics',
   'Tourism and Hospitality Management',
-  'Other',
 ]
 
 export const UNIVERSITY_DEPARTMENTS_BY_UNIVERSITY = {
