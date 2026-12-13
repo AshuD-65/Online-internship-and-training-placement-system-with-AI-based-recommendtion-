@@ -196,11 +196,18 @@ def internship_list(request):
 
     results = []
     for internship in internships:
+        company_logo = None
+        admin_assignment = OrganizationAdmins.objects.select_related("user").filter(
+            organization_id=internship.organization_id
+        ).first()
+        if admin_assignment:
+            company_logo = admin_assignment.user.profile_picture
         results.append({
             'internship_id': internship.internship_id,
             'organization_name': internship.organization.organization_name if internship.organization else None,
             'organization': {
                 'organization_name': internship.organization.organization_name if internship.organization else None,
+                'logo': company_logo,
                 'email': internship.organization.email if internship.organization else None,
                 'phone': internship.organization.phone if internship.organization else None,
                 'address': internship.organization.address if internship.organization else None,
@@ -493,8 +500,6 @@ _MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024
 @permission_classes([IsAuthenticated])
 def candidate_profile_picture(request):
     user = request.user
-    if not Applicants.objects.filter(user_id=user.user_id).exists():
-        return Response({'error': 'Candidate profile not found.'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'DELETE':
         user.profile_picture = None
@@ -1132,6 +1137,26 @@ def create_internship(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+def company_profile(request):
+    company_admin, err_response = get_company_admin_and_org(request.user)
+    if err_response:
+        return err_response
+
+    organization = company_admin.organization
+    return Response({
+        "organization_id": organization.organization_id,
+        "organization_name": organization.organization_name,
+        "email": organization.email,
+        "phone": organization.phone,
+        "address": organization.address,
+        "website": organization.website,
+        "description": organization.description,
+        "logo": request.user.profile_picture,
+    })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def company_internships(request):
     company_admin, err_response = get_company_admin_and_org(request.user)
     if err_response:
@@ -1485,8 +1510,10 @@ def create_offer(request):
     serializer = OfferCreateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
+    today = timezone.localdate()
     application_id = serializer.validated_data["application_id"]
     response_deadline = serializer.validated_data.get("response_deadline")
+    offered_on = serializer.validated_data.get("offer_date") or today
     interview_date = serializer.validated_data.get("interview_date")
     interview_time = (serializer.validated_data.get("interview_time") or "").strip()
     interview_location = (serializer.validated_data.get("interview_location") or "").strip()
@@ -1522,11 +1549,14 @@ def create_offer(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    today = timezone.localdate()
-
     if response_deadline and response_deadline < today:
         return Response(
             {"error": "The response deadline cannot be in the past."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if offered_on and offered_on < today:
+        return Response(
+            {"error": "Offer date cannot be in the past."},
             status=status.HTTP_400_BAD_REQUEST,
         )
     if interview_date and interview_date < today:
@@ -1537,7 +1567,7 @@ def create_offer(request):
 
     offer = Offers.objects.create(
         application=application,
-        offer_date=today,
+        offer_date=offered_on,
         response_deadline=response_deadline,
         status="pending",
         created_at=timezone.now(),
@@ -1572,7 +1602,7 @@ def create_offer(request):
     offer_details = "\n".join([
         f"Opportunity: {application.internship.title}",
         f"Location: {application.internship.location or 'To be confirmed'}",
-        f"Offer date: {today.strftime('%Y-%m-%d')}",
+        f"Offer date: {offered_on.strftime('%Y-%m-%d')}",
         f"Response deadline: {response_deadline.strftime('%Y-%m-%d') if response_deadline else 'No deadline specified'}",
         *interview_lines,
         offer_message,
@@ -1586,14 +1616,12 @@ def create_offer(request):
     )
 
     try:
-        send_mail(
+        _send_direct_email(
             f"Offer for {application.internship.title}",
             f"Hello {application.applicant.user.first_name},\n\n"
             f"You have received an offer.\n\n{offer_details}\n\n"
             "Please sign in to InternConnect to accept or decline the offer.",
-            settings.DEFAULT_FROM_EMAIL,
-            [application.applicant.user.email],
-            fail_silently=False,
+            application.applicant.user.email,
         )
     except Exception:
         # The in-app notification remains the reliable source if email delivery is unavailable.
@@ -1730,6 +1758,37 @@ def company_advisors(request):
         "count": len(data),
         "advisors": data,
     })
+
+
+def _send_direct_email(subject, message, recipient_email):
+    brevo_api_key = os.getenv('BREVO_API_KEY', '').strip()
+    if brevo_api_key:
+        import json
+        import urllib.request
+        sender_email = (
+            os.getenv('BREVO_SENDER_EMAIL', '').strip()
+            or getattr(settings, 'DEFAULT_FROM_EMAIL', '').strip()
+            or getattr(settings, 'EMAIL_HOST_USER', '').strip()
+        )
+        if not sender_email or sender_email == 'noreply@internconnect.local':
+            raise ValueError('A verified Brevo sender email is required.')
+        body = json.dumps({
+            'sender': {'name': 'InternConnect', 'email': sender_email},
+            'to': [{'email': recipient_email}],
+            'subject': subject,
+            'textContent': message,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            'https://api.brevo.com/v3/smtp/email',
+            data=body,
+            headers={'api-key': brevo_api_key, 'Content-Type': 'application/json', 'Accept': 'application/json'},
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=15) as response:
+            if not (200 <= response.status < 300):
+                raise ValueError(f'Brevo API returned HTTP {response.status}.')
+        return
+    send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [recipient_email], fail_silently=False)
 
 
 def _send_advisor_credentials(email, first, last, password, organization_name):

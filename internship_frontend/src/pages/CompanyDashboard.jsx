@@ -11,6 +11,8 @@ export default function CompanyDashboard() {
   const { t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('internships')
   const [loading, setLoading] = useState(true)
+  const [companyProfile, setCompanyProfile] = useState(null)
+  const [logoUploading, setLogoUploading] = useState(false)
 
   const [internships, setInternships] = useState([])
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -64,11 +66,12 @@ export default function CompanyDashboard() {
   const loadCompanyData = async () => {
     setLoading(true)
     try {
-      const [intRes, appRes, plRes, advRes] = await Promise.allSettled([
+      const [intRes, appRes, plRes, advRes, profileRes] = await Promise.allSettled([
         api.get('/company/internships/'),
         api.get('/company/applications/'),
         api.get('/company/placements/'),
         api.get('/company/advisors/'),
+        api.get('/company/profile/'),
       ])
 
       const rejectedResult = [intRes, appRes, plRes, advRes].find(
@@ -91,6 +94,7 @@ export default function CompanyDashboard() {
       if (appRes.status === 'fulfilled') setApplications(appRes.value.data.applications || appRes.value.data || [])
       if (plRes.status === 'fulfilled') setPlacements(plRes.value.data.placements || plRes.value.data || [])
       if (advRes.status === 'fulfilled') setAdvisors(advRes.value.data.advisors || advRes.value.data || [])
+      if (profileRes.status === 'fulfilled') setCompanyProfile(profileRes.value.data)
     } catch (err) {
       console.error('Failed to load company portal data', err)
     } finally {
@@ -217,6 +221,23 @@ export default function CompanyDashboard() {
     }
   }
 
+  const handleCompanyLogoUpload = async (file) => {
+    if (!file) return
+    setLogoUploading(true)
+    setFeedbackMsg('')
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await api.post('/profile/picture/', formData)
+      setCompanyProfile((prev) => ({ ...(prev || {}), logo: res.data?.profile_picture }))
+      setFeedbackMsg('Company logo updated successfully.')
+    } catch (err) {
+      setFeedbackMsg(err.response?.data?.error || 'Failed to upload company logo.')
+    } finally {
+      setLogoUploading(false)
+    }
+  }
+
   const handleEditInternship = (internship) => {
     setEditingInternship(internship)
     setFeedbackMsg('')
@@ -262,6 +283,19 @@ export default function CompanyDashboard() {
   const handleCreateOffer = async (e) => {
     e.preventDefault()
     if (!showOfferModal) return
+    if (!['shortlisted', 'offered'].includes(showOfferModal.status)) {
+      setFeedbackMsg('Shortlist the candidate before sending an offer.')
+      return
+    }
+    if (!offerForm.offer_date) {
+      setFeedbackMsg('Offer date is required.')
+      return
+    }
+    const today = new Date().toISOString().split('T')[0]
+    if (offerForm.offer_date < today) {
+      setFeedbackMsg('Offer date cannot be in the past.')
+      return
+    }
     try {
       await api.post('/company/offers/create/', {
         application_id: showOfferModal.application_id,
@@ -428,8 +462,9 @@ export default function CompanyDashboard() {
   return (
     <>
       <DashboardShell
+        avatarSrc={companyProfile?.logo || null}
         avatarInitials="CO"
-        sidebarName={t('comp.title')}
+        sidebarName={companyProfile?.organization_name || t('comp.title')}
         sidebarSub={t('comp.badge')}
         navItems={navItems}
         activeTab={activeTab}
@@ -452,9 +487,24 @@ export default function CompanyDashboard() {
                 <h2>{t('comp.managedTitle')}</h2>
                 <p className="section-desc">{t('comp.managedDesc')}</p>
               </div>
-              <button onClick={() => { resetCreateForm(); setShowCreateModal(true) }} className="primary-button">
-                {t('comp.postNewBtn')}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <label className="doc-upload-btn" style={{ margin: 0 }}>
+                  {logoUploading ? 'Uploading...' : companyProfile?.logo ? 'Change Logo' : 'Add Company Logo'}
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.gif"
+                    style={{ display: 'none' }}
+                    disabled={logoUploading}
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) handleCompanyLogoUpload(e.target.files[0])
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+                <button onClick={() => { resetCreateForm(); setShowCreateModal(true) }} className="primary-button">
+                  {t('comp.postNewBtn')}
+                </button>
+              </div>
             </div>
 
             {loading ? (
@@ -969,6 +1019,7 @@ export default function CompanyDashboard() {
             <p className="modal-sub">
               {t('comp.offerTo', { name: `${showOfferModal.applicant?.user?.first_name || ''} ${showOfferModal.applicant?.user?.last_name || ''}`.trim() })}
             </p>
+            {feedbackMsg && <div className="feedback-banner">{feedbackMsg}</div>}
 
             <form onSubmit={handleCreateOffer} className="dash-form">
               <FreeDateInput
@@ -1052,7 +1103,8 @@ export default function CompanyDashboard() {
                   <option value="">{t('comp.chooseAdvisor')}</option>
                   {advisors.map((adv) => (
                     <option key={adv.advisor_id} value={adv.advisor_id}>
-                      {adv.user?.first_name} {adv.user?.last_name} ({adv.specialization || t('comp.generalMentor')})
+                      {adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}
+                      {adv.specialization ? ` - ${adv.specialization}` : ''}
                     </option>
                   ))}
                 </select>

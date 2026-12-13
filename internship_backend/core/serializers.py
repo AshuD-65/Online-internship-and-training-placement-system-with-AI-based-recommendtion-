@@ -470,6 +470,7 @@ class StudentVerificationReviewSerializer(serializers.Serializer):
 
 class OfferCreateSerializer(serializers.Serializer):
     application_id = serializers.IntegerField(min_value=1)
+    offer_date = serializers.DateField(required=False, allow_null=True)
     response_deadline = serializers.DateField(
         required=False,
         allow_null=True

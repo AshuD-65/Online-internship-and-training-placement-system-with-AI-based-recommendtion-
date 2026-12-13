@@ -9,7 +9,7 @@ import RecommendationChatMessages from '../components/RecommendationChatMessages
 export default function CandidateDashboard() {
   const { user, updateUser } = useAuth()
   const { lang, t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
-  const [activeTab, setActiveTab] = useState('recommendations')
+  const [activeTab, setActiveTab] = useState('profile')
   const [loading, setLoading] = useState(true)
 
   const [verification, setVerification] = useState(null)
@@ -477,6 +477,11 @@ export default function CandidateDashboard() {
 
   const navItems = [
     {
+      id: 'profile',
+      icon: '👤',
+      label: formatNavLabel(t('cand.tabProfileOnly')),
+    },
+    {
       id: 'recommendations',
       icon: '✦',
       label: formatNavLabel(t('cand.tabRecs', { count: recommendations.length })),
@@ -493,11 +498,6 @@ export default function CandidateDashboard() {
       icon: '🛠',
       label: formatNavLabel(t('cand.tabSkillsOnly')),
       badge: currentSkills.length,
-    },
-    {
-      id: 'profile',
-      icon: '👤',
-      label: formatNavLabel(t('cand.tabProfileOnly')),
     },
   ]
 
@@ -668,27 +668,10 @@ export default function CandidateDashboard() {
                 {recommendations.map((rec) => (
                   <div key={rec.recommendation_id} className="job-card highlight-card">
                     <div className="job-card-top">
-                      <div className="match-pill">
-                        {t('cand.matchedBadge')}
-                      </div>
                       <span className="job-type-pill">{t('cand.recommendedBadge')}</span>
                     </div>
 
                     <h3>{rec.title}</h3>
-                    <p className="job-desc">{t('cand.recCompatDesc')}</p>
-
-                    <div className="skills-tags-wrap">
-                      <small>{t('cand.matchedSkills')}</small>
-                      <div className="skill-pills">
-                        {rec.matched_skills && rec.matched_skills.length > 0 ? (
-                          rec.matched_skills.map((s, idx) => (
-                            <span key={idx} className="skill-pill matched">✓ {s}</span>
-                          ))
-                        ) : (
-                          <span className="skill-pill">{t('cand.generalMatch')}</span>
-                        )}
-                      </div>
-                    </div>
 
                     <div className="job-card-actions">
                       <button
@@ -1223,42 +1206,65 @@ export default function CandidateDashboard() {
       {selectedInternship && (
         <div className="modal-backdrop">
           <div className="modal-card" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3>{selectedInternship.title}</h3>
-            <p className="modal-sub">{selectedInternship.organization_name || selectedInternship.organization?.organization_name || 'Company'}</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+              {selectedInternship.organization?.logo ? (
+                <img
+                  src={selectedInternship.organization.logo}
+                  alt={selectedInternship.organization_name || 'Company'}
+                  style={{ width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #3A302B' }}
+                />
+              ) : (
+                <div style={{ width: '56px', height: '56px', borderRadius: '12px', background: '#2E231D', display: 'grid', placeItems: 'center', color: '#FFB877', fontWeight: 800 }}>
+                  {(selectedInternship.organization_name || 'C').slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <h3 style={{ margin: 0 }}>{selectedInternship.title}</h3>
+                <p className="modal-sub" style={{ margin: '4px 0 0' }}>
+                  {selectedInternship.organization_name || selectedInternship.organization?.organization_name || 'Company'}
+                </p>
+              </div>
+            </div>
             {applyMsg && <div className="feedback-banner">{applyMsg}</div>}
 
-            <div style={{ display: 'grid', gap: '12px', marginBottom: '16px' }}>
-              <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px' }}>
-                <strong style={{ color: '#FFB877', display: 'block', marginBottom: '6px' }}>Internship details</strong>
-                <p style={{ color: '#fff', margin: '0 0 8px', whiteSpace: 'pre-line' }}>{selectedInternship.description || 'No description provided.'}</p>
-                <div style={{ color: '#ccc', fontSize: '13px', display: 'grid', gap: '5px' }}>
-                  <div><b>Requirements:</b> {selectedInternship.requirements || 'Not specified'}</div>
-                  <div><b>Location:</b> {selectedInternship.location || 'Not specified'}</div>
-                  <div><b>Type:</b> {selectedInternship.internship_type || 'Not specified'}</div>
-                  <div><b>Positions:</b> {selectedInternship.available_positions || 'Not specified'}</div>
-                  <div><b>Application deadline:</b> {selectedInternship.application_deadline || 'Not specified'}</div>
-                  <div><b>Start date:</b> {selectedInternship.start_date || 'Not specified'}</div>
-                  <div><b>End date:</b> {selectedInternship.end_date || 'Not specified'}</div>
-                  {selectedInternship.min_cgpa && <div><b>Minimum CGPA:</b> {selectedInternship.min_cgpa}</div>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(220px, .65fr)', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ background: 'linear-gradient(135deg, #17120f, #241910)', border: '1px solid #4A392C', borderRadius: '12px', padding: '16px' }}>
+                <strong style={{ color: '#FFB877', display: 'block', marginBottom: '8px' }}>Internship Details</strong>
+                <p style={{ color: '#fff', margin: '0 0 12px', whiteSpace: 'pre-line', lineHeight: 1.55 }}>{selectedInternship.description || 'No description provided.'}</p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+                  {[
+                    ['Location', selectedInternship.location],
+                    ['Type', selectedInternship.internship_type],
+                    ['Positions', selectedInternship.available_positions],
+                    ['Deadline', selectedInternship.application_deadline],
+                    ['Start', selectedInternship.start_date],
+                    ['End', selectedInternship.end_date],
+                    ['Requirements', selectedInternship.requirements],
+                    ['Minimum CGPA', selectedInternship.min_cgpa],
+                  ].filter(([, value]) => value).map(([label, value]) => (
+                    <div key={label} style={{ background: '#100D0B', border: '1px solid #332820', borderRadius: '8px', padding: '9px 10px' }}>
+                      <small style={{ color: '#D8C8BB', display: 'block', marginBottom: '3px' }}>{label}</small>
+                      <strong style={{ color: '#fff', fontSize: '12.5px' }}>{value}</strong>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px' }}>
-                <strong style={{ color: '#FFB877', display: 'block', marginBottom: '6px' }}>Company information</strong>
-                <div style={{ color: '#ccc', fontSize: '13px', display: 'grid', gap: '5px' }}>
-                  <div><b>Name:</b> {selectedInternship.organization?.organization_name || selectedInternship.organization_name || 'Not specified'}</div>
-                  {selectedInternship.organization?.description && <div><b>About:</b> {selectedInternship.organization.description}</div>}
-                  {selectedInternship.organization?.address && <div><b>Address:</b> {selectedInternship.organization.address}</div>}
-                  {selectedInternship.organization?.email && <div><b>Email:</b> {selectedInternship.organization.email}</div>}
-                  {selectedInternship.organization?.phone && <div><b>Phone:</b> {selectedInternship.organization.phone}</div>}
-                  {selectedInternship.organization?.website && <div><b>Website:</b> {selectedInternship.organization.website}</div>}
+              <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '12px', padding: '16px' }}>
+                <strong style={{ color: '#FFB877', display: 'block', marginBottom: '10px' }}>Company</strong>
+                {selectedInternship.organization?.description && (
+                  <p style={{ color: '#D8C8BB', fontSize: '12.5px', lineHeight: 1.5 }}>{selectedInternship.organization.description}</p>
+                )}
+                <div style={{ display: 'grid', gap: '7px', color: '#fff', fontSize: '12.5px' }}>
+                  {selectedInternship.organization?.address && <div>{selectedInternship.organization.address}</div>}
+                  {selectedInternship.organization?.email && <div>{selectedInternship.organization.email}</div>}
+                  {selectedInternship.organization?.phone && <div>{selectedInternship.organization.phone}</div>}
+                  {selectedInternship.organization?.website && (
+                    <a href={selectedInternship.organization.website} target="_blank" rel="noreferrer" style={{ color: '#FFB877' }}>
+                      {selectedInternship.organization.website}
+                    </a>
+                  )}
                 </div>
-              </div>
-
-              <div className="feedback-banner" style={{ margin: 0 }}>
-                {canUseCoordinatorChat
-                  ? 'Your complete profile, saved CV, and recommendation letter (if issued) will be sent to your University Coordinator for review.'
-                  : 'Your complete profile, saved CV, and recommendation letter (if required) will be sent directly to the company.'}
               </div>
             </div>
 
