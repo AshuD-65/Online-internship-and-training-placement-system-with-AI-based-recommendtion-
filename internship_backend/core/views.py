@@ -192,9 +192,11 @@ def api_home(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def internship_list(request):
-    internships = Internships.objects.select_related('organization').filter(
-        status='published'
-    ).order_by('-created_at')
+    include_closed = request.query_params.get('include_closed', '').lower() == 'true'
+    internships = Internships.objects.select_related('organization')
+    if not include_closed:
+        internships = internships.filter(status='published')
+    internships = internships.order_by('-created_at')
 
     results = []
     for internship in internships:

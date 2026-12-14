@@ -37,16 +37,16 @@ function DashboardPreview({ reduceMotion, t }) {
     let active = true
     const loadLiveOpportunities = async () => {
       try {
-        const res = await api.get('/internships/')
+        const res = await api.get('/internships/?include_closed=true')
         const all = Array.isArray(res.data) ? res.data : []
         const published = all.filter((item) => item.status === 'published')
-        const ranked = [...published]
+        const ranked = [...all]
           .sort((a, b) => (b.application_count || 0) - (a.application_count || 0))
           .slice(0, 3)
         if (active) {
           setOpportunities(ranked)
           setOpenCount(published.length)
-          setApplicationCount(published.reduce((sum, item) => sum + (item.application_count || 0), 0))
+          setApplicationCount(all.reduce((sum, item) => sum + (item.application_count || 0), 0))
         }
       } catch {
         if (active) {
@@ -147,7 +147,10 @@ function DashboardPreview({ reduceMotion, t }) {
                   )}
                   <div className="opportunity-info">
                     <strong>{item.title}</strong>
-                    <small>{companyName} · {item.location || 'Location flexible'}</small>
+                    <small>
+                      {companyName} · {item.location || 'Location flexible'}
+                      {item.status === 'closed' ? ' · Closed opportunity' : ' · Live opportunity'}
+                    </small>
                   </div>
                   <b>{item.application_count || 0}<small>students</small></b>
                 </motion.div>

@@ -132,6 +132,47 @@ button, input, select, textarea { font: inherit; color: #ffffff; }
 .opportunity-info small { margin-top: 4px; color: #f4efea; font-size: 8px; }
 .opportunity-row > b { color: var(--teal-ink); font-size: 10px; }
 .opportunity-row > b small { display: block; margin-top: 3px; color: #ffffff; font-size: 7px; font-weight: 500; text-align: right; }
+.preview-section-head {
+  font-weight: 800;
+  color: #ffffff;
+}
+.preview-section-head span {
+  color: #86EFAC;
+  font-weight: 900;
+  text-shadow: 0 0 12px rgba(134, 239, 172, 0.45);
+}
+.preview-stats > div {
+  border-color: rgba(255, 184, 119, 0.38);
+  background: rgba(46, 35, 29, 0.92);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+.preview-stats strong {
+  color: #FFB877;
+  font-size: 24px;
+  text-shadow: 0 0 16px rgba(242, 140, 40, 0.28);
+}
+.preview-stats small {
+  color: #FFFFFF;
+  font-size: 8px;
+  font-weight: 900;
+}
+.preview-stats span {
+  color: #FFFFFF;
+  font-weight: 800;
+}
+.opportunity-row {
+  border-color: rgba(255, 184, 119, 0.28);
+  background: linear-gradient(90deg, #100D0B, #1E1917);
+}
+.opportunity-info strong {
+  font-size: 10px;
+  font-weight: 900;
+}
+.opportunity-info small {
+  color: #FFFFFF;
+  font-size: 8px;
+  font-weight: 700;
+}
 .float-chip { position: absolute; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 11px; background: rgba(30, 25, 23, 0.94); box-shadow: 0 15px 35px rgba(0, 0, 0, 0.65); backdrop-filter: blur(15px); }
 .float-chip small, .float-chip strong { display: block; }
 .float-chip small { color: var(--teal-ink); font-size: 7px; letter-spacing: 1px; }
@@ -1085,15 +1126,21 @@ body,
 
 .password-toggle {
   position: absolute;
-  right: 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #2E231D;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
   color: #FFB877;
-  padding: 5px 8px;
-  font-size: 11px;
-  font-weight: 700;
+  padding: 0;
   cursor: pointer;
+}
+
+.password-toggle:hover {
+  background: #2E231D;
 }
 
 .advisor-directory-grid {
