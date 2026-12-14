@@ -39,13 +39,12 @@ function DashboardPreview({ reduceMotion, t }) {
       try {
         const res = await api.get('/internships/?include_closed=true')
         const all = Array.isArray(res.data) ? res.data : []
-        const published = all.filter((item) => item.status === 'published')
         const ranked = [...all]
           .sort((a, b) => (b.application_count || 0) - (a.application_count || 0))
           .slice(0, 3)
         if (active) {
           setOpportunities(ranked)
-          setOpenCount(published.length)
+          setOpenCount(all.length)
           setApplicationCount(all.reduce((sum, item) => sum + (item.application_count || 0), 0))
         }
       } catch {
@@ -108,9 +107,9 @@ function DashboardPreview({ reduceMotion, t }) {
             </div>
             <div className="preview-stats">
               <div>
-                <small>Live opportunities</small>
+                <small>Database opportunities</small>
                 <strong><AnimatedNumber value={openCount} reduceMotion={reduceMotion} /></strong>
-                <span className="stat-up">Published now</span>
+                <span className="stat-up">Live total</span>
               </div>
               <div>
                 <small>Student choices</small>
@@ -149,7 +148,6 @@ function DashboardPreview({ reduceMotion, t }) {
                     <strong>{item.title}</strong>
                     <small>
                       {companyName} · {item.location || 'Location flexible'}
-                      {item.status === 'closed' ? ' · Closed opportunity' : ' · Live opportunity'}
                     </small>
                   </div>
                   <b>{item.application_count || 0}<small>students</small></b>
@@ -176,7 +174,7 @@ function DashboardPreview({ reduceMotion, t }) {
       <motion.div className="float-chip chip-opportunity"
         animate={reduceMotion ? {} : { y: [0, 10, 0] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}>
-        <span className="chip-icon chip-icon-green">↗</span><div><small>Available now</small><strong><AnimatedNumber value={openCount} reduceMotion={reduceMotion} /> opportunities</strong></div>
+        <span className="chip-icon chip-icon-green">↗</span><div><small>Database updates</small><strong><AnimatedNumber value={openCount} reduceMotion={reduceMotion} /> live records</strong></div>
       </motion.div>
     </div>
   )
