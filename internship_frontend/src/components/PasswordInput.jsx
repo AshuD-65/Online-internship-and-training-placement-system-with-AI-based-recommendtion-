@@ -12,10 +12,17 @@ export default function PasswordInput({ label, className = '', ...props }) {
           className={className}
           type={visible ? 'text' : 'password'}
         />
-        <button
-          type="button"
+        <span
+          role="button"
+          tabIndex="0"
           className="password-toggle"
           onClick={() => setVisible((current) => !current)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              setVisible((current) => !current)
+            }
+          }}
           aria-label={visible ? 'Hide password' : 'Show password'}
           title={visible ? 'Hide password' : 'Show password'}
         >
@@ -44,7 +51,7 @@ export default function PasswordInput({ label, className = '', ...props }) {
               </>
             )}
           </svg>
-        </button>
+        </span>
       </div>
     </div>
   )
