@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
+import PasswordInput from '../components/PasswordInput'
 
 export default function AdminDashboard() {
   const { lang, t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
@@ -755,16 +756,13 @@ export default function AdminDashboard() {
                     placeholder="admin@company.com"
                   />
                 </div>
-                <div className="form-field">
-                  <label>{t('adm.adminPass')}</label>
-                  <input
-                    type="password"
-                    required
-                    value={orgForm.admin_password}
-                    onChange={(e) => setOrgForm({ ...orgForm, admin_password: e.target.value })}
-                    placeholder={t('adm.tempPassPh')}
-                  />
-                </div>
+                <PasswordInput
+                  label={t('adm.adminPass')}
+                  required
+                  value={orgForm.admin_password}
+                  onChange={(e) => setOrgForm({ ...orgForm, admin_password: e.target.value })}
+                  placeholder={t('adm.tempPassPh')}
+                />
               </div>
 
               <div className="modal-buttons" style={{ marginTop: '24px' }}>
@@ -909,17 +907,14 @@ export default function AdminDashboard() {
             </p>
 
             <form onSubmit={handleResetPassword}>
-              <div className="form-field">
-                <label>{t('adm.newPassLabel')}</label>
-                <input
-                  type="password"
-                  required
-                  autoFocus
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder={t('adm.newPassPh')}
-                />
-              </div>
+              <PasswordInput
+                label={t('adm.newPassLabel')}
+                required
+                autoFocus
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder={t('adm.newPassPh')}
+              />
 
               <div className="modal-buttons">
                 <button

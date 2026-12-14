@@ -192,7 +192,9 @@ def api_home(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def internship_list(request):
-    internships = Internships.objects.select_related('organization').all().order_by('-created_at')
+    internships = Internships.objects.select_related('organization').filter(
+        status='published'
+    ).order_by('-created_at')
 
     results = []
     for internship in internships:
@@ -1755,6 +1757,7 @@ def company_advisors(request):
             "first_name": advisor.user.first_name,
             "last_name": advisor.user.last_name,
             "email": advisor.user.email,
+            "phone": advisor.user.phone_number,
             "specialization": advisor.specialization,
             "organization_id": advisor.organization_id,
         })

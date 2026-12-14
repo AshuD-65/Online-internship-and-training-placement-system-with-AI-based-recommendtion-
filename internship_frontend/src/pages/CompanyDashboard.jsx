@@ -5,7 +5,7 @@ import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import FreeDateInput from '../components/FreeDateInput'
 import { useLanguage } from '../context/LanguageContext'
-import { downloadAuthenticatedFile } from '../utils/downloadFile'
+import { downloadAuthenticatedFile, viewAuthenticatedFile } from '../utils/downloadFile'
 
 export default function CompanyDashboard() {
   const { t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
@@ -479,9 +479,22 @@ export default function CompanyDashboard() {
         {activeTab === 'internships' && (
           <section className="dash-section">
             <div className="section-header-row">
-              <div>
-                <h2>{t('comp.managedTitle')}</h2>
-                <p className="section-desc">{t('comp.managedDesc')}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                {companyProfile?.logo ? (
+                  <img
+                    src={companyProfile.logo}
+                    alt={companyProfile.organization_name || 'Company logo'}
+                    style={{ width: '58px', height: '58px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #4A392C', background: '#fff' }}
+                  />
+                ) : (
+                  <div style={{ width: '58px', height: '58px', borderRadius: '12px', display: 'grid', placeItems: 'center', background: '#2E231D', border: '1px solid #4A392C', color: '#FFB877', fontWeight: 800 }}>
+                    {(companyProfile?.organization_name || 'C').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <h2>{companyProfile?.organization_name || t('comp.managedTitle')}</h2>
+                  <p className="section-desc">{t('comp.managedDesc')}</p>
+                </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <label className="doc-upload-btn" style={{ margin: 0 }}>
@@ -636,33 +649,21 @@ export default function CompanyDashboard() {
                           )}
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
                             {app.recommendation_message_id ? (
-                              <button
-                                type="button"
-                                onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')}
-                                className="btn-sm btn-accept"
-                                style={{ fontSize: '11px', padding: '4px 8px' }}
-                              >
-                                {t('comp.downloadLetter')}
-                              </button>
+                              <>
+                                <button type="button" onClick={() => viewAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>View</button>
+                                <button type="button" onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>Download</button>
+                              </>
                             ) : app.profile_rec_document_id ? (
-                              <button
-                                type="button"
-                                onClick={() => downloadAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')}
-                                className="btn-sm btn-accept"
-                                style={{ fontSize: '11px', padding: '4px 8px' }}
-                              >
-                                {t('comp.downloadLetter')}
-                              </button>
+                              <>
+                                <button type="button" onClick={() => viewAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>View</button>
+                                <button type="button" onClick={() => downloadAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>Download</button>
+                              </>
                             ) : null}
                             {app.has_cv && (
-                              <button
-                                type="button"
-                                onClick={() => downloadAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')}
-                                className="btn-sm secondary"
-                                style={{ fontSize: '11px', padding: '4px 8px' }}
-                              >
-                                {t('comp.downloadCv')}
-                              </button>
+                              <>
+                                <button type="button" onClick={() => viewAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>View CV</button>
+                                <button type="button" onClick={() => downloadAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>Download CV</button>
+                              </>
                             )}
                             {app.portfolio_url && (
                               <a
@@ -683,7 +684,7 @@ export default function CompanyDashboard() {
                         </td>
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                            <div style={{ display: 'flex', gap: '4px' }}>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                               <button
                                 onClick={() => handleApplicationStatus(app.application_id, 'shortlisted')}
                                 className="btn-sm btn-accept"
@@ -696,15 +697,14 @@ export default function CompanyDashboard() {
                               >
                                 {t('comp.rejectBtn')}
                               </button>
+                              <button
+                                onClick={() => setShowOfferModal(app)}
+                                className="btn-sm"
+                                style={{ background: '#D9731A', color: '#fff', border: 'none', whiteSpace: 'nowrap' }}
+                              >
+                                {t('comp.extendOfferBtn')}
+                              </button>
                             </div>
-
-                            <button
-                              onClick={() => setShowOfferModal(app)}
-                              className="btn-sm"
-                              style={{ background: '#D9731A', color: '#fff', border: 'none' }}
-                            >
-                              {t('comp.extendOfferBtn')}
-                            </button>
                           </div>
                         </td>
                       </tr>
@@ -852,22 +852,28 @@ export default function CompanyDashboard() {
                 <p>{t('comp.noAdvisors')}</p>
               </div>
             ) : (
-              <div className="cards-grid">
+              <div className="advisor-directory-grid">
                 {advisors.map((adv) => (
-                  <div key={adv.advisor_id} className="job-card">
-                    <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
-                    <p style={{ color: '#ffffff', fontSize: '13px' }}>{adv.email || adv.user?.email}</p>
-                    <p style={{ color: '#FFB877', fontSize: '12px', marginTop: '6px' }}>
-                      {t('comp.specLabel', { val: adv.specialization || t('comp.generalMentor') })}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAdvisor(adv)}
-                      className="btn-sm btn-reject"
-                      style={{ marginTop: '12px' }}
-                    >
-                      Delete
-                    </button>
+                  <div key={adv.advisor_id} className="advisor-directory-card">
+                    <div className="advisor-directory-avatar">
+                      {(adv.first_name || adv.user?.first_name || 'A').slice(0, 1)}
+                      {(adv.last_name || adv.user?.last_name || '').slice(0, 1)}
+                    </div>
+                    <div className="advisor-directory-content">
+                      <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
+                      <span className="advisor-specialty">{adv.specialization || t('comp.generalMentor')}</span>
+                      <div className="advisor-contact">
+                        <span>✉ {adv.email || adv.user?.email}</span>
+                        {(adv.phone || adv.user?.phone_number) && <span>☎ {adv.phone || adv.user?.phone_number}</span>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAdvisor(adv)}
+                        className="btn-sm btn-reject"
+                      >
+                        Delete Advisor
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

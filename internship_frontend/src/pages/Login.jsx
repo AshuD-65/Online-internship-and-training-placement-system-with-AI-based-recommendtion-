@@ -4,6 +4,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
+import PasswordInput from '../components/PasswordInput'
 
 export default function Login() {
   const { login, getDashboardPath } = useAuth()
@@ -119,17 +120,14 @@ export default function Login() {
               />
             </div>
 
-            <div className="form-field">
-              <label htmlFor="password">{t('login.passwordLabel')}</label>
-              <input
-                id="password"
-                type="password"
-                placeholder={t('login.passwordPlaceholder')}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
+            <PasswordInput
+              label={t('login.passwordLabel')}
+              id="password"
+              placeholder={t('login.passwordPlaceholder')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
 
             <button type="submit" disabled={submitting} className="auth-submit-btn">
               {submitting ? t('login.signingIn') : t('login.signInBtn')}
@@ -161,17 +159,14 @@ export default function Login() {
                     required
                   />
                 </div>
-                <div className="form-field">
-                  <label>{t('login.newPasswordLabel')}</label>
-                  <input
-                    type="password"
-                    minLength={8}
-                    placeholder={t('login.newPasswordPlaceholder')}
-                    value={resetPassword}
-                    onChange={(e) => setResetPassword(e.target.value)}
-                    required
-                  />
-                </div>
+                <PasswordInput
+                  label={t('login.newPasswordLabel')}
+                  minLength={8}
+                  placeholder={t('login.newPasswordPlaceholder')}
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                  required
+                />
               </>
             )}
             {resetMessage && <div className="auth-error-banner">{resetMessage}</div>}

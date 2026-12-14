@@ -8,6 +8,7 @@ import {
 } from '../data/ethiopianUniversities'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
+import PasswordInput from '../components/PasswordInput'
 
 const ROLE_PARAM_MAP = {
   candidate: 'candidate',
@@ -649,9 +650,8 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label>{t('reg.password')}</label>
-              <input
-                type="password"
+              <PasswordInput
+                label={t('reg.password')}
                 name="password"
                 className={inputClass('password')}
                 value={candidateData.password}
@@ -663,9 +663,8 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label>{t('reg.confirmPassword')}</label>
-              <input
-                type="password"
+              <PasswordInput
+                label={t('reg.confirmPassword')}
                 name="confirmPassword"
                 className={inputClass('confirmPassword')}
                 value={candidateData.confirmPassword}
@@ -831,9 +830,8 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label>{t('reg.passwordReq')}</label>
-              <input
-                type="password"
+              <PasswordInput
+                label={t('reg.passwordReq')}
                 name="adminPassword"
                 className={inputClass('adminPassword')}
                 value={companyData.adminPassword}
@@ -845,9 +843,8 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label>{t('reg.confirmPassword')}</label>
-              <input
-                type="password"
+              <PasswordInput
+                label={t('reg.confirmPassword')}
                 name="adminConfirmPassword"
                 className={inputClass('adminConfirmPassword')}
                 value={companyData.adminConfirmPassword}
@@ -1029,9 +1026,8 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label>{t('reg.password')}</label>
-              <input
-                type="password"
+              <PasswordInput
+                label={t('reg.password')}
                 name="password"
                 className={inputClass('password')}
                 value={coordinatorData.password}
@@ -1043,9 +1039,8 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label>{t('reg.confirmPassword')}</label>
-              <input
-                type="password"
+              <PasswordInput
+                label={t('reg.confirmPassword')}
                 name="confirmPassword"
                 className={inputClass('confirmPassword')}
                 value={coordinatorData.confirmPassword}

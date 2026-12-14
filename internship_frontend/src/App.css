@@ -1060,6 +1060,98 @@ body,
   color: #ffffff;
 }
 
+.password-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.password-input-wrap > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.password-input-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-control input {
+  width: 100%;
+  padding-right: 68px !important;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #2E231D;
+  color: #FFB877;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.advisor-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.advisor-directory-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1E1917, #241910);
+}
+
+.advisor-directory-avatar {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #E07A1F, #C98A55);
+  color: #fff;
+  font: 800 15px 'Bricolage Grotesque', sans-serif;
+  text-transform: uppercase;
+}
+
+.advisor-directory-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.advisor-directory-content h3 {
+  margin: 0 0 5px;
+  font-size: 15px;
+}
+
+.advisor-specialty {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #FFB877;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.advisor-contact {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  color: #E7DED7;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
 .form-field input, .form-field select, .form-field textarea {
   width: 100%;
   padding: 10px 14px;
