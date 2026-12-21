@@ -23,6 +23,7 @@ export default function CoordinatorDashboard() {
   const [remarks, setRemarks] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [showChatPopup, setShowChatPopup] = useState(false)
 
   const [chatThreads, setChatThreads] = useState([])
   const [selectedThreadId, setSelectedThreadId] = useState(null)
@@ -38,12 +39,12 @@ export default function CoordinatorDashboard() {
   }, [])
 
   useEffect(() => {
-    if (activeTab !== 'chat' || !selectedThreadId) return undefined
+    if (!showChatPopup || !selectedThreadId) return undefined
     const timer = setInterval(() => {
       loadThreadMessages(selectedThreadId, true)
     }, 6000)
     return () => clearInterval(timer)
-  }, [activeTab, selectedThreadId])
+  }, [showChatPopup, selectedThreadId])
 
   const loadChatThreads = async () => {
     try {
@@ -271,17 +272,22 @@ export default function CoordinatorDashboard() {
       label: formatNavLabel(t('coord.tabStudents', { count: safeList.length })),
       badge: safeList.length,
     },
-    {
-      id: 'chat',
-      icon: '💬',
-      label: formatNavLabel(t('coord.tabRecChat', { count: chatThreads.length })),
-      badge: chatThreads.length,
-      onSelect: () => {
-        setSelectedStudent(null)
-        loadChatThreads()
-      },
-    },
   ]
+
+  const chatToggleBtn = (
+    <button
+      type="button"
+      className={`chat-toggle-btn ${showChatPopup ? 'active' : ''}`}
+      onClick={() => {
+        const next = !showChatPopup
+        setShowChatPopup(next)
+        if (next) loadChatThreads()
+      }}
+    >
+      <span className="chat-toggle-dot" aria-hidden="true" />
+      <span>{showChatPopup ? 'Close Chat' : 'Chat'}</span>
+    </button>
+  )
 
   return (
     <>
@@ -295,6 +301,7 @@ export default function CoordinatorDashboard() {
         heroBadge={translatedCoordUni ? t('coord.badgeUni', { uni: translatedCoordUni }) : t('coord.badgeDefault')}
         heroTitle={t('coord.title')}
         heroSub={translatedCoordUni ? t('coord.subWithUni', { uni: translatedCoordUni }) : t('coord.subDefault')}
+        heroActions={chatToggleBtn}
         kpis={[
           { label: t('coord.statPending'), value: pendingCount, accent: true, valueColor: pendingCount > 0 ? '#F28C28' : '#FFB877' },
           { label: t('coord.statApproved'), value: verifiedCount },
@@ -854,7 +861,7 @@ export default function CoordinatorDashboard() {
         )}
 
         {/* Tab 4: Recommendation Letter Chat (Non-Academic Students) */}
-        {activeTab === 'chat' && (
+        {showChatPopup && (
           <section className="coordinator-chat-popup" style={{ position: 'fixed', right: '24px', bottom: '24px', width: 'min(720px, calc(100vw - 48px))', height: 'min(650px, calc(100vh - 48px))', zIndex: 80, margin: 0, padding: '16px', borderRadius: '16px', background: '#141110', border: '1px solid #4A392C', boxShadow: '0 24px 80px rgba(0,0,0,.75)', overflowY: 'auto' }}>
             <div className="section-header-row">
               <div>
@@ -866,7 +873,7 @@ export default function CoordinatorDashboard() {
               <button onClick={loadChatThreads} className="refresh-btn">
                 {t('cand.refreshMatches')}
               </button>
-              <button type="button" onClick={() => setActiveTab('verifications')} className="refresh-btn" aria-label="Close chat">
+              <button type="button" onClick={() => setShowChatPopup(false)} className="refresh-btn" aria-label="Close chat">
                 ✕
               </button>
             </div>
