@@ -7,6 +7,7 @@ export default function AdvisorDashboard() {
   const { t, translateStatus } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [placements, setPlacements] = useState([])
+  const [advisorProfile, setAdvisorProfile] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [openDropdownId, setOpenDropdownId] = useState(null)
   const dropdownRef = useRef(null)
@@ -22,7 +23,6 @@ export default function AdvisorDashboard() {
 
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyData, setHistoryData] = useState({ evaluations: [], attendance: [], progress: [] })
-  const [analyticsPeriod, setAnalyticsPeriod] = useState('weekly')
 
   useEffect(() => {
     loadAdvisorData()
@@ -46,6 +46,7 @@ export default function AdvisorDashboard() {
         api.get('/advisor/progress/history/').catch(() => ({ data: { progress_records: [] } })),
       ])
       setPlacements(res.data.placements || res.data || [])
+      setAdvisorProfile(res.data.advisor || null)
       setHistoryData({
         evaluations: resEval.data?.evaluations || [],
         attendance: resAtt.data?.attendance_records || [],
@@ -162,54 +163,12 @@ export default function AdvisorDashboard() {
   })
 
   const activePlacementsCount = placements.filter((p) => !p.actual_end_date || p.status === 'active').length
-  const parseRecordDate = (record) =>
-    new Date(record.attendance_date || record.progress_date || record.evaluation_date || record.created_at || 0)
-
-  const periodStart = (() => {
-    const start = new Date()
-    start.setHours(0, 0, 0, 0)
-    if (analyticsPeriod === 'daily') start.setDate(start.getDate() - 1)
-    if (analyticsPeriod === 'weekly') start.setDate(start.getDate() - 7)
-    if (analyticsPeriod === 'monthly') start.setMonth(start.getMonth() - 1)
-    return start
-  })()
-
-  const inPeriod = (record) => {
-    const date = parseRecordDate(record)
-    return !Number.isNaN(date.getTime()) && date >= periodStart
-  }
-
-  const periodAttendance = historyData.attendance.filter(inPeriod)
-  const periodProgress = historyData.progress.filter(inPeriod)
-  const periodEvaluations = historyData.evaluations.filter(inPeriod)
-  const presentCount = periodAttendance.filter((record) => record.status === 'present').length
-  const attendanceRate = periodAttendance.length
-    ? Math.round((presentCount / periodAttendance.length) * 100)
-    : 0
-  const averageScore = periodEvaluations.length
-    ? periodEvaluations.reduce((sum, record) => sum + Number(record.score || 0), 0) / periodEvaluations.length
-    : 0
-
-  const progressByStudent = placements.map((placement) => {
-    const studentProgress = periodProgress.filter((record) => record.placement_id === placement.placement_id)
-    const studentAttendance = periodAttendance.filter((record) => record.placement_id === placement.placement_id)
-    const studentPresent = studentAttendance.filter((record) => record.status === 'present').length
-    const studentAttendanceRate = studentAttendance.length
-      ? Math.round((studentPresent / studentAttendance.length) * 100)
-      : 0
-    return {
-      name: placement.intern_name || 'Student',
-      progress: studentProgress.length,
-      attendance: studentAttendanceRate,
-    }
-  }).slice(0, 8)
-
   return (
     <>
       <DashboardShell
         avatarInitials="AD"
-        sidebarName={t('adv.title')}
-        sidebarSub={t('adv.badge')}
+        sidebarName={advisorProfile?.name || t('adv.title')}
+        sidebarSub={advisorProfile?.specialization || t('adv.badge')}
         navItems={[
           {
             id: 'interns',
@@ -222,7 +181,11 @@ export default function AdvisorDashboard() {
         onTabChange={() => {}}
         heroBadge={t('adv.badge')}
         heroTitle={t('adv.title')}
-        heroSub={t('adv.subtitle')}
+        heroSub={
+          advisorProfile
+            ? `${advisorProfile.name} • ${advisorProfile.organization || ''}${advisorProfile.email ? ` • ${advisorProfile.email}` : ''}`
+            : t('adv.subtitle')
+        }
         kpis={[
           { label: t('adv.statAssigned'), value: placements.length, accent: true },
           { label: t('adv.statActive'), value: activePlacementsCount },
@@ -230,100 +193,6 @@ export default function AdvisorDashboard() {
       >
 
         <section className="dash-section">
-          <div className="advisor-analytics-header">
-            <div>
-              <h2>Student Progress Analytics</h2>
-              <p className="section-desc">Daily, weekly, and monthly progress analysis for assigned students.</p>
-            </div>
-            <div className="advisor-period-tabs" role="tablist" aria-label="Analytics period">
-              {[
-                ['daily', 'Daily'],
-                ['weekly', 'Weekly'],
-                ['monthly', 'Monthly'],
-              ].map(([value, label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  className={analyticsPeriod === value ? 'active' : ''}
-                  onClick={() => setAnalyticsPeriod(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="advisor-analytics-grid">
-            <div className="advisor-analytics-card">
-              <span>Assigned Students</span>
-              <strong>{placements.length}</strong>
-              <small>Active mentorships</small>
-            </div>
-            <div className="advisor-analytics-card">
-              <span>Attendance Rate</span>
-              <strong>{attendanceRate}%</strong>
-              <small>{periodAttendance.length} records</small>
-            </div>
-            <div className="advisor-analytics-card">
-              <span>Progress Updates</span>
-              <strong>{periodProgress.length}</strong>
-              <small>{analyticsPeriod} submissions</small>
-            </div>
-            <div className="advisor-analytics-card">
-              <span>Average Evaluation</span>
-              <strong>{averageScore ? averageScore.toFixed(1) : '0.0'}</strong>
-              <small>{periodEvaluations.length} evaluations</small>
-            </div>
-          </div>
-
-          <div className="advisor-chart-grid">
-            <div className="advisor-chart-card">
-              <div className="advisor-chart-title">
-                <div>
-                  <h3>Student Attendance</h3>
-                  <p>Attendance percentage by assigned student</p>
-                </div>
-                <span>{analyticsPeriod}</span>
-              </div>
-              <div className="advisor-bar-chart">
-                {progressByStudent.map((student) => (
-                  <div className="advisor-bar-row" key={student.name}>
-                    <span title={student.name}>{student.name}</span>
-                    <div className="advisor-bar-track">
-                      <div className="advisor-bar-fill attendance" style={{ width: `${student.attendance}%` }} />
-                    </div>
-                    <strong>{student.attendance}%</strong>
-                  </div>
-                ))}
-                {progressByStudent.length === 0 && <p className="advisor-chart-empty">No assigned students yet.</p>}
-              </div>
-            </div>
-
-            <div className="advisor-chart-card">
-              <div className="advisor-chart-title">
-                <div>
-                  <h3>Progress Updates</h3>
-                  <p>Recorded updates in the selected period</p>
-                </div>
-                <span>{periodProgress.length} total</span>
-              </div>
-              <div className="advisor-progress-chart">
-                {progressByStudent.map((student) => (
-                  <div className="advisor-progress-column" key={student.name} title={`${student.name}: ${student.progress} updates`}>
-                    <div
-                      className="advisor-progress-fill"
-                      style={{ height: `${Math.min(100, 18 + student.progress * 16)}%` }}
-                    >
-                      <strong>{student.progress}</strong>
-                    </div>
-                    <small>{student.name.split(' ')[0]}</small>
-                  </div>
-                ))}
-                {progressByStudent.length === 0 && <p className="advisor-chart-empty">No progress data yet.</p>}
-              </div>
-            </div>
-          </div>
-
           <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
             <div>
               <h2>{t('adv.dirTitle')}</h2>
@@ -556,6 +425,9 @@ export default function AdvisorDashboard() {
               <p className="modal-sub">
                 {t('adv.internOnly', { name: activeModal.placement.intern_name })}
               </p>
+              <div style={{ background: '#3A2411', border: '1px solid rgba(242,140,40,.45)', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', color: '#FFB877', fontSize: '12px', lineHeight: 1.5 }}>
+                <strong>What is a milestone/progress log?</strong> It records completed work, achievements, and challenges for a specific date. Use it for regular progress updates; use Daily Attendance separately to record presence or absence.
+              </div>
 
               {modalFeedback && (
                 <div style={{ color: '#FF8A80', background: 'rgba(255, 138, 128, 0.12)', border: '1px solid rgba(255, 138, 128, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
@@ -684,6 +556,26 @@ export default function AdvisorDashboard() {
               <p className="modal-sub">
                 {t('adv.historySub', { name: activeModal.placement.intern_name, role: activeModal.placement.internship_title })}
               </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px,1fr))', gap: '10px', marginBottom: '14px' }}>
+                <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '8px', padding: '10px' }}>
+                  <strong style={{ color: '#FFB877', fontSize: '12px', display: 'block' }}>Advisor</strong>
+                  <div style={{ color: '#fff', fontSize: '12px', marginTop: '4px' }}>{advisorProfile?.name || t('adv.title')}</div>
+                  <small style={{ color: '#D8C8BB' }}>{advisorProfile?.email}</small>
+                  {advisorProfile?.specialization && <small style={{ color: '#D8C8BB', display: 'block' }}>{advisorProfile.specialization}</small>}
+                </div>
+                <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '8px', padding: '10px' }}>
+                  <strong style={{ color: '#FFB877', fontSize: '12px', display: 'block' }}>Intern</strong>
+                  <div style={{ color: '#fff', fontSize: '12px', marginTop: '4px' }}>{activeModal.placement.intern_name}</div>
+                  <small style={{ color: '#D8C8BB', display: 'block' }}>{activeModal.placement.intern_email}</small>
+                  <small style={{ color: '#D8C8BB', display: 'block' }}>{activeModal.placement.intern_department || activeModal.placement.intern_university || ''}</small>
+                </div>
+                <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '8px', padding: '10px' }}>
+                  <strong style={{ color: '#FFB877', fontSize: '12px', display: 'block' }}>Placement</strong>
+                  <div style={{ color: '#fff', fontSize: '12px', marginTop: '4px' }}>{activeModal.placement.internship_title}</div>
+                  <small style={{ color: '#D8C8BB', display: 'block' }}>Placement #{activeModal.placement.placement_id}</small>
+                  <small style={{ color: '#D8C8BB', display: 'block' }}>{activeModal.placement.organization_name || ''}</small>
+                </div>
+              </div>
 
               {historyLoading ? (
                 <p className="loading-text">{t('adv.loadingHistory')}</p>
@@ -719,21 +611,25 @@ export default function AdvisorDashboard() {
                     {historyData.attendance.length === 0 ? (
                       <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>{t('adv.noAtt')}</p>
                     ) : (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      <div style={{ display: 'grid', gap: '8px' }}>
                         {historyData.attendance.map((att, i) => (
-                          <span
+                          <div
                             key={i}
                             style={{
                               fontSize: '11px',
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              background: att.status === 'present' ? 'rgba(134, 239, 172, 0.16)' : 'rgba(255, 138, 128, 0.15)',
-                              color: att.status === 'present' ? '#86EFAC' : '#FF8A80',
-                              border: '1px solid rgba(255,255,255,0.08)',
+                              padding: '8px 10px',
+                              borderRadius: '6px',
+                              background: '#1E1917',
+                              color: '#ffffff',
+                              border: '1px solid #3A302B',
                             }}
                           >
-                            {att.attendance_date}: {translateStatus(att.status)} {att.remarks ? `(${att.remarks})` : ''}
-                          </span>
+                            <strong style={{ color: att.status === 'present' ? '#86EFAC' : '#FF8A80' }}>
+                              {att.attendance_date}: {translateStatus(att.status)}
+                            </strong>
+                            {att.remarks && <div style={{ marginTop: '4px', color: '#D8C8BB' }}>Remarks: {att.remarks}</div>}
+                            {att.advisor_name && <small style={{ display: 'block', marginTop: '4px', color: '#FFB877' }}>Recorded by {att.advisor_name}</small>}
+                          </div>
                         ))}
                       </div>
                     )}

@@ -2229,6 +2229,9 @@ def advisor_attendance_history(request):
         data.append({
             "attendance_id": record.attendance_id,
             "placement_id": record.placement_id,
+            "advisor_name": f"{advisor.user.first_name} {advisor.user.last_name}",
+            "advisor_email": advisor.user.email,
+            "advisor_specialization": advisor.specialization,
             "candidate_name": (
                 applicant.user.first_name + " " +
                 applicant.user.last_name
@@ -2349,6 +2352,9 @@ def advisor_progress_history(request):
         data.append({
             "progress_id": record.progress_id,
             "placement_id": record.placement_id,
+            "advisor_name": f"{advisor.user.first_name} {advisor.user.last_name}",
+            "advisor_email": advisor.user.email,
+            "advisor_specialization": advisor.specialization,
             "candidate_name": (
                 applicant.user.first_name + " " +
                 applicant.user.last_name
@@ -2498,6 +2504,9 @@ def advisor_evaluation_history(request):
         data.append({
             "evaluation_id": evaluation.evaluation_id,
             "placement_id": evaluation.placement_id,
+            "advisor_name": f"{advisor.user.first_name} {advisor.user.last_name}",
+            "advisor_email": advisor.user.email,
+            "advisor_specialization": advisor.specialization,
             "candidate_name": (
                 applicant.user.first_name + " " +
                 applicant.user.last_name
@@ -3857,7 +3866,7 @@ def advisor_placements(request):
 
     assignments = AdvisorAssignments.objects.select_related(
         "placement__offer__application__applicant__user",
-        "placement__offer__application__internship",
+        "placement__offer__application__internship__organization",
     ).filter(advisor=advisor)
 
     data = []
@@ -3872,10 +3881,25 @@ def advisor_placements(request):
             "intern_email": u.email,
             "intern_phone": u.phone_number,
             "internship_title": app.internship.title,
+            "intern_department": app.applicant.department,
+            "intern_university": app.applicant.university,
+            "organization_name": app.internship.organization.organization_name,
+            "placement_status": p.status,
             "actual_start_date": p.actual_start_date,
             "actual_end_date": p.actual_end_date,
         })
-    return Response({"count": len(data), "placements": data}, status=status.HTTP_200_OK)
+    return Response({
+        "count": len(data),
+        "advisor": {
+            "advisor_id": advisor.advisor_id,
+            "name": f"{advisor.user.first_name} {advisor.user.last_name}",
+            "email": advisor.user.email,
+            "phone": advisor.user.phone_number,
+            "specialization": advisor.specialization,
+            "organization": advisor.organization.organization_name,
+        },
+        "placements": data,
+    }, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
