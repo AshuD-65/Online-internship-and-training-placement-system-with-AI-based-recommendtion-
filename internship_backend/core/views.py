@@ -822,7 +822,10 @@ def submit_application(request):
         university = (applicant.university or '').strip()
         if university:
             q_univ = get_coordinator_university_q(university, field="university_name")
-            coordinator = UniversityCoordinators.objects.filter(q_univ).select_related('user').first()
+            coordinator = UniversityCoordinators.objects.filter(
+                q_univ,
+                department__iexact=(applicant.department or '').strip(),
+            ).select_related('user').first()
         # Keep the application pending even when the university has not
         # registered a coordinator yet. Registration will surface the queue.
     application = Applications.objects.create(
@@ -1345,10 +1348,22 @@ def coordinator_student_verifications(request):
         )
 
     q_univ = get_coordinator_university_q(coordinator.university_name)
+    pending_applicant_ids = Applications.objects.filter(
+        status='coordinator_pending',
+        applicant__category_id=1,
+    ).filter(
+        applicant__department__iexact=coordinator.department
+    ).filter(
+        applicant__university__isnull=False
+    ).values_list('applicant_id', flat=True).distinct()
+
     students = Applicants.objects.select_related('user').filter(
+        applicant_id__in=pending_applicant_ids,
         category_id=1,
-        university__isnull=False
+        university__isnull=False,
+        department__iexact=coordinator.department,
     ).exclude(university__exact='').filter(q_univ)
+
     seen_students = {student.applicant_id: {
         'applicant_id': student.applicant_id,
         'first_name': student.user.first_name,
@@ -1365,7 +1380,8 @@ def coordinator_student_verifications(request):
     } for student in students}
 
     applications = Applications.objects.filter(
-        applicant_id__in=seen_students
+        applicant_id__in=seen_students,
+        status='coordinator_pending',
     ).select_related('applicant__user', 'internship__organization').order_by('-applied_at')
 
     for app in applications:
@@ -3546,7 +3562,10 @@ def coordinator_register(request):
         q_univ = get_coordinator_university_q(coordinator.university_name, prefix="applicant__")
         waiting = Applications.objects.filter(
             status='coordinator_pending', applicant__category_id=1,
-        ).filter(q_univ).select_related('applicant__user', 'internship__organization')
+        ).filter(
+            q_univ,
+            applicant__department__iexact=coordinator.department,
+        ).select_related('applicant__user', 'internship__organization')
         for application in waiting:
             create_user_notification(
                 user=user,
@@ -3580,6 +3599,7 @@ def coordinator_review_application(request, application_id):
             q_univ,
             application_id=application_id,
             applicant__category_id=1,
+            applicant__department__iexact=coordinator.department,
         ).first()
         if not application:
             return Response({'error': 'Application not found for this coordinator.'}, status=status.HTTP_404_NOT_FOUND)
@@ -3785,7 +3805,10 @@ def candidate_request_verification(request):
         return Response({"error": "University name is required."}, status=status.HTTP_400_BAD_REQUEST)
 
     q_coord = get_coordinator_university_q(university_name, field="university_name")
-    coordinator = UniversityCoordinators.objects.filter(q_coord).first()
+    coordinator = UniversityCoordinators.objects.filter(
+        q_coord,
+        department__iexact=(applicant.department or '').strip(),
+    ).first()
 
     if not coordinator:
         applicant.university = university_name
@@ -3862,6 +3885,7 @@ def coordinator_placements(request):
     ).filter(
         offer__application__applicant__category_id=1,
         offer__application__applicant__university__isnull=False,
+        offer__application__applicant__department__iexact=coordinator.department,
     ).filter(q_univ)
 
     data = []
@@ -4253,7 +4277,10 @@ def recommendation_chat_send(request, thread_id):
 
     if actor_role == 'student':
         q_coord = get_coordinator_university_q(thread.university_name, field="university_name")
-        coords = UniversityCoordinators.objects.filter(q_coord).select_related('user')
+        coords = UniversityCoordinators.objects.filter(
+            q_coord,
+            department__iexact=(thread.applicant.department or '').strip(),
+        ).select_related('user')
         for coord in coords:
             create_user_notification(
                 user=coord.user,
