@@ -346,13 +346,6 @@ export default function AdvisorDashboard() {
                             >
                               {t('adv.actProg')}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => openActionModal('weekly', p)}
-                              className="advisor-action-btn advisor-weekly-btn"
-                            >
-                              {t('adv.actWeekly')}
-                            </button>
                           </div>
 
                           <div ref={dropdownRef} style={{ position: 'relative' }}>
@@ -830,6 +823,13 @@ export default function AdvisorDashboard() {
               )}
 
               <div className="modal-buttons" style={{ marginTop: '16px' }}>
+                <button
+                  type="button"
+                  onClick={() => openActionModal('weekly', activeModal.placement)}
+                  className="btn-confirm"
+                >
+                  {t('adv.actWeekly')}
+                </button>
                 <button type="button" onClick={() => setActiveModal(null)} className="btn-confirm">
                   {t('adv.closeRecords')}
                 </button>

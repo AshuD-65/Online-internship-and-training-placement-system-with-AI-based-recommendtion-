@@ -1700,8 +1700,7 @@ input[type="date"] { color-scheme: dark; }
   padding: 7px 9px;
 }
 
-.advisor-action-btn:hover,
-.advisor-weekly-btn {
+.advisor-action-btn:hover {
   background: #D9731A;
 }
 
