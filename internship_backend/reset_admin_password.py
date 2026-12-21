@@ -27,8 +27,26 @@ conflicting_user = Users.objects.filter(email__iexact=new_email).exclude(
     user_id=platform_admin.user_id
 ).first()
 if conflicting_user is not None:
-    raise SystemExit(
-        f"{new_email} already belongs to another account. No account was changed."
+    if conflicting_user.role_id == platform_role.role_id:
+        raise SystemExit(
+            f"{new_email} already belongs to another Platform Admin. "
+            "No account was changed."
+        )
+    fallback_email = f"dagimawitkelem129+account{conflicting_user.user_id}@gmail.com"
+    suffix = 2
+    while Users.objects.filter(email__iexact=fallback_email).exclude(
+        user_id=conflicting_user.user_id
+    ).exists():
+        fallback_email = (
+            f"dagimawitkelem129+account{conflicting_user.user_id}-{suffix}@gmail.com"
+        )
+        suffix += 1
+    conflicting_user.email = fallback_email
+    conflicting_user.updated_at = timezone.now()
+    conflicting_user.save(update_fields=["email", "updated_at"])
+    print(
+        f"Moved conflicting {conflicting_user.role.role_name} account "
+        f"to {fallback_email}"
     )
 
 platform_admin.email = new_email
