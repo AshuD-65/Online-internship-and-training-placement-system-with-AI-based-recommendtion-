@@ -10,6 +10,8 @@ export default function CoordinatorDashboard() {
   const [activeTab, setActiveTab] = useState('verifications')
   const [verifications, setVerifications] = useState([])
   const [placements, setPlacements] = useState([])
+  const [weeklyReports, setWeeklyReports] = useState([])
+  const [weeklyReportError, setWeeklyReportError] = useState('')
   const [selectedStudent, setSelectedStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [coordinatorUniversity, setCoordinatorUniversity] = useState('')
@@ -133,10 +135,11 @@ export default function CoordinatorDashboard() {
     setLoading(true)
     setErrorMsg('')
     try {
-      const [vRes, pRes, cRes] = await Promise.allSettled([
+      const [vRes, pRes, cRes, rRes] = await Promise.allSettled([
         api.get('/coordinator/student-verifications/'),
         api.get('/coordinator/placements/'),
         api.get('/recommendation-chat/threads/'),
+        api.get('/coordinator/weekly-reports/'),
       ])
 
       if (vRes.status === 'fulfilled') {
@@ -167,6 +170,14 @@ export default function CoordinatorDashboard() {
 
       if (pRes.status === 'fulfilled') {
         setPlacements(pRes.value.data.placements || [])
+      }
+      if (rRes.status === 'fulfilled') {
+        setWeeklyReports(rRes.value.data.reports || [])
+        setWeeklyReportError('')
+      } else {
+        setWeeklyReportError(
+          rRes.reason.response?.data?.error || rRes.reason.message || t('coord.weeklyReportsFailed')
+        )
       }
       if (cRes.status === 'fulfilled') {
         const tList = cRes.value.data.threads || []
@@ -439,6 +450,7 @@ export default function CoordinatorDashboard() {
                 </table>
               </div>
             )}
+
           </section>
         )}
 
@@ -492,6 +504,62 @@ export default function CoordinatorDashboard() {
                 </table>
               </div>
             )}
+
+            <div style={{ marginTop: '28px' }}>
+              <div className="section-header-row">
+                <div>
+                  <h2>{t('coord.weeklyReportsTitle')}</h2>
+                  <p className="section-desc">{t('coord.weeklyReportsDesc')}</p>
+                </div>
+                <button onClick={loadCoordinatorData} className="refresh-btn">{t('common.refresh')}</button>
+              </div>
+              {weeklyReportError && (
+                <div className="feedback-banner" style={{ marginBottom: '14px' }}>{weeklyReportError}</div>
+              )}
+              {!weeklyReportError && (
+                weeklyReports.length === 0 ? (
+                  <div className="empty-state-box"><p>{t('coord.noWeeklyReports')}</p></div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {weeklyReports.map((report) => (
+                      <article key={report.report_id} className="advisor-weekly-report">
+                        <div className="section-header-row">
+                          <div>
+                            <h4>{report.report_title}</h4>
+                            <small>
+                              {report.student_name} · {report.organization_name} · {report.internship_title}
+                            </small>
+                          </div>
+                          <span className={`status-badge status-${report.status}`}>
+                            {translateStatus(report.status)}
+                          </span>
+                        </div>
+                        <small className="advisor-report-sent">
+                          {t('coord.reportSubmitted', {
+                            date: report.submitted_at ? new Date(report.submitted_at).toLocaleString() : '',
+                          })}
+                        </small>
+                        <details>
+                          <summary>{t('coord.viewWeeklyReport')}</summary>
+                          <pre style={{
+                            color: '#ffffff',
+                            fontFamily: 'inherit',
+                            fontSize: '12px',
+                            lineHeight: 1.6,
+                            whiteSpace: 'pre-wrap',
+                          }}>{report.report_content}</pre>
+                          {report.feedback && (
+                            <p style={{ color: '#FFB877' }}>
+                              {t('coord.reportFeedback')}: {report.feedback}
+                            </p>
+                          )}
+                        </details>
+                      </article>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
           </section>
         )}
 

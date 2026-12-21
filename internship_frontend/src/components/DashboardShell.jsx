@@ -20,6 +20,7 @@ export default function DashboardShell({
   heroBadge,
   heroTitle,
   heroSub,
+  heroDetails,
   heroActions,
   kpis = [],
   children,
@@ -84,6 +85,7 @@ export default function DashboardShell({
               {heroBadge && <span className="dash-badge">{heroBadge}</span>}
               <h1>{heroTitle}</h1>
               {heroSub && <p className="dash-sub">{heroSub}</p>}
+              {heroDetails && <p className="dash-hero-details">{heroDetails}</p>}
               {heroActions && <div className="dash-hero-actions">{heroActions}</div>}
             </div>
 

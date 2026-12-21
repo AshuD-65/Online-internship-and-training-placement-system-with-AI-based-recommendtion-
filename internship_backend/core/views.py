@@ -4,7 +4,7 @@ import base64
 
 import mimetypes
 from decimal import Decimal
-from datetime import date
+from datetime import date, timedelta
 from django.http import HttpResponse
 from django.utils import timezone
 from django.core.cache import cache
@@ -45,6 +45,7 @@ from .models import (
     AttendanceRecords,
     ProgressRecords,
     Evaluations,
+    InternshipReports,
     UniversityCoordinators,
     Certificates,
     OrganizationAdmins,
@@ -2371,6 +2372,364 @@ def advisor_progress_history(request):
         "count": len(data),
         "progress_records": data,
     })
+
+
+def _completed_week_periods(start_date, end_date):
+    if not start_date or not end_date or end_date < start_date:
+        return []
+
+    completed_weeks = ((end_date - start_date).days + 1) // 7
+    periods = []
+    for week_number in range(1, completed_weeks + 1):
+        week_start = start_date + timedelta(days=(week_number - 1) * 7)
+        periods.append((week_number, week_start, week_start + timedelta(days=6)))
+    return periods
+
+
+def _weekly_report_details(
+    placement,
+    week_number,
+    advisor,
+    attendance_records=None,
+    progress_records=None,
+):
+    applicant = placement.offer.application.applicant
+    today = timezone.localdate()
+    report_end = min(placement.actual_end_date or today, today)
+    periods = _completed_week_periods(placement.actual_start_date, report_end)
+    period = next((item for item in periods if item[0] == week_number), None)
+    if period is None:
+        return None
+
+    _, week_start, week_end = period
+    if attendance_records is None:
+        attendance = list(AttendanceRecords.objects.filter(
+            placement=placement,
+            attendance_date__range=(week_start, week_end),
+        ).order_by("attendance_date"))
+    else:
+        attendance = [
+            record for record in attendance_records
+            if week_start <= record.attendance_date <= week_end
+        ]
+    if progress_records is None:
+        progress = list(ProgressRecords.objects.filter(
+            placement=placement,
+            progress_date__range=(week_start, week_end),
+        ).order_by("progress_date", "created_at"))
+    else:
+        progress = [
+            record for record in progress_records
+            if week_start <= record.progress_date <= week_end
+        ]
+
+    attendance_counts = {
+        "present": sum(record.status == "present" for record in attendance),
+        "late": sum(record.status == "late" for record in attendance),
+        "absent": sum(record.status == "absent" for record in attendance),
+        "excused": sum(record.status == "excused" for record in attendance),
+    }
+    return {
+        "week_number": week_number,
+        "start_date": week_start,
+        "end_date": week_end,
+        "student_name": (
+            f"{applicant.user.first_name} {applicant.user.last_name}".strip()
+        ),
+        "advisor_name": f"{advisor.user.first_name} {advisor.user.last_name}".strip(),
+        "attendance": [
+            {
+                "date": record.attendance_date,
+                "status": record.status,
+                "remarks": record.remarks,
+            }
+            for record in attendance
+        ],
+        "attendance_summary": {
+            "recorded_days": len(attendance),
+            **attendance_counts,
+        },
+        "progress": [
+            {
+                "date": record.progress_date,
+                "description": record.progress_description,
+                "achievements": record.achievements,
+                "challenges": record.challenges,
+            }
+            for record in progress
+        ],
+        "progress_summary": {
+            "log_count": len(progress),
+            "achievements_count": sum(bool(record.achievements) for record in progress),
+            "challenges_count": sum(bool(record.challenges) for record in progress),
+        },
+    }
+
+
+def _weekly_report_content(details, placement):
+    attendance_summary = details["attendance_summary"]
+    progress_summary = details["progress_summary"]
+    lines = [
+        f"Student: {details['student_name']}",
+        f"Placement: {placement.offer.application.internship.title}",
+        f"Organization: {placement.offer.application.internship.organization.organization_name}",
+        f"Advisor: {details['advisor_name']}",
+        f"Reporting period: {details['start_date']} to {details['end_date']}",
+        "",
+        "Attendance summary:",
+        f"Recorded days: {attendance_summary['recorded_days']}",
+        f"Present: {attendance_summary['present']}",
+        f"Late: {attendance_summary['late']}",
+        f"Absent: {attendance_summary['absent']}",
+        f"Excused: {attendance_summary['excused']}",
+        "Attendance records:",
+    ]
+    lines.extend(
+        f"- {record['date']}: {record['status']}"
+        + (f" - {record['remarks']}" if record["remarks"] else "")
+        for record in details["attendance"]
+    )
+    if not details["attendance"]:
+        lines.append("- No attendance records.")
+
+    lines.extend([
+        "",
+        "Milestone and progress summary:",
+        f"Progress logs: {progress_summary['log_count']}",
+        f"Logs with achievements: {progress_summary['achievements_count']}",
+        f"Logs with challenges: {progress_summary['challenges_count']}",
+        "Progress records:",
+    ])
+    for record in details["progress"]:
+        lines.append(f"- {record['date']}: {record['description']}")
+        if record["achievements"]:
+            lines.append(f"  Achievements: {record['achievements']}")
+        if record["challenges"]:
+            lines.append(f"  Challenges: {record['challenges']}")
+    if not details["progress"]:
+        lines.append("- No progress records.")
+    return "\n".join(lines)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def advisor_weekly_reports(request, placement_id):
+    try:
+        advisor = CompanyAdvisors.objects.select_related("user").get(
+            user_id=request.user.user_id
+        )
+    except CompanyAdvisors.DoesNotExist:
+        return Response(
+            {"error": "You are not registered as a Company Advisor."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    assignment = AdvisorAssignments.objects.select_related(
+        "placement__offer__application__applicant__user",
+        "placement__offer__application__internship__organization",
+    ).filter(placement_id=placement_id, advisor=advisor).first()
+    if assignment is None:
+        return Response(
+            {"error": "You are not assigned to this placement."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    placement = assignment.placement
+    if not placement.actual_start_date:
+        return Response(
+            {"error": "Weekly reports are available after the placement starts."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if request.method == "GET":
+        today = timezone.localdate()
+        report_end = min(placement.actual_end_date or today, today)
+        periods = _completed_week_periods(placement.actual_start_date, report_end)
+        if periods:
+            first_date = periods[0][1]
+            last_date = periods[-1][2]
+            attendance_records = list(AttendanceRecords.objects.filter(
+                placement=placement,
+                attendance_date__range=(first_date, last_date),
+            ).order_by("attendance_date"))
+            progress_records = list(ProgressRecords.objects.filter(
+                placement=placement,
+                progress_date__range=(first_date, last_date),
+            ).order_by("progress_date", "created_at"))
+        else:
+            attendance_records = []
+            progress_records = []
+        sent_reports = {
+            report.report_title: report
+            for report in InternshipReports.objects.filter(
+                placement=placement,
+                report_title__startswith="Weekly Report - Week ",
+            )
+        }
+        reports = []
+        for week_number, _, _ in periods:
+            details = _weekly_report_details(
+                placement,
+                week_number,
+                advisor,
+                attendance_records,
+                progress_records,
+            )
+            report_title = (
+                f"Weekly Report - Week {week_number} "
+                f"({details['start_date']} to {details['end_date']})"
+            )
+            sent_report = sent_reports.get(report_title)
+            reports.append({
+                **details,
+                "sent": sent_report is not None,
+                "submitted_at": sent_report.submitted_at if sent_report else None,
+            })
+        return Response({"reports": reports}, status=status.HTTP_200_OK)
+
+    raw_week_number = request.data.get("week_number")
+    try:
+        if isinstance(raw_week_number, bool):
+            raise ValueError
+        week_number = int(raw_week_number)
+    except (TypeError, ValueError):
+        return Response(
+            {"error": "A valid week_number is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if str(week_number) != str(raw_week_number).strip() or week_number < 1:
+        return Response(
+            {"error": "A valid week_number is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    details = _weekly_report_details(placement, week_number, advisor)
+    if details is None:
+        return Response(
+            {"error": "That seven-day reporting period has not been completed."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    report_title = (
+        f"Weekly Report - Week {week_number} "
+        f"({details['start_date']} to {details['end_date']})"
+    )
+    applicant = placement.offer.application.applicant
+    if applicant.category_id != 1 or not applicant.university:
+        return Response(
+            {"error": "This placement is not linked to a university student."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    coordinator = UniversityCoordinators.objects.select_related("user").filter(
+        get_coordinator_university_q(applicant.university, field="university_name"),
+        department__iexact=(applicant.department or "").strip(),
+    ).first()
+    if coordinator is None:
+        return Response(
+            {"error": "No University Coordinator is registered for this student's university and department."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    with transaction.atomic():
+        Placements.objects.select_for_update().get(
+            placement_id=placement.placement_id
+        )
+        if InternshipReports.objects.filter(
+            placement=placement,
+            report_title=report_title,
+        ).exists():
+            return Response(
+                {"error": "This weekly report has already been sent."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        report = InternshipReports.objects.create(
+            placement=placement,
+            report_title=report_title,
+            report_content=_weekly_report_content(details, placement),
+            submitted_at=timezone.now(),
+            status="submitted",
+        )
+        create_user_notification(
+            user=coordinator.user,
+            title="Weekly Internship Report Received",
+            message=(
+                f"Week {week_number} report for {details['student_name']} "
+                f"({details['start_date']} to {details['end_date']}) is ready to review."
+            ),
+            notification_type="weekly_report",
+        )
+        create_audit_log(
+            user=request.user,
+            action="weekly_report_submitted",
+            entity_type="internship_report",
+            entity_id=report.report_id,
+            details=(
+                f"Submitted week {week_number} report for placement "
+                f"{placement.placement_id}."
+            ),
+            ip_address=request.META.get("REMOTE_ADDR"),
+        )
+
+    return Response(
+        {
+            "message": "Weekly report sent to the University Coordinator.",
+            "report_id": report.report_id,
+            "report_title": report.report_title,
+            "submitted_at": report.submitted_at,
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def coordinator_weekly_reports(request):
+    try:
+        coordinator = UniversityCoordinators.objects.get(
+            user_id=request.user.user_id
+        )
+    except UniversityCoordinators.DoesNotExist:
+        return Response(
+            {"error": "You are not registered as a University Coordinator."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    university_filter = get_coordinator_university_q(
+        coordinator.university_name,
+        prefix="placement__offer__application__applicant__",
+        field="university",
+    )
+    reports = InternshipReports.objects.select_related(
+        "placement__offer__application__applicant__user",
+        "placement__offer__application__internship__organization",
+    ).filter(
+        university_filter,
+        placement__offer__application__applicant__category_id=1,
+        placement__offer__application__applicant__department__iexact=coordinator.department,
+        report_title__startswith="Weekly Report - Week ",
+    ).order_by("-submitted_at")
+
+    data = []
+    for report in reports:
+        application = report.placement.offer.application
+        applicant = application.applicant
+        data.append({
+            "report_id": report.report_id,
+            "placement_id": report.placement_id,
+            "student_name": (
+                f"{applicant.user.first_name} {applicant.user.last_name}".strip()
+            ),
+            "student_email": applicant.user.email,
+            "department": applicant.department,
+            "organization_name": application.internship.organization.organization_name,
+            "internship_title": application.internship.title,
+            "report_title": report.report_title,
+            "report_content": report.report_content,
+            "submitted_at": report.submitted_at,
+            "status": report.status,
+            "feedback": report.feedback,
+        })
+    return Response({"count": len(data), "reports": data}, status=status.HTTP_200_OK)
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])

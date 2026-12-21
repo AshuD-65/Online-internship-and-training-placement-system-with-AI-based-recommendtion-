@@ -670,6 +670,14 @@ body,
   line-height: 1.6;
 }
 
+.dash-hero-details {
+ color: #FFB877;
+ font-size: 12px;
+ font-weight: 700;
+ line-height: 1.5;
+ margin: 8px 0 0;
+}
+
 .dash-stats-grid {
   display: flex;
   gap: 16px;
@@ -1679,6 +1687,86 @@ input[type="date"] { color-scheme: dark; }
 .advisor-drop-item:hover {
   background: var(--teal-tint);
   color: var(--teal-ink);
+}
+
+.advisor-action-btn {
+  border: 1px solid #FFB877;
+  border-radius: 6px;
+  background: #3A2411;
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 7px 9px;
+}
+
+.advisor-action-btn:hover,
+.advisor-weekly-btn {
+  background: #D9731A;
+}
+
+.advisor-log-summary,
+.advisor-weekly-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.advisor-log-summary > div,
+.advisor-weekly-stats > span {
+  background: #1E1917;
+  border: 1px solid #3A302B;
+  border-radius: 7px;
+  color: #D8C8BB;
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 4px;
+  padding: 9px;
+}
+
+.advisor-log-summary strong {
+  color: #FFB877;
+  font-size: 18px;
+}
+
+.advisor-weekly-report {
+  background: #141110;
+  border: 1px solid #3A302B;
+  border-radius: 9px;
+  padding: 14px;
+}
+
+.advisor-weekly-report h4 {
+  color: #FFB877;
+  margin: 0 0 4px;
+}
+
+.advisor-weekly-report .section-header-row {
+  align-items: center;
+}
+
+.advisor-report-sent {
+  color: #86EFAC;
+}
+
+.advisor-weekly-report summary {
+  color: #FFB877;
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.advisor-report-details {
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  padding-top: 8px;
+}
+
+.advisor-report-details p {
+  margin: 5px 0;
 }
 
 .advisor-analytics-header {

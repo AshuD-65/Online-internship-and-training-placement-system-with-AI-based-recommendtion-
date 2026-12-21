@@ -11,6 +11,9 @@ export default function AdvisorDashboard() {
   const [searchTerm, setSearchTerm] = useState('')
   const [openDropdownId, setOpenDropdownId] = useState(null)
   const dropdownRef = useRef(null)
+  const [weeklyReports, setWeeklyReports] = useState([])
+  const [weeklyReportsLoading, setWeeklyReportsLoading] = useState(false)
+  const [sendingWeek, setSendingWeek] = useState(null)
 
   const [activeModal, setActiveModal] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -23,6 +26,7 @@ export default function AdvisorDashboard() {
 
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyData, setHistoryData] = useState({ evaluations: [], attendance: [], progress: [] })
+  const [allLogs, setAllLogs] = useState({ attendance: [], progress: [] })
 
   useEffect(() => {
     loadAdvisorData()
@@ -49,6 +53,10 @@ export default function AdvisorDashboard() {
       setAdvisorProfile(res.data.advisor || null)
       setHistoryData({
         evaluations: resEval.data?.evaluations || [],
+        attendance: resAtt.data?.attendance_records || [],
+        progress: resProg.data?.progress_records || [],
+      })
+      setAllLogs({
         attendance: resAtt.data?.attendance_records || [],
         progress: resProg.data?.progress_records || [],
       })
@@ -88,6 +96,40 @@ export default function AdvisorDashboard() {
       } finally {
         setHistoryLoading(false)
       }
+    } else if (type === 'weekly') {
+      setWeeklyReportsLoading(true)
+      setWeeklyReports([])
+      try {
+        const response = await api.get(`/advisor/placements/${placement.placement_id}/weekly-reports/`)
+        setWeeklyReports(response.data.reports || [])
+      } catch (err) {
+        setModalFeedback(err.response?.data?.error || t('adv.weeklyLoadFailed'))
+      } finally {
+        setWeeklyReportsLoading(false)
+      }
+    }
+  }
+
+  const sendWeeklyReport = async (weekNumber) => {
+    if (!activeModal?.placement) return
+    setSendingWeek(weekNumber)
+    setModalFeedback('')
+    try {
+      await api.post(`/advisor/placements/${activeModal.placement.placement_id}/weekly-reports/`, {
+        week_number: weekNumber,
+      })
+      setWeeklyReports((reports) =>
+        reports.map((report) => (
+          report.week_number === weekNumber
+            ? { ...report, sent: true, submitted_at: new Date().toISOString() }
+            : report
+        ))
+      )
+      setModalFeedback(t('adv.weeklySent'))
+    } catch (err) {
+      setModalFeedback(err.response?.data?.error || t('adv.weeklySendFailed'))
+    } finally {
+      setSendingWeek(null)
     }
   }
 
@@ -163,6 +205,24 @@ export default function AdvisorDashboard() {
   })
 
   const activePlacementsCount = placements.filter((p) => !p.actual_end_date || p.status === 'active').length
+  const modalAttendance = activeModal
+    ? allLogs.attendance.filter((record) => record.placement_id === activeModal.placement.placement_id)
+    : []
+  const modalProgress = activeModal
+    ? allLogs.progress.filter((record) => record.placement_id === activeModal.placement.placement_id)
+    : []
+  const attendanceCounts = {
+    recorded: modalAttendance.length,
+    present: modalAttendance.filter((record) => record.status === 'present').length,
+    late: modalAttendance.filter((record) => record.status === 'late').length,
+    absent: modalAttendance.filter((record) => record.status === 'absent').length,
+    excused: modalAttendance.filter((record) => record.status === 'excused').length,
+  }
+  const progressCounts = {
+    logs: modalProgress.length,
+    achievements: modalProgress.filter((record) => record.achievements).length,
+    challenges: modalProgress.filter((record) => record.challenges).length,
+  }
   return (
     <>
       <DashboardShell
@@ -181,11 +241,16 @@ export default function AdvisorDashboard() {
         onTabChange={() => {}}
         heroBadge={t('adv.badge')}
         heroTitle={t('adv.title')}
-        heroSub={
-          advisorProfile
-            ? `${advisorProfile.name} • ${advisorProfile.organization || ''}${advisorProfile.email ? ` • ${advisorProfile.email}` : ''}`
-            : t('adv.subtitle')
-        }
+        heroSub={t('adv.subtitle')}
+        heroDetails={advisorProfile
+          ? `${t('adv.advisorDetails')}: ${[
+            advisorProfile.name,
+            advisorProfile.organization,
+            advisorProfile.email,
+            advisorProfile.phone,
+            advisorProfile.specialization,
+          ].filter(Boolean).join(' · ')}`
+          : null}
         kpis={[
           { label: t('adv.statAssigned'), value: placements.length, accent: true },
           { label: t('adv.statActive'), value: activePlacementsCount },
@@ -266,6 +331,30 @@ export default function AdvisorDashboard() {
                             {p.actual_end_date ? translateStatus('completed') : t('adv.activeMentorship')}
                           </span>
 
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              onClick={() => openActionModal('attendance', p)}
+                              className="advisor-action-btn"
+                            >
+                              {t('adv.actAtt')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openActionModal('progress', p)}
+                              className="advisor-action-btn"
+                            >
+                              {t('adv.actProg')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openActionModal('weekly', p)}
+                              className="advisor-action-btn advisor-weekly-btn"
+                            >
+                              {t('adv.actWeekly')}
+                            </button>
+                          </div>
+
                           <div ref={dropdownRef} style={{ position: 'relative' }}>
                             <button
                               type="button"
@@ -289,7 +378,7 @@ export default function AdvisorDashboard() {
                                 transition: 'all 0.15s ease',
                               }}
                             >
-                              {t('adv.actionsBtn')}
+                              {t('adv.moreActions')}
                             </button>
 
                             {openDropdownId === p.placement_id && (
@@ -317,27 +406,6 @@ export default function AdvisorDashboard() {
                                 >
                                   {t('adv.actEval')}
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenDropdownId(null)
-                                    openActionModal('attendance', p)
-                                  }}
-                                  className="advisor-drop-item"
-                                >
-                                  {t('adv.actAtt')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenDropdownId(null)
-                                    openActionModal('progress', p)
-                                  }}
-                                  className="advisor-drop-item"
-                                >
-                                  {t('adv.actProg')}
-                                </button>
-                                <div style={{ height: '1px', background: '#2E231D', margin: '4px 0' }} />
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -425,8 +493,16 @@ export default function AdvisorDashboard() {
               <p className="modal-sub">
                 {t('adv.internOnly', { name: activeModal.placement.intern_name })}
               </p>
-              <div style={{ background: '#3A2411', border: '1px solid rgba(242,140,40,.45)', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', color: '#FFB877', fontSize: '12px', lineHeight: 1.5 }}>
-                <strong>What is a milestone/progress log?</strong> It records completed work, achievements, and challenges for a specific date. Use it for regular progress updates; use Daily Attendance separately to record presence or absence.
+              <div className="advisor-log-summary">
+                {[
+                  [t('adv.attRecordedDays'), attendanceCounts.recorded],
+                  [translateStatus('present'), attendanceCounts.present],
+                  [translateStatus('late'), attendanceCounts.late],
+                  [translateStatus('absent'), attendanceCounts.absent],
+                  [translateStatus('excused'), attendanceCounts.excused],
+                ].map(([label, count]) => (
+                  <div key={label}><span>{label}</span><strong>{count}</strong></div>
+                ))}
               </div>
 
               {modalFeedback && (
@@ -482,6 +558,93 @@ export default function AdvisorDashboard() {
           </div>
         )}
 
+        {activeModal?.type === 'weekly' && (
+          <div className="modal-backdrop">
+            <div className="modal-card modal-wide">
+              <h3>{t('adv.weeklyTitle')}</h3>
+              <p className="modal-sub">
+                {t('adv.historySub', {
+                  name: activeModal.placement.intern_name,
+                  role: activeModal.placement.internship_title,
+                })}
+              </p>
+              <p className="section-desc">{t('adv.weeklyPeriodInfo')}</p>
+              {modalFeedback && (
+                <div className="feedback-banner" style={{ marginBottom: '14px' }}>{modalFeedback}</div>
+              )}
+              {weeklyReportsLoading ? (
+                <p className="loading-text">{t('adv.weeklyLoading')}</p>
+              ) : weeklyReports.length === 0 ? (
+                <div className="empty-state-box"><p>{t('adv.noWeeklyReports')}</p></div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '60vh', overflowY: 'auto' }}>
+                  {weeklyReports.map((report) => (
+                    <article key={report.week_number} className="advisor-weekly-report">
+                      <div className="section-header-row">
+                        <div>
+                          <h4>{t('adv.weekLabel', { week: report.week_number })}</h4>
+                          <small>{report.start_date} — {report.end_date}</small>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-confirm"
+                          disabled={report.sent || sendingWeek !== null}
+                          onClick={() => sendWeeklyReport(report.week_number)}
+                        >
+                          {sendingWeek === report.week_number
+                            ? t('adv.sendingWeekly')
+                            : report.sent
+                              ? t('adv.weeklyAlreadySent')
+                              : t('adv.sendWeekly')}
+                        </button>
+                      </div>
+                      <div className="advisor-weekly-stats">
+                        <span>{t('adv.attRecordedDays')}: {report.attendance_summary.recorded_days}</span>
+                        <span>{translateStatus('present')}: {report.attendance_summary.present}</span>
+                        <span>{translateStatus('late')}: {report.attendance_summary.late}</span>
+                        <span>{translateStatus('absent')}: {report.attendance_summary.absent}</span>
+                        <span>{translateStatus('excused')}: {report.attendance_summary.excused}</span>
+                        <span>{t('adv.progressLogs')}: {report.progress_summary.log_count}</span>
+                        <span>{t('adv.achievementLogs')}: {report.progress_summary.achievements_count}</span>
+                        <span>{t('adv.challengeLogs')}: {report.progress_summary.challenges_count}</span>
+                      </div>
+                      {report.sent && (
+                        <small className="advisor-report-sent">
+                          {t('adv.sentOn', { date: report.submitted_at ? new Date(report.submitted_at).toLocaleDateString() : '' })}
+                        </small>
+                      )}
+                      <details>
+                        <summary>{t('adv.weeklyDetails')}</summary>
+                        <div className="advisor-report-details">
+                          <strong>{t('adv.attHistory', { count: report.attendance.length })}</strong>
+                          {report.attendance.length ? report.attendance.map((entry, index) => (
+                            <p key={`${entry.date}-${index}`}>
+                              {entry.date}: {translateStatus(entry.status)}{entry.remarks ? ` — ${entry.remarks}` : ''}
+                            </p>
+                          )) : <p>{t('adv.noAtt')}</p>}
+                          <strong>{t('adv.progHistory', { count: report.progress.length })}</strong>
+                          {report.progress.length ? report.progress.map((entry, index) => (
+                            <div key={`${entry.date}-${index}`}>
+                              <p>{entry.date}: {entry.description}</p>
+                              {entry.achievements && <p>{t('adv.achievementsLabel')}: {entry.achievements}</p>}
+                              {entry.challenges && <p>{t('adv.challengesLabel')}: {entry.challenges}</p>}
+                            </div>
+                          )) : <p>{t('adv.noProg')}</p>}
+                        </div>
+                      </details>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <div className="modal-buttons" style={{ marginTop: '16px' }}>
+                <button type="button" onClick={() => setActiveModal(null)} className="btn-cancel">
+                  {t('common.close')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeModal?.type === 'progress' && (
           <div className="modal-backdrop">
             <div className="modal-card">
@@ -489,6 +652,15 @@ export default function AdvisorDashboard() {
               <p className="modal-sub">
                 {t('adv.internOnly', { name: activeModal.placement.intern_name })}
               </p>
+              <div className="advisor-log-summary">
+                {[
+                  [t('adv.progressLogs'), progressCounts.logs],
+                  [t('adv.achievementLogs'), progressCounts.achievements],
+                  [t('adv.challengeLogs'), progressCounts.challenges],
+                ].map(([label, count]) => (
+                  <div key={label}><span>{label}</span><strong>{count}</strong></div>
+                ))}
+              </div>
 
               {modalFeedback && (
                 <div style={{ color: '#FF8A80', background: 'rgba(255, 138, 128, 0.12)', border: '1px solid rgba(255, 138, 128, 0.3)', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', marginBottom: '14px' }}>
