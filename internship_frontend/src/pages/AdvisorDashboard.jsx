@@ -22,6 +22,7 @@ export default function AdvisorDashboard() {
 
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyData, setHistoryData] = useState({ evaluations: [], attendance: [], progress: [] })
+  const [analyticsPeriod, setAnalyticsPeriod] = useState('weekly')
 
   useEffect(() => {
     loadAdvisorData()
@@ -38,8 +39,18 @@ export default function AdvisorDashboard() {
   const loadAdvisorData = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/advisor/placements/')
+      const [res, resEval, resAtt, resProg] = await Promise.all([
+        api.get('/advisor/placements/'),
+        api.get('/advisor/evaluations/history/').catch(() => ({ data: { evaluations: [] } })),
+        api.get('/advisor/attendance/history/').catch(() => ({ data: { attendance_records: [] } })),
+        api.get('/advisor/progress/history/').catch(() => ({ data: { progress_records: [] } })),
+      ])
       setPlacements(res.data.placements || res.data || [])
+      setHistoryData({
+        evaluations: resEval.data?.evaluations || [],
+        attendance: resAtt.data?.attendance_records || [],
+        progress: resProg.data?.progress_records || [],
+      })
     } catch (err) {
       console.error('Advisor portal data load error', err)
     } finally {
@@ -151,6 +162,47 @@ export default function AdvisorDashboard() {
   })
 
   const activePlacementsCount = placements.filter((p) => !p.actual_end_date || p.status === 'active').length
+  const parseRecordDate = (record) =>
+    new Date(record.attendance_date || record.progress_date || record.evaluation_date || record.created_at || 0)
+
+  const periodStart = (() => {
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    if (analyticsPeriod === 'daily') start.setDate(start.getDate() - 1)
+    if (analyticsPeriod === 'weekly') start.setDate(start.getDate() - 7)
+    if (analyticsPeriod === 'monthly') start.setMonth(start.getMonth() - 1)
+    return start
+  })()
+
+  const inPeriod = (record) => {
+    const date = parseRecordDate(record)
+    return !Number.isNaN(date.getTime()) && date >= periodStart
+  }
+
+  const periodAttendance = historyData.attendance.filter(inPeriod)
+  const periodProgress = historyData.progress.filter(inPeriod)
+  const periodEvaluations = historyData.evaluations.filter(inPeriod)
+  const presentCount = periodAttendance.filter((record) => record.status === 'present').length
+  const attendanceRate = periodAttendance.length
+    ? Math.round((presentCount / periodAttendance.length) * 100)
+    : 0
+  const averageScore = periodEvaluations.length
+    ? periodEvaluations.reduce((sum, record) => sum + Number(record.score || 0), 0) / periodEvaluations.length
+    : 0
+
+  const progressByStudent = placements.map((placement) => {
+    const studentProgress = periodProgress.filter((record) => record.placement_id === placement.placement_id)
+    const studentAttendance = periodAttendance.filter((record) => record.placement_id === placement.placement_id)
+    const studentPresent = studentAttendance.filter((record) => record.status === 'present').length
+    const studentAttendanceRate = studentAttendance.length
+      ? Math.round((studentPresent / studentAttendance.length) * 100)
+      : 0
+    return {
+      name: placement.intern_name || 'Student',
+      progress: studentProgress.length,
+      attendance: studentAttendanceRate,
+    }
+  }).slice(0, 8)
 
   return (
     <>
@@ -178,6 +230,100 @@ export default function AdvisorDashboard() {
       >
 
         <section className="dash-section">
+          <div className="advisor-analytics-header">
+            <div>
+              <h2>Student Progress Analytics</h2>
+              <p className="section-desc">Daily, weekly, and monthly progress analysis for assigned students.</p>
+            </div>
+            <div className="advisor-period-tabs" role="tablist" aria-label="Analytics period">
+              {[
+                ['daily', 'Daily'],
+                ['weekly', 'Weekly'],
+                ['monthly', 'Monthly'],
+              ].map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={analyticsPeriod === value ? 'active' : ''}
+                  onClick={() => setAnalyticsPeriod(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="advisor-analytics-grid">
+            <div className="advisor-analytics-card">
+              <span>Assigned Students</span>
+              <strong>{placements.length}</strong>
+              <small>Active mentorships</small>
+            </div>
+            <div className="advisor-analytics-card">
+              <span>Attendance Rate</span>
+              <strong>{attendanceRate}%</strong>
+              <small>{periodAttendance.length} records</small>
+            </div>
+            <div className="advisor-analytics-card">
+              <span>Progress Updates</span>
+              <strong>{periodProgress.length}</strong>
+              <small>{analyticsPeriod} submissions</small>
+            </div>
+            <div className="advisor-analytics-card">
+              <span>Average Evaluation</span>
+              <strong>{averageScore ? averageScore.toFixed(1) : '0.0'}</strong>
+              <small>{periodEvaluations.length} evaluations</small>
+            </div>
+          </div>
+
+          <div className="advisor-chart-grid">
+            <div className="advisor-chart-card">
+              <div className="advisor-chart-title">
+                <div>
+                  <h3>Student Attendance</h3>
+                  <p>Attendance percentage by assigned student</p>
+                </div>
+                <span>{analyticsPeriod}</span>
+              </div>
+              <div className="advisor-bar-chart">
+                {progressByStudent.map((student) => (
+                  <div className="advisor-bar-row" key={student.name}>
+                    <span title={student.name}>{student.name}</span>
+                    <div className="advisor-bar-track">
+                      <div className="advisor-bar-fill attendance" style={{ width: `${student.attendance}%` }} />
+                    </div>
+                    <strong>{student.attendance}%</strong>
+                  </div>
+                ))}
+                {progressByStudent.length === 0 && <p className="advisor-chart-empty">No assigned students yet.</p>}
+              </div>
+            </div>
+
+            <div className="advisor-chart-card">
+              <div className="advisor-chart-title">
+                <div>
+                  <h3>Progress Updates</h3>
+                  <p>Recorded updates in the selected period</p>
+                </div>
+                <span>{periodProgress.length} total</span>
+              </div>
+              <div className="advisor-progress-chart">
+                {progressByStudent.map((student) => (
+                  <div className="advisor-progress-column" key={student.name} title={`${student.name}: ${student.progress} updates`}>
+                    <div
+                      className="advisor-progress-fill"
+                      style={{ height: `${Math.min(100, 18 + student.progress * 16)}%` }}
+                    >
+                      <strong>{student.progress}</strong>
+                    </div>
+                    <small>{student.name.split(' ')[0]}</small>
+                  </div>
+                ))}
+                {progressByStudent.length === 0 && <p className="advisor-chart-empty">No progress data yet.</p>}
+              </div>
+            </div>
+          </div>
+
           <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
             <div>
               <h2>{t('adv.dirTitle')}</h2>

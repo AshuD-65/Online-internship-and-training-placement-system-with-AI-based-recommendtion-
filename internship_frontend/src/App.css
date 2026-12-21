@@ -1681,6 +1681,221 @@ input[type="date"] { color-scheme: dark; }
   color: var(--teal-ink);
 }
 
+.advisor-analytics-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.advisor-analytics-header h2 {
+  margin: 0;
+  color: #FFFFFF;
+  font: 800 22px 'Bricolage Grotesque', sans-serif;
+}
+
+.advisor-period-tabs {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid #3A302B;
+  border-radius: 10px;
+  background: #141110;
+}
+
+.advisor-period-tabs button {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 12px;
+  background: transparent;
+  color: #E7DED7;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.advisor-period-tabs button.active {
+  background: #D9731A;
+  color: #FFFFFF;
+  font-weight: 800;
+  box-shadow: 0 5px 16px rgba(242, 140, 40, 0.28);
+}
+
+.advisor-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.advisor-analytics-card {
+  min-height: 118px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px;
+  border: 1px solid #3A302B;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #1E1917, #141110);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+.advisor-analytics-card span,
+.advisor-analytics-card small {
+  color: #E7DED7;
+  font-size: 11px;
+}
+
+.advisor-analytics-card strong {
+  margin: 5px 0;
+  color: #FFB877;
+  font: 800 28px 'Bricolage Grotesque', sans-serif;
+}
+
+.advisor-chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.advisor-chart-card {
+  min-height: 270px;
+  padding: 18px;
+  border: 1px solid #3A302B;
+  border-radius: 14px;
+  background: #141110;
+}
+
+.advisor-chart-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2E231D;
+}
+
+.advisor-chart-title h3 {
+  margin: 0;
+  color: #FFFFFF;
+  font-size: 15px;
+}
+
+.advisor-chart-title p {
+  margin-top: 4px;
+  color: #D8C8BB;
+  font-size: 10px;
+}
+
+.advisor-chart-title > span {
+  color: #FFB877;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+.advisor-bar-chart {
+  display: grid;
+  gap: 13px;
+  margin-top: 18px;
+}
+
+.advisor-bar-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 100px) 1fr 38px;
+  gap: 8px;
+  align-items: center;
+  color: #FFFFFF;
+  font-size: 10px;
+}
+
+.advisor-bar-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advisor-bar-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #2E231D;
+}
+
+.advisor-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #B85A14, #FFB877);
+}
+
+.advisor-progress-chart {
+  height: 190px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 18px 6px 0;
+}
+
+.advisor-progress-column {
+  height: 100%;
+  flex: 1;
+  min-width: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+}
+
+.advisor-progress-fill {
+  width: 100%;
+  min-height: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 4px;
+  border-radius: 7px 7px 2px 2px;
+  background: linear-gradient(180deg, #FFB877, #D9731A);
+  color: #FFFFFF;
+  font-size: 10px;
+}
+
+.advisor-progress-column small {
+  max-width: 54px;
+  overflow: hidden;
+  color: #FFFFFF;
+  font-size: 9px;
+  text-overflow: ellipsis;
+}
+
+.advisor-chart-empty {
+  color: #D8C8BB;
+  font-size: 12px;
+  text-align: center;
+  margin: auto;
+}
+
+@media (max-width: 900px) {
+  .advisor-analytics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .advisor-chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .advisor-analytics-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .advisor-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dash-right-stack {
   display: flex;
   flex-direction: column;
