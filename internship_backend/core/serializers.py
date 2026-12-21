@@ -581,7 +581,6 @@ class OrganizationRegistrationSerializer(serializers.Serializer):
     org_email = serializers.EmailField(max_length=255)
     phone = serializers.CharField(max_length=20, required=True, allow_blank=False)
     website = serializers.CharField(max_length=255, required=False, allow_blank=True, allow_null=True)
-    address = serializers.CharField(required=True, allow_blank=False)
     state = serializers.CharField(max_length=100, required=True, allow_blank=False)
     city = serializers.CharField(max_length=100, required=True, allow_blank=False)
     tin_number = serializers.CharField(max_length=10, required=True, allow_blank=False)
@@ -596,9 +595,6 @@ class OrganizationRegistrationSerializer(serializers.Serializer):
 
     def validate_phone(self, value):
         return _validate_phone_number_field(value)
-
-    def validate_address(self, value):
-        return _validate_non_empty_text(value, "Company location", min_len=2)
 
     def validate_tin_number(self, value):
         cleaned = (value or "").strip()

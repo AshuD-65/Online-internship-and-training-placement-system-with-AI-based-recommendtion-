@@ -41,11 +41,24 @@ const ETHIOPIAN_STATES = [
   'Tigray',
 ]
 const ETHIOPIAN_CITIES = [
-  'Addis Ababa', 'Adama', 'Adigrat', 'Assosa', 'Arba Minch', 'Awassa', 'Bahir Dar',
-  'Bishoftu', 'Debre Birhan', 'Debre Markos', 'Dessie', 'Dire Dawa', 'Gondar',
-  'Hawassa', 'Hosaena', 'Jimma', 'Jijiga', 'Mekelle', 'Shashamane', 'Sodo',
-  'Wolkite', 'Woldia',
+  'Addis Ababa',
 ]
+const ETHIOPIAN_CITIES_BY_STATE = {
+  'Addis Ababa': ['Addis Ketema', 'Akaky Kaliti', 'Arada', 'Bole', 'Gullele', 'Kirkos', 'Kolfe Keranio', 'Lemi Kura', 'Lideta', 'Nifas Silk-Lafto', 'Yeka'],
+  Afar: ['Asaita', 'Awash', 'Abala', 'Dubti', 'Logiya', 'Mille', 'Samara', 'Semera'],
+  Amhara: ['Bahir Dar', 'Debark', 'Debre Birhan', 'Debre Markos', 'Dessie', 'Gondar', 'Kombolcha', 'Woldia'],
+  'Benishangul-Gumuz': ['Assosa', 'Bambasi', 'Gilgel Beles', 'Metekel'],
+  'Central Ethiopia': ['Hosaena', 'Durame', 'Wolkite', 'Alaba', 'Butajira'],
+  'Dire Dawa': ['Dire Dawa', 'Dechatu', 'Gende Koricha', 'Sabian'],
+  Gambela: ['Gambela', 'Itang', 'Pugnido'],
+  Harari: ['Harar', 'Aweday', 'Dire Teyara'],
+  Oromia: ['Adama', 'Arsi Negele', 'Assela', 'Bishoftu', 'Burayu', 'Chiro', 'Gimbi', 'Jimma', 'Nekemte', 'Shashamane', 'Woliso'],
+  Sidama: ['Hawassa', 'Bensa', 'Dilla', 'Yirgalem'],
+  'South Ethiopia': ['Arba Minch', 'Sodo', 'Boditi', 'Jinka', 'Wolaita Sodo'],
+  'South West Ethiopia': ['Mizan Aman', 'Tepi', 'Bonga', 'Masha'],
+  Somali: ['Jijiga', 'Degehabur', 'Dollo Ado', 'Gode', 'Kabridahar', 'Kelafo'],
+  Tigray: ['Mekelle', 'Adigrat', 'Axum', 'Shire', 'Humera', 'Adwa'],
+}
 
 function extractApiError(err, fallbackMsg) {
   const data = err.response?.data
@@ -105,7 +118,6 @@ export default function Register() {
     orgEmail: '',
     phone: '',
     website: '',
-    address: '',
     state: '',
     city: '',
     tinNumber: '',
@@ -277,7 +289,11 @@ export default function Register() {
 
   const handleCompanyChange = (e) => {
     const { name, value } = e.target
-    setCompanyData((prev) => ({ ...prev, [name]: value }))
+    setCompanyData((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === 'state' ? { city: '' } : {}),
+    }))
     clearFieldError(name)
   }
 
@@ -343,8 +359,6 @@ export default function Register() {
     if (pwErrs.confirmPassword) errs.adminConfirmPassword = pwErrs.confirmPassword
     const ph = validatePhoneField(companyData.phone, t('lbl.companyPhone'))
     if (ph) errs.phone = ph
-    const loc = validateTextField(companyData.address, t('lbl.location'))
-    if (loc) errs.address = loc
     if (!companyData.state) errs.state = 'Please select a state.'
     if (!companyData.city) errs.city = 'Please select a city.'
     if (!/^\d{10}$/.test(companyData.tinNumber.trim())) errs.tinNumber = 'TIN number must contain 10 digits.'
@@ -448,7 +462,6 @@ export default function Register() {
         org_email: companyData.orgEmail.trim(),
         phone: companyData.phone.trim(),
         website: companyData.website.trim() || '',
-        address: companyData.address.trim(),
         state: companyData.state,
         city: companyData.city,
         tin_number: companyData.tinNumber.trim(),
@@ -884,19 +897,6 @@ export default function Register() {
               {fieldErrors.website && <span className="field-error">{fieldErrors.website}</span>}
             </div>
 
-            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>{t('reg.location')}</label>
-              <input
-                name="address"
-                className={inputClass('address')}
-                value={companyData.address}
-                onChange={handleCompanyChange}
-                placeholder="Bole, Addis Ababa"
-                required
-              />
-              {fieldErrors.address && <span className="field-error">{fieldErrors.address}</span>}
-            </div>
-
             <div className="form-group">
               <label>State / Region *</label>
               <select
@@ -924,7 +924,7 @@ export default function Register() {
                 required
               >
                 <option value="">Select city</option>
-                {ETHIOPIAN_CITIES.map((city) => (
+                {(ETHIOPIAN_CITIES_BY_STATE[companyData.state] || ETHIOPIAN_CITIES).map((city) => (
                   <option key={city} value={city}>{city}</option>
                 ))}
               </select>

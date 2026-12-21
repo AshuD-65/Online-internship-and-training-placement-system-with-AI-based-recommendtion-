@@ -193,7 +193,9 @@ def api_home(request):
 @permission_classes([AllowAny])
 def internship_list(request):
     include_closed = request.query_params.get('include_closed', '').lower() == 'true'
-    internships = Internships.objects.select_related('organization')
+    internships = Internships.objects.select_related('organization').filter(
+        organization__approval_status='approved'
+    )
     if not include_closed:
         internships = internships.filter(status='published')
     internships = internships.order_by('-created_at')
@@ -2768,6 +2770,9 @@ def platform_organization_approval(request, organization_id):
     organization.approval_status = approval_status
     organization.save(update_fields=["approval_status"])
 
+    if approval_status == "rejected":
+        Internships.objects.filter(organization=organization).update(status="closed")
+
     create_audit_log(
         user=request.user,
         action=f"organization_{approval_status}",
@@ -3465,7 +3470,6 @@ def organization_register(request):
                 email=org_email,
                 phone=data.get("phone") or None,
                 website=data.get("website") or None,
-                address=data.get("address") or None,
                 state=data.get("state") or None,
                 city=data.get("city") or None,
                 tin_number=data.get("tin_number") or None,
