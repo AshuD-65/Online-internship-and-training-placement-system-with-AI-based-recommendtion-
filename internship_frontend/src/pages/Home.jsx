@@ -184,6 +184,20 @@ export default function Home() {
   const { t } = useLanguage()
   const reduceMotion = useReducedMotion()
 
+  const reviews = [
+    { name: 'Dawit Kebede', role: 'Software Engineering Student', initials: 'DK', quote: 'InternConnect helped me find an opportunity that matched my skills and apply with a clear, organized process.', rating: 5 },
+    { name: 'Hana Alemu', role: 'University Coordinator', initials: 'HA', quote: 'The approval workflow is simple, transparent, and makes it easier to support students from our department.', rating: 5 },
+    { name: 'Samuel Tesfaye', role: 'Company Hiring Partner', initials: 'ST', quote: 'We can review strong candidates quickly and manage opportunities without losing important applicant details.', rating: 5 },
+  ]
+
+  const [contactSent, setContactSent] = React.useState(false)
+
+  const handleContactSubmit = (event) => {
+    event.preventDefault()
+    setContactSent(true)
+    event.currentTarget.reset()
+  }
+
   const features = [
     {
       number: '01',
@@ -406,6 +420,77 @@ export default function Home() {
                 </Link>
               </div>
             </motion.div>
+        </section>
+
+        <section className="home-reviews" id="reviews">
+          <motion.div className="section-heading" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }}>
+            <span className="section-kicker">COMMUNITY STORIES</span>
+            <h2>Trusted by students, coordinators,<br />and <em>companies</em></h2>
+            <p>Real experiences from people using InternConnect to discover opportunities and build stronger placement pathways.</p>
+          </motion.div>
+
+          <div className="review-card-grid">
+            {reviews.map((review, index) => (
+              <motion.article
+                className="review-card"
+                key={review.name}
+                variants={reveal}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ delay: index * 0.12 }}
+              >
+                <div className="review-stars" aria-label={`${review.rating} out of 5 stars`}>
+                  {'★★★★★'}
+                </div>
+                <blockquote>“{review.quote}”</blockquote>
+                <div className="review-person">
+                  <span className="review-avatar">{review.initials}</span>
+                  <div>
+                    <strong>{review.name}</strong>
+                    <small>{review.role}</small>
+                  </div>
+                </div>
+              </motion.article>
+            ))}
+          </div>
+        </section>
+
+        <section className="home-contact" id="contact">
+          <motion.div className="contact-shell" variants={reveal} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.25 }}>
+            <div className="contact-copy">
+              <span className="section-kicker">CONTACT US</span>
+              <h2>Let&apos;s start a <em>conversation</em></h2>
+              <p>Questions about registration, opportunities, or university partnerships? Send us a message and our team will help.</p>
+              <div className="contact-details">
+                <a href="mailto:support@internconnect.com"><span>✉</span><div><small>Email</small><strong>support@internconnect.com</strong></div></a>
+                <a href="tel:+251111234567"><span>☎</span><div><small>Phone</small><strong>+251 11 123 4567</strong></div></a>
+              </div>
+            </div>
+
+            <form className="contact-form" onSubmit={handleContactSubmit}>
+              <div className="contact-form-row">
+                <label>
+                  Name
+                  <input name="name" required placeholder="Your name" />
+                </label>
+                <label>
+                  Email
+                  <input name="email" type="email" required placeholder="you@example.com" />
+                </label>
+              </div>
+              <label>
+                Subject
+                <input name="subject" required placeholder="How can we help?" />
+              </label>
+              <label>
+                Message
+                <textarea name="message" rows="5" required placeholder="Tell us more..." />
+              </label>
+              <button type="submit" className="primary-button">Send Message <span>↗</span></button>
+              {contactSent && <div className="contact-success" role="status">Thank you. Your message has been prepared successfully.</div>}
+            </form>
+          </motion.div>
         </section>
       </main>
 

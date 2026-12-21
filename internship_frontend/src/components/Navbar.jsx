@@ -54,6 +54,12 @@ export default function Navbar({ languageOnly = false, fullWidth = false }) {
 
       <div className="nav-links">
         <LanguageToggle />
+        {languageOnly && (
+          <>
+            <a href="/#reviews">Reviews</a>
+            <a href="/#contact">Contact Us</a>
+          </>
+        )}
 
         {!languageOnly && user && (
           <>
