@@ -12,23 +12,29 @@ class Migration(migrations.Migration):
             DO $$
             DECLARE
                 target_admin_id BIGINT;
+                email_owner_role BIGINT;
             BEGIN
-                IF NOT EXISTS (
-                    SELECT 1 FROM users
-                    WHERE email = 'dagimawitkelem129@gmail.com'
-                ) THEN
-                    SELECT user_id INTO target_admin_id
-                    FROM users
-                    WHERE role_id = 5
-                    ORDER BY user_id
-                    LIMIT 1;
+                SELECT user_id INTO target_admin_id
+                FROM users
+                WHERE role_id = 5
+                ORDER BY user_id
+                LIMIT 1;
 
-                    IF target_admin_id IS NOT NULL THEN
-                        UPDATE users
-                        SET email = 'dagimawitkelem129@gmail.com',
-                            updated_at = now()
-                        WHERE user_id = target_admin_id;
-                    END IF;
+                IF target_admin_id IS NULL THEN
+                    RETURN;
+                END IF;
+
+                SELECT role_id INTO email_owner_role
+                FROM users
+                WHERE LOWER(email) = 'dagimawitkelem129@gmail.com'
+                  AND user_id <> target_admin_id
+                LIMIT 1;
+
+                IF email_owner_role IS NULL OR email_owner_role = 5 THEN
+                    UPDATE users
+                    SET email = 'dagimawitkelem129@gmail.com',
+                        updated_at = now()
+                    WHERE user_id = target_admin_id;
                 END IF;
             END $$;
             """,
