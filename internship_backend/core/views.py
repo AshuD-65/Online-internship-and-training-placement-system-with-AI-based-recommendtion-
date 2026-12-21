@@ -1928,14 +1928,13 @@ def delete_company_advisor(request, advisor_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    if AdvisorAssignments.objects.filter(advisor=advisor).exists():
-        return Response(
-            {"error": "This advisor cannot be deleted while assigned to a placement."},
-            status=status.HTTP_409_CONFLICT,
-        )
-
     user = advisor.user
     with transaction.atomic():
+        AdvisorAssignments.objects.filter(advisor=advisor).delete()
+        AttendanceRecords.objects.filter(recorded_by=user).delete()
+        ProgressRecords.objects.filter(recorded_by=user).delete()
+        Evaluations.objects.filter(evaluator=user).delete()
+        Certificates.objects.filter(issued_by=user).delete()
         advisor.delete()
         user.delete()
 
