@@ -855,7 +855,7 @@ export default function CoordinatorDashboard() {
 
         {/* Tab 4: Recommendation Letter Chat (Non-Academic Students) */}
         {activeTab === 'chat' && (
-          <section className="dash-section">
+          <section className="coordinator-chat-popup" style={{ position: 'fixed', right: '24px', bottom: '24px', width: 'min(720px, calc(100vw - 48px))', height: 'min(650px, calc(100vh - 48px))', zIndex: 80, margin: 0, padding: '16px', borderRadius: '16px', background: '#141110', border: '1px solid #4A392C', boxShadow: '0 24px 80px rgba(0,0,0,.75)', overflowY: 'auto' }}>
             <div className="section-header-row">
               <div>
                 <h2>{t('coord.recChatTitle')}</h2>
@@ -866,6 +866,9 @@ export default function CoordinatorDashboard() {
               <button onClick={loadChatThreads} className="refresh-btn">
                 {t('cand.refreshMatches')}
               </button>
+              <button type="button" onClick={() => setActiveTab('verifications')} className="refresh-btn" aria-label="Close chat">
+                ✕
+              </button>
             </div>
 
             {chatError && <div className="feedback-banner">{chatError}</div>}
@@ -875,7 +878,7 @@ export default function CoordinatorDashboard() {
                 <p>{t('coord.noChatThreads')}</p>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '18px', alignItems: 'start' }}>
+              <div className="coordinator-chat-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 220px) 1fr', gap: '12px', alignItems: 'start' }}>
                 <div className="dash-card" style={{ padding: '12px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {chatThreads.map((th) => {
@@ -1020,13 +1023,47 @@ export default function CoordinatorDashboard() {
 
       {selectedVerification && (
         <div className="modal-backdrop">
-          <div className="modal-card">
+          <div className="modal-card" style={{ maxWidth: '760px' }}>
             <h3>{t('coord.reviewModalTitle')}</h3>
             <p className="modal-sub">
               {t('coord.evaluatingSub', { name: selectedVerification.student_name || selectedVerification.first_name, company: selectedVerification.company_name })}
             </p>
 
             <form onSubmit={handleReviewSubmit} className="dash-form">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+                <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '12px' }}>
+                  <strong style={{ color: '#FFB877', display: 'block', marginBottom: '8px' }}>Student</strong>
+                  <div style={{ display: 'grid', gap: '4px', fontSize: '12px', color: '#fff' }}>
+                    <span>{selectedVerification.student_name || `${selectedVerification.first_name || ''} ${selectedVerification.last_name || ''}`}</span>
+                    <span>{selectedVerification.student_email || selectedVerification.email}</span>
+                    <span>{selectedVerification.department ? translateDepartment(selectedVerification.department) : ''}</span>
+                    <span>CGPA: {selectedVerification.cgpa || 'N/A'}</span>
+                    <span>Graduation year: {selectedVerification.graduation_year || 'N/A'}</span>
+                    <span>University: {selectedVerification.university ? translateUniversity(selectedVerification.university) : 'N/A'}</span>
+                  </div>
+                </div>
+                <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '12px' }}>
+                  <strong style={{ color: '#FFB877', display: 'block', marginBottom: '8px' }}>Company</strong>
+                  <div style={{ display: 'grid', gap: '4px', fontSize: '12px', color: '#fff' }}>
+                    <span>{selectedVerification.company_name}</span>
+                    <span>{selectedVerification.company_email}</span>
+                    <span>{selectedVerification.company_phone || 'N/A'}</span>
+                    <span>{[selectedVerification.company_city, selectedVerification.company_state].filter(Boolean).join(', ') || selectedVerification.company_address || 'N/A'}</span>
+                    {selectedVerification.company_website && <span>{selectedVerification.company_website}</span>}
+                  </div>
+                </div>
+                <div style={{ background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '12px' }}>
+                  <strong style={{ color: '#FFB877', display: 'block', marginBottom: '8px' }}>Opportunity</strong>
+                  <div style={{ display: 'grid', gap: '4px', fontSize: '12px', color: '#fff' }}>
+                    <span>{selectedVerification.internship_title}</span>
+                    <span>Type: {translateStatus(selectedVerification.internship_type || 'on-site')}</span>
+                    <span>Location: {selectedVerification.location || 'N/A'}</span>
+                    <span>Deadline: {selectedVerification.application_deadline || 'N/A'}</span>
+                    <span>Positions: {selectedVerification.available_positions || 'N/A'}</span>
+                    <span>Minimum CGPA: {selectedVerification.min_cgpa || 'N/A'}</span>
+                  </div>
+                </div>
+              </div>
               <div className="form-field">
                 <label>{t('coord.decisionLabel')}</label>
                 <select

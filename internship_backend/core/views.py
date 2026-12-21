@@ -1430,14 +1430,23 @@ def coordinator_student_verifications(request):
             'internship_id': app.internship.internship_id,
             'internship_title': app.internship.title,
             'internship_type': getattr(app.internship, 'internship_type', 'on-site'),
+            'internship_description': app.internship.description,
+            'requirements': app.internship.requirements,
+            'location': app.internship.location,
+            'application_deadline': str(app.internship.application_deadline) if app.internship.application_deadline else None,
+            'start_date': str(app.internship.start_date) if app.internship.start_date else None,
+            'end_date': str(app.internship.end_date) if app.internship.end_date else None,
+            'available_positions': app.internship.available_positions,
+            'min_cgpa': str(app.internship.min_cgpa) if app.internship.min_cgpa is not None else None,
             'company_name': app.internship.organization.organization_name,
             'company_email': app.internship.organization.email,
             'company_phone': app.internship.organization.phone,
             'company_address': app.internship.organization.address,
+            'company_state': app.internship.organization.state,
+            'company_city': app.internship.organization.city,
             'company_website': app.internship.organization.website,
-            'internship_description': app.internship.description,
-            'requirements': app.internship.requirements,
-            'location': app.internship.location,
+            'company_description': app.internship.organization.description,
+            'company_website': app.internship.organization.website,
             'status': app.status,
             'applied_at': app.applied_at,
             'cover_letter': app.cover_letter,
@@ -4131,7 +4140,10 @@ def recommendation_chat_threads(request):
             )
         uni_name = (applicant.university or '').strip()
         q_coord = get_coordinator_university_q(uni_name, field="university_name")
-        matched_coord = UniversityCoordinators.objects.select_related('user').filter(q_coord).first() if uni_name else None
+        matched_coord = UniversityCoordinators.objects.select_related('user').filter(
+            q_coord,
+            department__iexact=(applicant.department or '').strip(),
+        ).first() if uni_name else None
         now = timezone.now()
         thread, created = RecommendationThreads.objects.get_or_create(
             applicant=applicant,
@@ -4146,6 +4158,9 @@ def recommendation_chat_threads(request):
         if not created and matched_coord and thread.coordinator_id is None:
             thread.coordinator = matched_coord
             thread.save(update_fields=['coordinator'])
+        elif not created and matched_coord and thread.coordinator_id != matched_coord.coordinator_id:
+            thread.coordinator = matched_coord
+            thread.save(update_fields=['coordinator'])
         thread = RecommendationThreads.objects.select_related(
             'applicant__user', 'coordinator__user'
         ).get(thread_id=thread.thread_id)
@@ -4156,7 +4171,10 @@ def recommendation_chat_threads(request):
         q_univ = get_coordinator_university_q(coordinator.university_name, field="university_name")
         threads = (
             RecommendationThreads.objects.select_related('applicant__user', 'coordinator__user')
-            .filter(q_univ)
+            .filter(
+                q_univ,
+                applicant__department__iexact=coordinator.department,
+            )
             .order_by('-updated_at')
         )
         return Response(

@@ -1164,6 +1164,29 @@ body,
   outline: none;
 }
 
+.coordinator-chat-popup {
+  background:
+    radial-gradient(circle at top right, rgba(242, 140, 40, 0.12), transparent 38%),
+    #141110;
+}
+
+.coordinator-chat-popup .dash-card {
+  background: #1E1917;
+}
+
+@media (max-width: 760px) {
+  .coordinator-chat-popup {
+    right: 12px !important;
+    bottom: 12px !important;
+    width: calc(100vw - 24px) !important;
+    height: calc(100vh - 24px) !important;
+  }
+
+  .coordinator-chat-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+
 .advisor-directory-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
