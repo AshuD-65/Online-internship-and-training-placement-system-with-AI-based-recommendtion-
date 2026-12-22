@@ -3590,24 +3590,21 @@ def platform_user_reset_password(request, user_id):
 @api_view(["PATCH", "POST"])
 @permission_classes([IsAuthenticated])
 def complete_placement(request, placement_id):
-    # Check authorization
-    is_platform_admin = (
-        request.user.role is not None
-        and request.user.role.role_name == "Platform Admin"
-    )
+    # Check authorization — Company Admin, Platform Admin, or the assigned advisor
+    role_name = request.user.role.role_name if request.user.role else ''
+    is_platform_admin = role_name == "Platform Admin"
+    is_company_admin = role_name == "Company Admin"
+    is_advisor = role_name == "Company Advisor"
 
     company_admin = None
 
-    if not is_platform_admin:
-        if (
-            request.user.role is None
-            or request.user.role.role_name != "Company Admin"
-        ):
-            return Response(
-                {"error": "Only Company Admins or Platform Admins can complete placements."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+    if not is_platform_admin and not is_company_admin and not is_advisor:
+        return Response(
+            {"error": "Only Company Admins, Advisors, or Platform Admins can complete placements."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
+    if is_company_admin:
         try:
             company_admin = OrganizationAdmins.objects.get(
                 user_id=request.user.user_id
@@ -3638,6 +3635,22 @@ def complete_placement(request, placement_id):
         if organization_id != company_admin.organization_id:
             return Response(
                 {"error": "You can only complete placements belonging to your organization."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+    # Check advisor is assigned to this placement
+    if is_advisor:
+        from .models import CompanyAdvisors, AdvisorAssignments
+        try:
+            advisor = CompanyAdvisors.objects.get(user_id=request.user.user_id)
+            if not AdvisorAssignments.objects.filter(placement=placement, advisor=advisor).exists():
+                return Response(
+                    {"error": "You are not assigned to this placement."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        except CompanyAdvisors.DoesNotExist:
+            return Response(
+                {"error": "Advisor profile not found."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
