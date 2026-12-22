@@ -312,7 +312,7 @@ export default function CoordinatorDashboard() {
     </button>
   )
 
-  const displayName = coordinatorProfile?.name || user?.email || ''
+  const displayName = (coordinatorProfile?.name || '').trim() || translatedCoordUni || t('coord.title')
   const contactEmail = coordinatorProfile?.email || user?.email || ''
   const profileDepartment = coordinatorProfile?.department
     ? translateDepartment(coordinatorProfile.department)
@@ -325,7 +325,7 @@ export default function CoordinatorDashboard() {
     profileDepartment,
     coordinatorProfile?.staff_id ? t('coord.staffId', { id: coordinatorProfile.staff_id }) : '',
     coordinatorProfile?.phone_number || '',
-    contactEmail || '',
+    contactEmail !== displayName ? contactEmail : '',
   ].filter(Boolean)
 
   const heroActions = (
