@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
+import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { downloadAuthenticatedFile } from '../utils/downloadFile'
 import RecommendationChatMessages from '../components/RecommendationChatMessages'
 
 export default function CoordinatorDashboard() {
+  const { user } = useAuth()
   const { lang, t, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const [activeTab, setActiveTab] = useState('verifications')
   const [verifications, setVerifications] = useState([])
@@ -15,6 +17,7 @@ export default function CoordinatorDashboard() {
   const [selectedStudent, setSelectedStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [coordinatorUniversity, setCoordinatorUniversity] = useState('')
+  const [coordinatorProfile, setCoordinatorProfile] = useState(null)
 
   const [statusFilter, setStatusFilter] = useState('pending')
   const [studentSearch, setStudentSearch] = useState('')
@@ -156,6 +159,15 @@ export default function CoordinatorDashboard() {
         }
         if (rawData && rawData.coordinator_university) {
           setCoordinatorUniversity(rawData.coordinator_university)
+        }
+        if (rawData && rawData.coordinator) {
+          setCoordinatorProfile(rawData.coordinator)
+        } else if (rawData && (rawData.coordinator_department || rawData.coordinator_university)) {
+          setCoordinatorProfile({
+            department: rawData.coordinator_department || '',
+            university: rawData.coordinator_university || '',
+            email: user?.email || '',
+          })
         }
         setVerifications(list)
 
@@ -300,6 +312,32 @@ export default function CoordinatorDashboard() {
     </button>
   )
 
+  const displayName = coordinatorProfile?.name || user?.email || ''
+  const contactEmail = coordinatorProfile?.email || user?.email || ''
+  const profileDepartment = coordinatorProfile?.department
+    ? translateDepartment(coordinatorProfile.department)
+    : ''
+  const profileUni = coordinatorProfile?.university
+    ? translateUniversity(coordinatorProfile.university)
+    : translatedCoordUni || ''
+  const profileFacts = [
+    profileUni,
+    profileDepartment,
+    coordinatorProfile?.staff_id ? t('coord.staffId', { id: coordinatorProfile.staff_id }) : '',
+    coordinatorProfile?.phone_number || '',
+    contactEmail || '',
+  ].filter(Boolean)
+
+  const heroActions = (
+    <div className="dash-chat-user-wrap">
+      <div className="dash-chat-user">
+        <strong>{displayName}</strong>
+        {profileFacts.length > 0 && <span>{profileFacts.join(' · ')}</span>}
+      </div>
+      {chatToggleBtn}
+    </div>
+  )
+
   return (
     <>
       <DashboardShell
@@ -312,7 +350,7 @@ export default function CoordinatorDashboard() {
         heroBadge={translatedCoordUni ? t('coord.badgeUni', { uni: translatedCoordUni }) : t('coord.badgeDefault')}
         heroTitle={t('coord.title')}
         heroSub={translatedCoordUni ? t('coord.subWithUni', { uni: translatedCoordUni }) : t('coord.subDefault')}
-        heroActions={chatToggleBtn}
+        heroActions={heroActions}
         kpis={[
           { label: t('coord.statPending'), value: pendingCount, accent: true, valueColor: pendingCount > 0 ? '#F28C28' : '#FFB877' },
           { label: t('coord.statApproved'), value: verifiedCount },
