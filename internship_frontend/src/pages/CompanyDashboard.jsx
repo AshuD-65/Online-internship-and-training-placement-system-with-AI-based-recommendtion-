@@ -847,9 +847,9 @@ export default function CompanyDashboard() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              {/* Register form — left column */}
-              <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '0 0 420px', maxWidth: '50%', minWidth: '280px', padding: 20 }}>
+            <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
+              {/* Register form — left half */}
+              <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '1 1 0', minWidth: 0, padding: 20 }}>
                 <div className="dash-card-head" style={{ marginBottom: 14 }}>
                   <div>
                     <h3 style={{ margin: 0 }}>Register a company advisor</h3>
@@ -869,8 +869,8 @@ export default function CompanyDashboard() {
                 {advisorFeedback && <div className="feedback-banner" role="status" style={{ marginTop: '10px' }}>{advisorFeedback}</div>}
               </form>
 
-              {/* Registered advisors — right column */}
-              <div style={{ flex: '1 1 320px', minWidth: '280px' }}>
+              {/* Registered advisors — right half */}
+              <div style={{ flex: '1 1 0', minWidth: 0 }}>
                 <h3 style={{ marginBottom: '14px', fontSize: '15px', color: '#FFB877' }}>
                   Registered Advisors ({advisors.length})
                 </h3>
