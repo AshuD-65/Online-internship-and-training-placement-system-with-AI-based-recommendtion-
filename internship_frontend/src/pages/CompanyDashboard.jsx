@@ -635,7 +635,7 @@ export default function CompanyDashboard() {
                       <th>{t('comp.colCandidate')}</th>
                       <th>{t('comp.colAppliedRole')}</th>
                       <th>{t('comp.colAcademics')}</th>
-                      <th>{t('comp.colCoverNote')}</th>
+                      <th>Documents</th>
                       <th>{t('comp.colStatus')}</th>
                       <th>{t('comp.colActions')}</th>
                     </tr>
@@ -660,37 +660,30 @@ export default function CompanyDashboard() {
                           <small style={{ color: '#ffffff' }}>{app.applicant?.department ? translateDepartment(app.applicant.department) : ''} (CGPA: {app.applicant?.cgpa || t('common.na')})</small>
                         </td>
                         <td style={{ maxWidth: '260px', fontSize: '12px', color: '#ffffff' }}>
-                          <div>{app.cover_letter || t('comp.noCoverLetter')}</div>
-                          {(app.preferred_start_date || app.availability_duration) && (
-                            <div style={{ fontSize: '11px', color: '#ffffff', marginTop: '4px' }}>
-                              {t('comp.availabilityMeta', { date: app.preferred_start_date || t('common.na'), duration: app.availability_duration || t('common.na') })}
-                            </div>
-                          )}
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             {app.recommendation_message_id ? (
                               <>
-                                <button type="button" onClick={() => viewAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>View</button>
-                                <button type="button" onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>Download</button>
+                                <button type="button" onClick={() => viewAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>📄 Rec. Letter</button>
+                                <button type="button" onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${app.recommendation_message_id}/download/`, app.recommendation_letter_name || 'recommendation_letter.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>↓</button>
                               </>
                             ) : app.profile_rec_document_id ? (
                               <>
-                                <button type="button" onClick={() => viewAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>View</button>
-                                <button type="button" onClick={() => downloadAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>Download</button>
+                                <button type="button" onClick={() => viewAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>📄 Rec. Letter</button>
+                                <button type="button" onClick={() => downloadAuthenticatedFile(`/candidate/documents/${app.profile_rec_document_id}/download/`, app.profile_rec_document_name || 'recommendation_letter.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>↓</button>
                               </>
-                            ) : null}
-                            {app.has_cv && (
+                            ) : (
+                              <span style={{ fontSize: '11px', color: '#FF8A80' }}>No rec. letter</span>
+                            )}
+                            {app.has_cv ? (
                               <>
-                                <button type="button" onClick={() => viewAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>View CV</button>
-                                <button type="button" onClick={() => downloadAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>Download CV</button>
+                                <button type="button" onClick={() => viewAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>📋 CV</button>
+                                <button type="button" onClick={() => downloadAuthenticatedFile(`/applications/${app.application_id}/cv/`, app.cv_file_name || 'cv.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>↓</button>
                               </>
+                            ) : (
+                              <span style={{ fontSize: '11px', color: '#FF8A80' }}>No CV</span>
                             )}
                             {app.portfolio_url && (
-                              <a
-                                href={app.portfolio_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                style={{ fontSize: '11px', color: '#FFB877', textDecoration: 'underline', alignSelf: 'center' }}
-                              >
+                              <a href={app.portfolio_url} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: '#FFB877', textDecoration: 'underline', alignSelf: 'center' }}>
                                 {t('comp.portfolioLink')}
                               </a>
                             )}
@@ -703,27 +696,34 @@ export default function CompanyDashboard() {
                         </td>
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                              <button
-                                onClick={() => handleApplicationStatus(app.application_id, 'shortlisted')}
-                                className="btn-sm btn-accept"
-                              >
-                                {t('comp.shortlistBtn')}
-                              </button>
-                              <button
-                                onClick={() => handleApplicationStatus(app.application_id, 'rejected')}
-                                className="btn-sm btn-reject"
-                              >
-                                {t('comp.rejectBtn')}
-                              </button>
-                              <button
-                                onClick={() => setShowOfferModal(app)}
-                                className="btn-sm"
-                                style={{ background: '#D9731A', color: '#fff', border: 'none', whiteSpace: 'nowrap' }}
-                              >
-                                {t('comp.extendOfferBtn')}
-                              </button>
-                            </div>
+                            {['offered', 'rejected', 'placed'].includes(app.status) ? (
+                              <span style={{ fontSize: '12px', color: '#ffffff' }}>
+                                {app.status === 'offered' ? '✓ Offer sent' : app.status === 'rejected' ? '✗ Rejected' : '✓ Placed'}
+                              </span>
+                            ) : (
+                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                <button
+                                  onClick={() => handleApplicationStatus(app.application_id, 'shortlisted')}
+                                  className="btn-sm btn-accept"
+                                  disabled={app.status === 'shortlisted'}
+                                >
+                                  {t('comp.shortlistBtn')}
+                                </button>
+                                <button
+                                  onClick={() => handleApplicationStatus(app.application_id, 'rejected')}
+                                  className="btn-sm btn-reject"
+                                >
+                                  {t('comp.rejectBtn')}
+                                </button>
+                                <button
+                                  onClick={() => setShowOfferModal(app)}
+                                  className="btn-sm"
+                                  style={{ background: '#D9731A', color: '#fff', border: 'none', whiteSpace: 'nowrap' }}
+                                >
+                                  {t('comp.extendOfferBtn')}
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -846,57 +846,66 @@ export default function CompanyDashboard() {
               </div>
             </div>
 
-            <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ margin: '0 auto 24px', padding: 20, maxWidth: 720, width: '100%' }}>
-              <div className="dash-card-head" style={{ marginBottom: 14 }}>
-                <div>
-                  <h3 style={{ margin: 0 }}>Register a company advisor</h3>
-                  <p className="dash-sub" style={{ marginBottom: 0 }}>The system creates a secure temporary password and sends it to the advisor email.</p>
-                </div>
-              </div>
-              <div className="form-row">
-                <div className="form-field"><label>First name *</label><input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required /></div>
-                <div className="form-field"><label>Last name *</label><input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required /></div>
-              </div>
-              <div className="form-row">
-                <div className="form-field"><label>Email address *</label><input type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required /></div>
-                <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
-              </div>
-              <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
-              <button type="submit" className="btn-confirm">{t('comp.registerAdvisorBtn')}</button>
-            </form>
-            {advisorFeedback && <div className="feedback-banner" role="status">{advisorFeedback}</div>}
-
-            {advisors.length === 0 ? (
-              <div className="empty-state-box">
-                <p>{t('comp.noAdvisors')}</p>
-              </div>
-            ) : (
-              <div className="advisor-directory-grid">
-                {advisors.map((adv) => (
-                  <div key={adv.advisor_id} className="advisor-directory-card">
-                    <div className="advisor-directory-avatar">
-                      {(adv.first_name || adv.user?.first_name || 'A').slice(0, 1)}
-                      {(adv.last_name || adv.user?.last_name || '').slice(0, 1)}
-                    </div>
-                    <div className="advisor-directory-content">
-                      <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
-                      <span className="advisor-specialty">{adv.specialization || t('comp.generalMentor')}</span>
-                      <div className="advisor-contact">
-                        <span>✉ {adv.email || adv.user?.email}</span>
-                        {(adv.phone || adv.user?.phone_number) && <span>☎ {adv.phone || adv.user?.phone_number}</span>}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAdvisor(adv)}
-                        className="btn-sm btn-reject"
-                      >
-                        Delete Advisor
-                      </button>
-                    </div>
+            <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              {/* Register form — left column */}
+              <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '0 0 340px', minWidth: '280px', padding: 20 }}>
+                <div className="dash-card-head" style={{ marginBottom: 14 }}>
+                  <div>
+                    <h3 style={{ margin: 0 }}>Register a company advisor</h3>
+                    <p className="dash-sub" style={{ marginBottom: 0 }}>The system creates a secure temporary password and sends it to the advisor email.</p>
                   </div>
-                ))}
+                </div>
+                <div className="form-row">
+                  <div className="form-field"><label>First name *</label><input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required /></div>
+                  <div className="form-field"><label>Last name *</label><input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required /></div>
+                </div>
+                <div className="form-row">
+                  <div className="form-field"><label>Email address *</label><input type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required /></div>
+                  <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
+                </div>
+                <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
+                <button type="submit" className="btn-confirm" style={{ width: '100%', marginTop: '8px' }}>{t('comp.registerAdvisorBtn')}</button>
+                {advisorFeedback && <div className="feedback-banner" role="status" style={{ marginTop: '10px' }}>{advisorFeedback}</div>}
+              </form>
+
+              {/* Registered advisors — right column */}
+              <div style={{ flex: '1 1 320px', minWidth: '280px' }}>
+                <h3 style={{ marginBottom: '14px', fontSize: '15px', color: '#FFB877' }}>
+                  Registered Advisors ({advisors.length})
+                </h3>
+                {advisors.length === 0 ? (
+                  <div className="empty-state-box">
+                    <p>{t('comp.noAdvisors')}</p>
+                  </div>
+                ) : (
+                  <div className="advisor-directory-grid">
+                    {advisors.map((adv) => (
+                      <div key={adv.advisor_id} className="advisor-directory-card">
+                        <div className="advisor-directory-avatar">
+                          {(adv.first_name || adv.user?.first_name || 'A').slice(0, 1)}
+                          {(adv.last_name || adv.user?.last_name || '').slice(0, 1)}
+                        </div>
+                        <div className="advisor-directory-content">
+                          <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
+                          <span className="advisor-specialty">{adv.specialization || t('comp.generalMentor')}</span>
+                          <div className="advisor-contact">
+                            <span>✉ {adv.email || adv.user?.email}</span>
+                            {(adv.phone || adv.user?.phone_number) && <span>☎ {adv.phone || adv.user?.phone_number}</span>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAdvisor(adv)}
+                            className="btn-sm btn-reject"
+                          >
+                            Delete Advisor
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </section>
         )}
       </DashboardShell>
@@ -944,12 +953,27 @@ export default function CompanyDashboard() {
               <div className="form-row">
                 <div className="form-field">
                   <label>{t('comp.location')} *</label>
-                  <input
+                  <select
                     required
                     value={createForm.location}
                     onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
-                    placeholder={t('comp.locationPh')}
-                  />
+                  >
+                    <option value="">Select city / location</option>
+                    <option value="Addis Ababa">Addis Ababa</option>
+                    <option value="Adama">Adama</option>
+                    <option value="Arba Minch">Arba Minch</option>
+                    <option value="Awasa">Awasa</option>
+                    <option value="Bahir Dar">Bahir Dar</option>
+                    <option value="Dessie">Dessie</option>
+                    <option value="Dire Dawa">Dire Dawa</option>
+                    <option value="Gondar">Gondar</option>
+                    <option value="Harar">Harar</option>
+                    <option value="Jimma">Jimma</option>
+                    <option value="Mekelle">Mekelle</option>
+                    <option value="Nekemte">Nekemte</option>
+                    <option value="Shashamane">Shashamane</option>
+                    <option value="Remote">Remote</option>
+                  </select>
                 </div>
                 <div className="form-field">
                   <label>{t('comp.workplace')}</label>
@@ -1076,12 +1100,27 @@ export default function CompanyDashboard() {
               </div>
 
               <div className="form-field">
-                <label>Interview Location / Link</label>
-                <input
+                <label>Interview Location</label>
+                <select
                   value={offerForm.interview_location}
                   onChange={(e) => setOfferForm({ ...offerForm, interview_location: e.target.value })}
-                  placeholder="Office address or online meeting link"
-                />
+                >
+                  <option value="">Select interview location</option>
+                  <option value="Addis Ababa">Addis Ababa</option>
+                  <option value="Adama">Adama</option>
+                  <option value="Arba Minch">Arba Minch</option>
+                  <option value="Awasa">Awasa</option>
+                  <option value="Bahir Dar">Bahir Dar</option>
+                  <option value="Dessie">Dessie</option>
+                  <option value="Dire Dawa">Dire Dawa</option>
+                  <option value="Gondar">Gondar</option>
+                  <option value="Harar">Harar</option>
+                  <option value="Jimma">Jimma</option>
+                  <option value="Mekelle">Mekelle</option>
+                  <option value="Nekemte">Nekemte</option>
+                  <option value="Shashamane">Shashamane</option>
+                  <option value="Company Office">Company Office</option>
+                </select>
               </div>
 
               <div className="form-field">
