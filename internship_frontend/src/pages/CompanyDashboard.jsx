@@ -60,6 +60,8 @@ export default function CompanyDashboard() {
   const [feedbackMsg, setFeedbackMsg] = useState('')
   const [advisorForm, setAdvisorForm] = useState({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '' })
   const [advisorFeedback, setAdvisorFeedback] = useState('')
+  const [showRegisterForm, setShowRegisterForm] = useState(false)
+  const registerFormRef = React.useRef(null)
   const [rejectionError, setRejectionError] = useState(null)
 
   useEffect(() => {
@@ -347,6 +349,7 @@ export default function CompanyDashboard() {
       await api.post('/company/advisors/register/', advisorForm)
       setAdvisorForm({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '' })
       setAdvisorFeedback(t('comp.advisorRegistered'))
+      setShowRegisterForm(false)
       await loadCompanyData()
     } catch (err) {
       setAdvisorFeedback(err.response?.data?.error || t('comp.advisorFailed'))
@@ -842,31 +845,49 @@ export default function CompanyDashboard() {
                 <h2>{t('comp.advisorsTitle')}</h2>
                 <p className="section-desc">{t('comp.advisorsDesc')}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRegisterForm((prev) => !prev)
+                  if (!showRegisterForm) {
+                    setTimeout(() => registerFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                  }
+                }}
+                className="primary-button"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                {t('comp.registerAdvisorBtn')}
+                <span style={{ fontSize: '16px', transition: 'transform 0.2s', display: 'inline-block', transform: showRegisterForm ? 'rotate(90deg)' : 'rotate(0deg)' }}>›</span>
+              </button>
             </div>
 
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
-              {/* Register form — left half */}
-              <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '1 1 0', minWidth: 0, padding: 20 }}>
-                <div className="dash-card-head" style={{ marginBottom: 14 }}>
-                  <div>
-                    <h3 style={{ margin: 0 }}>Register a company advisor</h3>
-                    <p className="dash-sub" style={{ marginBottom: 0 }}>The system creates a secure temporary password and sends it to the advisor email.</p>
-                  </div>
-                </div>
-                <div className="form-row">
-                  <div className="form-field"><label>First name *</label><input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required /></div>
-                  <div className="form-field"><label>Last name *</label><input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required /></div>
-                </div>
-                <div className="form-row">
-                  <div className="form-field"><label>Email address *</label><input type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required /></div>
-                  <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
-                </div>
-                <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
-                <button type="submit" className="btn-confirm" style={{ width: '100%', marginTop: '8px' }}>{t('comp.registerAdvisorBtn')}</button>
-                {advisorFeedback && <div className="feedback-banner" role="status" style={{ marginTop: '10px' }}>{advisorFeedback}</div>}
-              </form>
+            {advisorFeedback && <div className="feedback-banner" role="status" style={{ marginBottom: '16px' }}>{advisorFeedback}</div>}
 
-              {/* Registered advisors — right half */}
+            <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
+              {/* Register form — left half, hidden until toggled */}
+              {showRegisterForm && (
+                <form ref={registerFormRef} onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '1 1 0', minWidth: 0, padding: 20 }}>
+                  <div className="dash-card-head" style={{ marginBottom: 14 }}>
+                    <div>
+                      <h3 style={{ margin: 0 }}>Register a company advisor</h3>
+                      <p className="dash-sub" style={{ marginBottom: 0 }}>The system creates a secure temporary password and sends it to the advisor email.</p>
+                    </div>
+                    <button type="button" onClick={() => setShowRegisterForm(false)} style={{ background: 'transparent', border: 'none', color: '#ffffff', fontSize: '18px', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-field"><label>First name *</label><input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required /></div>
+                    <div className="form-field"><label>Last name *</label><input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required /></div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-field"><label>Email address *</label><input type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required /></div>
+                    <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
+                  </div>
+                  <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
+                  <button type="submit" className="btn-confirm" style={{ width: '100%', marginTop: '8px' }}>{t('comp.registerAdvisorBtn')}</button>
+                </form>
+              )}
+
+              {/* Registered advisors — right half (or full width when form hidden) */}
               <div style={{ flex: '1 1 0', minWidth: 0 }}>
                 <h3 style={{ marginBottom: '14px', fontSize: '15px', color: '#FFB877' }}>
                   Registered Advisors ({advisors.length})
