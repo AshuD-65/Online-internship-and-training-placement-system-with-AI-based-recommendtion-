@@ -973,7 +973,7 @@ export default function CoordinatorDashboard() {
               <div>
                 <h2>{t('coord.recChatTitle')}</h2>
                 <p className="section-desc">
-                  {t('coord.recChatDesc', { uni: translatedCoordUni || t('coord.yourInstitution') })}
+                  Students send recommendation letter requests here. Reply with a message or attach the letter file and check <strong>"Mark as Official Letter"</strong> — it will appear instantly in the student's documents.
                 </p>
               </div>
               <button onClick={loadChatThreads} className="refresh-btn">

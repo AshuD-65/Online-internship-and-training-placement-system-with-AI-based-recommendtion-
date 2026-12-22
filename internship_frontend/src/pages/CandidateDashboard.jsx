@@ -69,6 +69,8 @@ export default function CandidateDashboard() {
   const [chatFile, setChatFile] = useState(null)
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
+  const [letterRequestSending, setLetterRequestSending] = useState(false)
+  const [letterRequestMsg, setLetterRequestMsg] = useState('')
 
   const canUseCoordinatorChat = Boolean(
     verification?.can_use_coordinator_chat || verification?.is_university_student
@@ -188,6 +190,39 @@ export default function CandidateDashboard() {
       await loadChatMessages(chatThread.thread_id)
     } catch (err) {
       setChatError(err.response?.data?.error || err.message)
+    }
+  }
+
+  const handleRequestRecommendationLetter = async () => {
+    setLetterRequestSending(true)
+    setLetterRequestMsg('')
+    try {
+      // Ensure thread exists first
+      let thread = chatThread
+      if (!thread?.thread_id) {
+        await loadChatThreadAndMessages()
+        // Re-read from API directly
+        const res = await api.get('/recommendation-chat/threads/')
+        thread = (res.data.threads || [])[0] || null
+        setChatThread(thread)
+      }
+      if (!thread?.thread_id) {
+        setLetterRequestMsg('Could not find your coordinator thread. Please contact your coordinator directly.')
+        return
+      }
+      const name = profile ? `${profile.first_name} ${profile.last_name}`.trim() : ''
+      const university = profile?.university || ''
+      const department = profile?.department || ''
+      const message = `Dear Coordinator,\n\nI am ${name}${university ? `, a student at ${university}` : ''}${department ? ` studying ${department}` : ''}. I am writing to kindly request an official Recommendation Letter to support my internship application.\n\nPlease reply to this message with the recommendation letter attached. Thank you for your support.\n\nBest regards,\n${name}`
+      const formData = new FormData()
+      formData.append('message_text', message)
+      await api.post(`/recommendation-chat/threads/${thread.thread_id}/send/`, formData)
+      setLetterRequestMsg('Request sent! Your coordinator will reply with the recommendation letter.')
+      await loadChatMessages(thread.thread_id, true)
+    } catch (err) {
+      setLetterRequestMsg(err.response?.data?.error || 'Failed to send request. Please try again.')
+    } finally {
+      setLetterRequestSending(false)
     }
   }
 
@@ -550,8 +585,8 @@ export default function CandidateDashboard() {
           <section className="dash-section">
             <div className="section-header-row">
               <div>
-                <h2>{t('cand.chatTitle')}</h2>
-                <p className="section-desc">{t('cand.chatDesc')}</p>
+                <h2>💬 Coordinator Chat</h2>
+                <p className="section-desc">Send messages to your university coordinator. Use the <strong>Request from Coordinator</strong> button on the Skills tab to request your recommendation letter.</p>
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <button type="button" onClick={loadChatThreadAndMessages} className="refresh-btn">
@@ -1150,14 +1185,42 @@ export default function CandidateDashboard() {
                             {documentsStatus?.has_recommendation_letter ? t('cand.docReadyLabel') : t('cand.docPendingLabel')}
                           </span>
                         </div>
-                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.recommendation_document ? '#ffffff' : '#ffffff' }}>
+                        <p className="doc-filename" style={{ marginTop: '8px', color: '#ffffff' }}>
                           {documentsStatus?.recommendation_document
                             ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
-                            : t('cand.docStatusMissing')}
+                            : recommendationLetters.length > 0
+                              ? `Uploaded: ${recommendationLetters[0].file_name || 'recommendation_letter.pdf'}`
+                              : t('cand.docStatusMissing')}
                         </p>
+
+                        {/* Show letters received from coordinator */}
+                        {recommendationLetters.length > 0 && (
+                          <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            {recommendationLetters.map((ltr) => (
+                              <div key={ltr.message_id} style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '11px', color: '#86EFAC' }}>✓ From coordinator:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${ltr.message_id}/download/`, ltr.file_name || 'recommendation_letter.pdf')}
+                                  className="btn-sm secondary"
+                                  style={{ fontSize: '11px', padding: '4px 10px' }}
+                                >
+                                  ↓ {ltr.file_name || 'recommendation_letter.pdf'}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Feedback for letter request */}
+                        {letterRequestMsg && (
+                          <p style={{ marginTop: '8px', fontSize: '11.5px', color: letterRequestMsg.startsWith('Request sent') ? '#86EFAC' : '#FF8A80' }}>
+                            {letterRequestMsg}
+                          </p>
+                        )}
                       </div>
 
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
                         <label className="doc-upload-btn">
                           {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
                           <input
@@ -1170,18 +1233,20 @@ export default function CandidateDashboard() {
                             }}
                           />
                         </label>
-                        {canUseCoordinatorChat && (
+
+                        {/* Request letter from coordinator button */}
+                        {canUseCoordinatorChat && !hasRecommendationLetter && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setShowChat(true)
-                              loadChatThreadAndMessages()
-                            }}
-                            className="btn-sm secondary"
+                            onClick={handleRequestRecommendationLetter}
+                            disabled={letterRequestSending}
+                            className="btn-sm"
+                            style={{ background: '#D9731A', color: '#fff', border: 'none', whiteSpace: 'nowrap', cursor: letterRequestSending ? 'not-allowed' : 'pointer', opacity: letterRequestSending ? 0.7 : 1 }}
                           >
-                            {t('cand.goToChatBtn')}
+                            {letterRequestSending ? 'Sending...' : '📨 Request from Coordinator'}
                           </button>
                         )}
+
                         {documentsStatus?.recommendation_document?.document_id && (
                           <button
                             type="button"
