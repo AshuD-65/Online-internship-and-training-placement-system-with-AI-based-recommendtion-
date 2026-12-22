@@ -848,7 +848,7 @@ export default function CompanyDashboard() {
 
             <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
               {/* Register form — left column */}
-              <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '0 0 340px', minWidth: '280px', padding: 20 }}>
+              <form onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '0 0 420px', maxWidth: '50%', minWidth: '280px', padding: 20 }}>
                 <div className="dash-card-head" style={{ marginBottom: 14 }}>
                   <div>
                     <h3 style={{ margin: 0 }}>Register a company advisor</h3>
@@ -878,7 +878,7 @@ export default function CompanyDashboard() {
                     <p>{t('comp.noAdvisors')}</p>
                   </div>
                 ) : (
-                  <div className="advisor-directory-grid">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {advisors.map((adv) => (
                       <div key={adv.advisor_id} className="advisor-directory-card">
                         <div className="advisor-directory-avatar">
