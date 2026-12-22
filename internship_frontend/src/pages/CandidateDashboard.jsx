@@ -193,6 +193,18 @@ export default function CandidateDashboard() {
     }
   }
 
+  const handleDocumentDelete = async (documentId) => {
+    setDocMsg('')
+    try {
+      await api.delete(`/candidate/documents/${documentId}/delete/`)
+      setDocMsg('Document deleted successfully.')
+      const docRes = await api.get('/candidate/documents/')
+      setDocumentsStatus(docRes.data)
+    } catch (err) {
+      setDocMsg(err.response?.data?.error || 'Failed to delete document.')
+    }
+  }
+
   const handleRequestRecommendationLetter = async () => {
     setLetterRequestSending(true)
     setLetterRequestMsg('')
@@ -618,15 +630,9 @@ export default function CandidateDashboard() {
                 {recommendationLetters.length > 0 && (
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {recommendationLetters.map((ltr) => (
-                      <button
-                        key={ltr.message_id}
-                        type="button"
-                        onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${ltr.message_id}/download/`, ltr.file_name)}
-                        className="btn-sm btn-accept"
-                        style={{ padding: '7px 12px' }}
-                      >
-                        📜 {t('cand.downloadFile', { name: ltr.file_name })}
-                      </button>
+                      <span key={ltr.message_id} style={{ fontSize: '12px', color: '#86EFAC' }}>
+                        ✓ Recommendation letter received — download it from chat below.
+                      </span>
                     ))}
                   </div>
                 )}
@@ -1145,16 +1151,16 @@ export default function CandidateDashboard() {
                             {documentsStatus?.has_cv ? t('cand.docReadyLabel') : t('cand.docPendingLabel')}
                           </span>
                         </div>
-                        <p className="doc-filename" style={{ marginTop: '8px', color: documentsStatus?.cv_document ? '#ffffff' : '#ffffff' }}>
+                        <p className="doc-filename" style={{ marginTop: '8px', color: '#ffffff' }}>
                           {documentsStatus?.cv_document
                             ? t('cand.docStatusUploaded', { name: documentsStatus.cv_document.file_name })
                             : t('cand.docStatusMissing')}
                         </p>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
                         <label className="doc-upload-btn">
-                          {docUploading === 'cv' ? t('cand.uploadingDoc') : t('cand.uploadCvBtn')}
+                          {docUploading === 'cv' ? t('cand.uploadingDoc') : 'Upload'}
                           <input
                             type="file"
                             accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
@@ -1168,10 +1174,10 @@ export default function CandidateDashboard() {
                         {documentsStatus?.cv_document && (
                           <button
                             type="button"
-                            onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.cv_document.document_id}/download/`, documentsStatus.cv_document.file_name)}
-                            className="btn-sm secondary"
+                            onClick={() => handleDocumentDelete(documentsStatus.cv_document.document_id)}
+                            className="btn-sm btn-reject"
                           >
-                            ↓ {t('cand.downloadFile', { name: documentsStatus.cv_document.file_name })}
+                            Delete
                           </button>
                         )}
                       </div>
@@ -1188,29 +1194,8 @@ export default function CandidateDashboard() {
                         <p className="doc-filename" style={{ marginTop: '8px', color: '#ffffff' }}>
                           {documentsStatus?.recommendation_document
                             ? t('cand.docStatusUploaded', { name: documentsStatus.recommendation_document.file_name })
-                            : recommendationLetters.length > 0
-                              ? `Uploaded: ${recommendationLetters[0].file_name || 'recommendation_letter.pdf'}`
-                              : t('cand.docStatusMissing')}
+                            : t('cand.docStatusMissing')}
                         </p>
-
-                        {/* Show letters received from coordinator */}
-                        {recommendationLetters.length > 0 && (
-                          <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            {recommendationLetters.map((ltr) => (
-                              <div key={ltr.message_id} style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '11px', color: '#86EFAC' }}>✓ From coordinator:</span>
-                                <button
-                                  type="button"
-                                  onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${ltr.message_id}/download/`, ltr.file_name || 'recommendation_letter.pdf')}
-                                  className="btn-sm secondary"
-                                  style={{ fontSize: '11px', padding: '4px 10px' }}
-                                >
-                                  ↓ {ltr.file_name || 'recommendation_letter.pdf'}
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
 
                         {/* Feedback for letter request */}
                         {letterRequestMsg && (
@@ -1222,7 +1207,7 @@ export default function CandidateDashboard() {
 
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
                         <label className="doc-upload-btn">
-                          {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : t('cand.uploadLetterBtn')}
+                          {docUploading === 'recommendation_letter' ? t('cand.uploadingDoc') : 'Upload'}
                           <input
                             type="file"
                             accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
@@ -1234,7 +1219,16 @@ export default function CandidateDashboard() {
                           />
                         </label>
 
-                        {/* Request letter from coordinator button */}
+                        {documentsStatus?.recommendation_document && (
+                          <button
+                            type="button"
+                            onClick={() => handleDocumentDelete(documentsStatus.recommendation_document.document_id)}
+                            className="btn-sm btn-reject"
+                          >
+                            Delete
+                          </button>
+                        )}
+
                         {canUseCoordinatorChat && !hasRecommendationLetter && (
                           <button
                             type="button"
@@ -1244,16 +1238,6 @@ export default function CandidateDashboard() {
                             style={{ background: '#D9731A', color: '#fff', border: 'none', whiteSpace: 'nowrap', cursor: letterRequestSending ? 'not-allowed' : 'pointer', opacity: letterRequestSending ? 0.7 : 1 }}
                           >
                             {letterRequestSending ? 'Sending...' : '📨 Request from Coordinator'}
-                          </button>
-                        )}
-
-                        {documentsStatus?.recommendation_document?.document_id && (
-                          <button
-                            type="button"
-                            onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.recommendation_document.document_id}/download/`, documentsStatus.recommendation_document.file_name)}
-                            className="btn-sm secondary"
-                          >
-                            ↓ {t('cand.downloadFile', { name: documentsStatus.recommendation_document.file_name })}
                           </button>
                         )}
                       </div>

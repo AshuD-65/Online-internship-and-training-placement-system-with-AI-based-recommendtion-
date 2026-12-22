@@ -1339,7 +1339,7 @@ def coordinator_student_verifications(request):
     from .models import UniversityCoordinators
 
     try:
-        coordinator = UniversityCoordinators.objects.get(
+        coordinator = UniversityCoordinators.objects.select_related('user').get(
             user_id=request.user.user_id
         )
     except UniversityCoordinators.DoesNotExist:
@@ -1461,10 +1461,19 @@ def coordinator_student_verifications(request):
         })
 
     results = list(seen_students.values())
+    coordinator_user = coordinator.user
     return Response({
         "count": len(results),
         "coordinator_university": coordinator.university_name,
         "coordinator_department": coordinator.department,
+        "coordinator": {
+            "name": f"{coordinator_user.first_name} {coordinator_user.last_name}".strip(),
+            "email": coordinator_user.email,
+            "phone_number": coordinator_user.phone_number,
+            "staff_id": coordinator.staff_id,
+            "university": coordinator.university_name,
+            "department": coordinator.department,
+        },
         "verifications": results,
         "students": results
     })
@@ -4977,3 +4986,22 @@ def candidate_document_download(request, document_id):
     safe_name = (doc.file_name or f"document_{document_id}.pdf").replace('"', '')
     response['Content-Disposition'] = f'attachment; filename="{safe_name}"'
     return response
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def candidate_document_delete(request, document_id):
+    try:
+        applicant = Applicants.objects.get(user_id=request.user.user_id)
+    except Applicants.DoesNotExist:
+        return Response({"error": "Candidate profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    doc = CandidateDocuments.objects.filter(
+        document_id=document_id,
+        applicant=applicant,
+    ).first()
+    if not doc:
+        return Response({"error": "Document not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    doc.delete()
+    return Response({"message": "Document deleted."}, status=status.HTTP_200_OK)
