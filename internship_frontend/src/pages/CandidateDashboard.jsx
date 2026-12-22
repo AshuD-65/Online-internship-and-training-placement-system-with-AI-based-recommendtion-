@@ -201,7 +201,8 @@ export default function CandidateDashboard() {
       const docRes = await api.get('/candidate/documents/')
       setDocumentsStatus(docRes.data)
     } catch (err) {
-      setDocMsg(err.response?.data?.error || 'Failed to delete document.')
+      const detail = err.response?.data?.error || err.response?.data?.detail || err.message || 'Failed to delete document.'
+      setDocMsg(detail)
     }
   }
 

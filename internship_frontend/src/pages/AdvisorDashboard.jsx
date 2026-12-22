@@ -112,6 +112,19 @@ export default function AdvisorDashboard() {
     }
   }
 
+  const handleCompletePlacement = async (placement) => {
+    if (!window.confirm(`Mark ${placement.intern_name}'s placement as complete?`)) return
+    try {
+      await api.patch(`/company/placements/${placement.placement_id}/complete/`, {
+        actual_end_date: new Date().toISOString().split('T')[0],
+      })
+      setModalFeedback('')
+      loadAdvisorData()
+    } catch (err) {
+      setModalFeedback(err.response?.data?.error || 'Failed to complete placement.')
+    }
+  }
+
   const sendWeeklyReport = async (weekNumber) => {
     if (!activeModal?.placement) return
     setSendingWeek(weekNumber)
@@ -347,7 +360,7 @@ export default function AdvisorDashboard() {
                       <td style={{ position: 'relative' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                           <span className="status-badge status-approved" style={{ whiteSpace: 'nowrap' }}>
-                            {p.actual_end_date ? translateStatus('completed') : t('adv.activeMentorship')}
+                            {p.actual_end_date ? '✓ Completed' : t('adv.activeMentorship')}
                           </span>
 
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -429,6 +442,19 @@ export default function AdvisorDashboard() {
                                 >
                                   {t('adv.actHistory')}
                                 </button>
+                                {!p.actual_end_date && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenDropdownId(null)
+                                      handleCompletePlacement(p)
+                                    }}
+                                    className="advisor-drop-item"
+                                    style={{ color: '#86EFAC', borderTop: '1px solid #3A302B', marginTop: '4px', paddingTop: '8px' }}
+                                  >
+                                    ✓ Mark as Complete
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>

@@ -808,15 +808,6 @@ export default function CompanyDashboard() {
                               </button>
                             )}
 
-                            {pl.status === 'active' && (
-                              <button
-                                onClick={() => setActionPlacement({ type: 'complete', placement: pl })}
-                                className="btn-sm btn-accept"
-                              >
-                                {t('comp.completePlacement')}
-                              </button>
-                            )}
-
                             {pl.status === 'completed' && (
                               <button
                                 onClick={() => setActionPlacement({ type: 'cert', placement: pl })}
@@ -825,6 +816,12 @@ export default function CompanyDashboard() {
                               >
                                 {t('comp.issueCert')}
                               </button>
+                            )}
+
+                            {pl.status === 'active' && (
+                              <span style={{ fontSize: '12px', color: '#FFB877' }}>
+                                ⏳ Awaiting advisor completion
+                              </span>
                             )}
                           </div>
                         </td>

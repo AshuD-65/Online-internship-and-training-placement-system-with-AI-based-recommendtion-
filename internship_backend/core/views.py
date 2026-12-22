@@ -4991,8 +4991,9 @@ def candidate_document_download(request, document_id):
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])
 def candidate_document_delete(request, document_id):
+    user_id = getattr(request.user, 'user_id', None) or getattr(request.user, 'pk', None)
     try:
-        applicant = Applicants.objects.get(user_id=request.user.user_id)
+        applicant = Applicants.objects.get(user_id=user_id)
     except Applicants.DoesNotExist:
         return Response({"error": "Candidate profile not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -5001,7 +5002,11 @@ def candidate_document_delete(request, document_id):
         applicant=applicant,
     ).first()
     if not doc:
-        return Response({"error": "Document not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "Document not found or does not belong to you."}, status=status.HTTP_404_NOT_FOUND)
 
-    doc.delete()
+    try:
+        doc.delete()
+    except Exception as e:
+        return Response({"error": f"Delete failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
     return Response({"message": "Document deleted."}, status=status.HTTP_200_OK)

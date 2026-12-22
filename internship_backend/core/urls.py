@@ -152,4 +152,5 @@ urlpatterns = [
     path('candidate/documents/upload/', candidate_document_upload, name='candidate-document-upload'),
     path('candidate/documents/<int:document_id>/download/', candidate_document_download, name='candidate-document-download'),
     path('candidate/documents/<int:document_id>/delete/', candidate_document_delete, name='candidate-document-delete'),
+    path('candidate/documents/<int:document_id>/delete', candidate_document_delete, name='candidate-document-delete-noslash'),
 ]
