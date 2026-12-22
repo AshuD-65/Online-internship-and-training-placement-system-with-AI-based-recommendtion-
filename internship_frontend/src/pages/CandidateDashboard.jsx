@@ -498,6 +498,23 @@ export default function CandidateDashboard() {
     </button>
   ) : null
 
+  const candidateFacts = [
+    profile?.university ? translateUniversity(profile.university) : '',
+    profile?.department ? translateDepartment(profile.department) : '',
+    profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : '',
+    user?.email || '',
+  ].filter(Boolean)
+
+  const heroActions = (
+    <div className="dash-chat-user-wrap">
+      <div className="dash-chat-user">
+        <strong>{candidateDisplayName}</strong>
+        {candidateFacts.length > 0 && <span>{candidateFacts.join(' · ')}</span>}
+      </div>
+      {chatToggleBtn}
+    </div>
+  )
+
   return (
     <>
       <DashboardShell
@@ -520,7 +537,7 @@ export default function CandidateDashboard() {
         heroBadge={t('cand.badge')}
         heroTitle={t('cand.welcome', { name: profile?.first_name || user?.email })}
         heroSub={`${profile?.university ? translateUniversity(profile.university) : t('cand.universityDefault')} • ${profile?.department ? translateDepartment(profile.department) : t('cand.departmentDefault')} ${profile?.cgpa ? t('cand.cgpaInline', { cgpa: profile.cgpa }) : ''}`}
-        heroActions={chatToggleBtn}
+        heroActions={heroActions}
         kpis={[
           { label: formatNavLabel(t('cand.tabRecs', { count: recommendations.length })), value: recommendations.length, accent: true },
           { label: t('cand.statPendingApps'), value: pendingAppsCount },

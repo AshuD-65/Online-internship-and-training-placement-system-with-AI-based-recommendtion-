@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react'
 import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
+import { useAuth } from '../context/AuthContext'
 import PasswordInput from '../components/PasswordInput'
 
 export default function AdminDashboard() {
   const { lang, t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('organizations')
   const [loading, setLoading] = useState(true)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
@@ -241,6 +243,12 @@ export default function AdminDashboard() {
         heroSub={t('adm.subtitle')}
         heroActions={
           <>
+            <div className="dash-chat-user-wrap" style={{ marginBottom: '10px' }}>
+              <div className="dash-chat-user">
+                <strong>{user?.email || t('adm.title')}</strong>
+                <span>{t('adm.badge')} · {user?.email || ''}</span>
+              </div>
+            </div>
             <button
               type="button"
               className="action-btn"

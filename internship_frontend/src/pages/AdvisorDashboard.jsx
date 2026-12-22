@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from 'react'
 import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
+import { useAuth } from '../context/AuthContext'
 
 export default function AdvisorDashboard() {
   const { t, translateStatus } = useLanguage()
+  const { user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [placements, setPlacements] = useState([])
   const [advisorProfile, setAdvisorProfile] = useState(null)
@@ -251,6 +253,23 @@ export default function AdvisorDashboard() {
             advisorProfile.specialization,
           ].filter(Boolean).join(' · ')}`
           : null}
+        heroActions={(() => {
+          const advisorDisplayName = advisorProfile?.name || user?.email || ''
+          const advisorFacts = [
+            advisorProfile?.organization || '',
+            advisorProfile?.specialization || '',
+            advisorProfile?.email || user?.email || '',
+            advisorProfile?.phone || '',
+          ].filter(Boolean)
+          return (
+            <div className="dash-chat-user-wrap">
+              <div className="dash-chat-user">
+                <strong>{advisorDisplayName}</strong>
+                {advisorFacts.length > 0 && <span>{advisorFacts.join(' · ')}</span>}
+              </div>
+            </div>
+          )
+        })()}
         kpis={[
           { label: t('adv.statAssigned'), value: placements.length, accent: true },
           { label: t('adv.statActive'), value: activePlacementsCount },

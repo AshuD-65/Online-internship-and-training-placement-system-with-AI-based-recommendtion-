@@ -5,10 +5,12 @@ import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import FreeDateInput from '../components/FreeDateInput'
 import { useLanguage } from '../context/LanguageContext'
+import { useAuth } from '../context/AuthContext'
 import { downloadAuthenticatedFile, viewAuthenticatedFile } from '../utils/downloadFile'
 
 export default function CompanyDashboard() {
   const { t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('internships')
   const [loading, setLoading] = useState(true)
   const [companyProfile, setCompanyProfile] = useState(null)
@@ -468,6 +470,23 @@ export default function CompanyDashboard() {
         heroBadge={t('comp.badge')}
         heroTitle={t('comp.title')}
         heroSub={t('comp.subtitle')}
+        heroActions={(() => {
+          const companyDisplayName = companyProfile?.organization_name || user?.email || ''
+          const companyFacts = [
+            companyProfile?.email || user?.email || '',
+            companyProfile?.phone || '',
+            companyProfile?.city || companyProfile?.address || '',
+            companyProfile?.website || '',
+          ].filter(Boolean)
+          return (
+            <div className="dash-chat-user-wrap">
+              <div className="dash-chat-user">
+                <strong>{companyDisplayName}</strong>
+                {companyFacts.length > 0 && <span>{companyFacts.join(' · ')}</span>}
+              </div>
+            </div>
+          )
+        })()}
         kpis={[
           { label: t('comp.statPostings'), value: internships.length, accent: true },
           { label: t('comp.statApprovedApps'), value: companyApprovedCount },
