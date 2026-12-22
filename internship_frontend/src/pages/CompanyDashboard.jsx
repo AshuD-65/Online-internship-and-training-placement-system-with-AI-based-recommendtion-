@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar'
 import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import FreeDateInput from '../components/FreeDateInput'
+import LocationPicker from '../components/LocationPicker'
 import { useLanguage } from '../context/LanguageContext'
 import { useAuth } from '../context/AuthContext'
 import { downloadAuthenticatedFile, viewAuthenticatedFile } from '../utils/downloadFile'
@@ -951,30 +952,12 @@ export default function CompanyDashboard() {
               </div>
 
               <div className="form-row">
-                <div className="form-field">
-                  <label>{t('comp.location')} *</label>
-                  <select
-                    required
-                    value={createForm.location}
-                    onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
-                  >
-                    <option value="">Select city / location</option>
-                    <option value="Addis Ababa">Addis Ababa</option>
-                    <option value="Adama">Adama</option>
-                    <option value="Arba Minch">Arba Minch</option>
-                    <option value="Awasa">Awasa</option>
-                    <option value="Bahir Dar">Bahir Dar</option>
-                    <option value="Dessie">Dessie</option>
-                    <option value="Dire Dawa">Dire Dawa</option>
-                    <option value="Gondar">Gondar</option>
-                    <option value="Harar">Harar</option>
-                    <option value="Jimma">Jimma</option>
-                    <option value="Mekelle">Mekelle</option>
-                    <option value="Nekemte">Nekemte</option>
-                    <option value="Shashamane">Shashamane</option>
-                    <option value="Remote">Remote</option>
-                  </select>
-                </div>
+                <LocationPicker
+                  label={t('comp.location')}
+                  required
+                  value={createForm.location}
+                  onChange={(val) => setCreateForm({ ...createForm, location: val })}
+                />
                 <div className="form-field">
                   <label>{t('comp.workplace')}</label>
                   <select
@@ -1099,29 +1082,11 @@ export default function CompanyDashboard() {
                 </div>
               </div>
 
-              <div className="form-field">
-                <label>Interview Location</label>
-                <select
-                  value={offerForm.interview_location}
-                  onChange={(e) => setOfferForm({ ...offerForm, interview_location: e.target.value })}
-                >
-                  <option value="">Select interview location</option>
-                  <option value="Addis Ababa">Addis Ababa</option>
-                  <option value="Adama">Adama</option>
-                  <option value="Arba Minch">Arba Minch</option>
-                  <option value="Awasa">Awasa</option>
-                  <option value="Bahir Dar">Bahir Dar</option>
-                  <option value="Dessie">Dessie</option>
-                  <option value="Dire Dawa">Dire Dawa</option>
-                  <option value="Gondar">Gondar</option>
-                  <option value="Harar">Harar</option>
-                  <option value="Jimma">Jimma</option>
-                  <option value="Mekelle">Mekelle</option>
-                  <option value="Nekemte">Nekemte</option>
-                  <option value="Shashamane">Shashamane</option>
-                  <option value="Company Office">Company Office</option>
-                </select>
-              </div>
+              <LocationPicker
+                label="Interview Location"
+                value={offerForm.interview_location}
+                onChange={(val) => setOfferForm({ ...offerForm, interview_location: val })}
+              />
 
               <div className="form-field">
                 <label>Offer Message</label>
