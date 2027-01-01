@@ -1536,6 +1536,12 @@ def coordinator_student_verifications(request):
                     'feedback': ev.feedback or '',
                 })
 
+        # Gather recommendation letter from both sources for coordinator view
+        rec_msg = app.recommendation_message  # chat-issued letter
+        rec_doc = CandidateDocuments.objects.filter(
+            applicant=app.applicant, document_type='recommendation_letter'
+        ).first()  # self-uploaded letter
+
         row['applications'].append({
             'application_id': app.application_id,
             'internship_id': app.internship.internship_id,
@@ -1562,9 +1568,12 @@ def coordinator_student_verifications(request):
             'cover_letter': app.cover_letter,
             'has_cv': bool(app.cv_file_data),
             'cv_file_name': app.cv_file_name or None,
-            'has_recommendation_letter': bool(app.recommendation_message_id),
-            'recommendation_file_name': app.recommendation_message.attachment_name if app.recommendation_message else None,
+            'has_recommendation_letter': bool(rec_msg) or bool(rec_doc),
+            'recommendation_file_name': (
+                rec_msg.attachment_name if rec_msg else (rec_doc.file_name if rec_doc else None)
+            ),
             'recommendation_message_id': app.recommendation_message_id,
+            'recommendation_document_id': rec_doc.document_id if rec_doc else None,
             'placement_id': placement.placement_id if placement else None,
             'company_advisor': advisor_name,
             'company_advisor_email': advisor_email,

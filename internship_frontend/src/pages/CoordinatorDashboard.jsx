@@ -1274,8 +1274,18 @@ export default function CoordinatorDashboard() {
                   )}
                   {popupStudent.has_recommendation_letter ? (
                     <>
-                      <button type="button" onClick={() => viewAuthenticatedFile(`/recommendation-chat/attachments/${popupStudent.recommendation_message_id}/download/`, popupStudent.recommendation_file_name || 'recommendation.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 10px' }}>👁 Open Rec. Letter</button>
-                      <button type="button" onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${popupStudent.recommendation_message_id}/download/`, popupStudent.recommendation_file_name || 'recommendation.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 10px' }}>↓ Download Rec. Letter</button>
+                      <button type="button" onClick={() => viewAuthenticatedFile(
+                        popupStudent.recommendation_message_id
+                          ? `/recommendation-chat/attachments/${popupStudent.recommendation_message_id}/download/`
+                          : `/candidate/documents/${popupStudent.recommendation_document_id}/download/`,
+                        popupStudent.recommendation_file_name || 'recommendation.pdf'
+                      )} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 10px' }}>👁 Open Rec. Letter</button>
+                      <button type="button" onClick={() => downloadAuthenticatedFile(
+                        popupStudent.recommendation_message_id
+                          ? `/recommendation-chat/attachments/${popupStudent.recommendation_message_id}/download/`
+                          : `/candidate/documents/${popupStudent.recommendation_document_id}/download/`,
+                        popupStudent.recommendation_file_name || 'recommendation.pdf'
+                      )} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 10px' }}>↓ Download Rec. Letter</button>
                     </>
                   ) : (
                     <span style={{ fontSize: '12px', color: '#FF8A80' }}>No recommendation letter</span>
