@@ -235,6 +235,17 @@ export default function CompanyDashboard() {
       return
     }
 
+    if (payload.start_date && payload.end_date) {
+      const start = new Date(payload.start_date)
+      const end = new Date(payload.end_date)
+      const minEnd = new Date(start)
+      minEnd.setMonth(minEnd.getMonth() + 1)
+      if (end < minEnd) {
+        setFeedbackMsg('The internship must last at least 1 month. Please adjust the start or end date.')
+        return
+      }
+    }
+
     if (payload.application_deadline && payload.start_date && payload.application_deadline > payload.start_date) {
       setFeedbackMsg(t('comp.errDeadlineAfterStart'))
       return
@@ -535,6 +546,22 @@ export default function CompanyDashboard() {
   const handleRegisterAdvisor = async (e) => {
     e.preventDefault()
     setAdvisorFeedback('')
+
+    // Validate names — letters only
+    if (!advisorForm.first_name.trim()) { setAdvisorFeedback('First name is required.'); return }
+    if (!/^[a-zA-Z\u00C0-\u017E\s'-]{2,}$/.test(advisorForm.first_name.trim())) { setAdvisorFeedback('First name must contain letters only (min 2 characters).'); return }
+    if (!advisorForm.last_name.trim()) { setAdvisorFeedback('Last name is required.'); return }
+    if (!/^[a-zA-Z\u00C0-\u017E\s'-]{2,}$/.test(advisorForm.last_name.trim())) { setAdvisorFeedback('Last name must contain letters only (min 2 characters).'); return }
+
+    // Validate phone — digits only, 9–15 digits
+    if (!advisorForm.phone_number.trim()) { setAdvisorFeedback('Phone number is required.'); return }
+    if (/[a-zA-Z]/.test(advisorForm.phone_number.trim())) { setAdvisorFeedback('Phone number must contain digits only — no letters.'); return }
+    if (!/^\+?\d{9,15}$/.test(advisorForm.phone_number.trim().replace(/\s/g, ''))) { setAdvisorFeedback('Phone number must be 9–15 digits (optionally starting with +).'); return }
+
+    // Validate specialization
+    if (!advisorForm.specialization.trim()) { setAdvisorFeedback('Specialization is required.'); return }
+    if (advisorForm.specialization.trim().length < 3) { setAdvisorFeedback('Specialization must be at least 3 characters.'); return }
+
     try {
       await api.post('/company/advisors/register/', advisorForm)
       setAdvisorForm({ first_name: '', last_name: '', email: '', phone_number: '', specialization: '' })
@@ -1527,7 +1554,7 @@ export default function CompanyDashboard() {
               </div>
               <div className="form-row">
                 <div className="form-field"><label>Email Address *</label><input required type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} /></div>
-                <div className="form-field"><label>Phone Number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
+                <div className="form-field"><label>Phone Number *</label><input required type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
               </div>
               <div className="form-field"><label>Specialization *</label><input required placeholder="e.g. Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
               <div className="modal-buttons">
