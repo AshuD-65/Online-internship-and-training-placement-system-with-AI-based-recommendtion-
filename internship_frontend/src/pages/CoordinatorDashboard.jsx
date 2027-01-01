@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -40,6 +40,7 @@ export default function CoordinatorDashboard() {
   const [chatMessages, setChatMessages] = useState([])
   const [chatReply, setChatReply] = useState('')
   const [chatFile, setChatFile] = useState(null)
+  const chatFileInputRef = useRef(null)
   const [markAsOfficialLetter, setMarkAsOfficialLetter] = useState(true)
   const [chatSending, setChatSending] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -105,6 +106,7 @@ export default function CoordinatorDashboard() {
       await api.post(`/recommendation-chat/threads/${selectedThreadId}/send/`, formData)
       setChatReply('')
       setChatFile(null)
+      if (chatFileInputRef.current) chatFileInputRef.current.value = ''
       await loadChatThreads()
       await loadThreadMessages(selectedThreadId, true)
     } catch (err) {
@@ -810,9 +812,6 @@ export default function CoordinatorDashboard() {
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '12px', color: '#ffffff', marginTop: '4px' }}>
-                            {th.student?.department ? translateDepartment(th.student.department) : ''} · CGPA: {th.student?.cgpa || t('common.na')}
-                          </div>
                           <div style={{ marginTop: '6px' }}>
                             <span className={`status-badge status-${th.status === 'letter_issued' ? 'approved' : 'pending'}`}>
                               {translateStatus(th.status)}
@@ -877,12 +876,16 @@ export default function CoordinatorDashboard() {
                               <input
                                 type="file"
                                 accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                                ref={chatFileInputRef}
                                 onChange={(e) => setChatFile(e.target.files?.[0] || null)}
                               />
                               {chatFile && (
                                 <button
                                   type="button"
-                                  onClick={() => setChatFile(null)}
+                                  onClick={() => {
+                                    setChatFile(null)
+                                    if (chatFileInputRef.current) chatFileInputRef.current.value = ''
+                                  }}
                                   className="btn-sm btn-reject"
                                   style={{ marginTop: '6px', fontSize: '11px', padding: '3px 10px' }}
                                 >
