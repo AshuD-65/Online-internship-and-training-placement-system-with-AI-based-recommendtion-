@@ -692,7 +692,6 @@ export default function CandidateDashboard() {
       onSelect: () => {
         setShowChat(true)
         loadChatThreadAndMessages()
-        setUnreadChatCount(0)
       },
     }] : []),
   ]
@@ -707,7 +706,6 @@ export default function CandidateDashboard() {
         setShowChat(next)
         if (next) {
           loadChatThreadAndMessages()
-          setUnreadChatCount(0)
         }
       }}
     >
