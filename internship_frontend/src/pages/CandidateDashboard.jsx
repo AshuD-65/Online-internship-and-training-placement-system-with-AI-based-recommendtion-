@@ -96,6 +96,10 @@ export default function CandidateDashboard() {
   const [profileFieldErrors, setProfileFieldErrors] = useState({})
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoMsg, setPhotoMsg] = useState('')
+  // Password change state
+  const [pwForm, setPwForm] = useState({ current_password: '', new_password: '', confirm_password: '' })
+  const [pwMsg, setPwMsg] = useState('')
+  const [pwSaving, setPwSaving] = useState(false)
   const [showChat, setShowChat] = useState(false)
 
   const [currentSkills, setCurrentSkills] = useState([])
@@ -531,6 +535,25 @@ export default function CandidateDashboard() {
       const firstKey = data && Object.keys(data)[0]
       const detail = data?.error || (firstKey ? `${firstKey}: ${Array.isArray(data[firstKey]) ? data[firstKey][0] : data[firstKey]}` : err.message)
       setProfileMsg(t('cand.profileUpdateFailed', { detail }))
+    }
+  }
+
+  const handlePasswordChange = async (e) => {
+    e.preventDefault()
+    setPwMsg('')
+    if (!pwForm.current_password) { setPwMsg('Current password is required.'); return }
+    if (!pwForm.new_password || pwForm.new_password.length < 8) { setPwMsg('New password must be at least 8 characters.'); return }
+    if (pwForm.new_password === pwForm.current_password) { setPwMsg('New password must be different from current password.'); return }
+    if (pwForm.new_password !== pwForm.confirm_password) { setPwMsg('New password and confirmation do not match.'); return }
+    setPwSaving(true)
+    try {
+      await api.post('/auth/change-password/', { current_password: pwForm.current_password, new_password: pwForm.new_password })
+      setPwMsg('✓ Password updated successfully.')
+      setPwForm({ current_password: '', new_password: '', confirm_password: '' })
+    } catch (err) {
+      setPwMsg(err.response?.data?.error || 'Failed to update password.')
+    } finally {
+      setPwSaving(false)
     }
   }
 
@@ -1131,32 +1154,28 @@ export default function CandidateDashboard() {
 
                   <div className="form-row">
                     <div className="form-field">
-                      <label>{t('cand.university')} *</label>
-                      <select
-                        value={profileForm.university}
-                        onChange={(e) => {
-                          setProfileForm({ ...profileForm, university: e.target.value, department: '' })
-                        }}
-                        required
-                      >
-                        <option value="">Select university...</option>
-                        {ETHIOPIAN_UNIVERSITIES.map((u) => (
-                          <option key={u} value={u}>{u}</option>
-                        ))}
-                      </select>
+                      <label>{t('cand.university')}</label>
+                      <input
+                        type="text"
+                        value={translateUniversity(profileForm.university) || profileForm.university || ''}
+                        readOnly
+                        disabled
+                        style={{ background: '#141110', color: '#8A7A6E', cursor: 'not-allowed' }}
+                        title="University cannot be changed after registration"
+                      />
+                      <small style={{ color: '#8A7A6E', fontSize: '11px' }}>University is set during registration and cannot be changed.</small>
                     </div>
                     <div className="form-field">
-                      <label>{t('cand.department')} *</label>
-                      <select
-                        value={profileForm.department}
-                        onChange={(e) => setProfileForm({ ...profileForm, department: e.target.value })}
-                        required
-                      >
-                        <option value="">Select department...</option>
-                        {availableDepartments.map((d) => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
+                      <label>{t('cand.department')}</label>
+                      <input
+                        type="text"
+                        value={translateDepartment(profileForm.department) || profileForm.department || ''}
+                        readOnly
+                        disabled
+                        style={{ background: '#141110', color: '#8A7A6E', cursor: 'not-allowed' }}
+                        title="Department cannot be changed after registration"
+                      />
+                      <small style={{ color: '#8A7A6E', fontSize: '11px' }}>Department is set during registration and cannot be changed.</small>
                     </div>
                   </div>
 
@@ -1191,6 +1210,36 @@ export default function CandidateDashboard() {
                     {t('cand.saveProfileBtn')}
                   </button>
                 </form>
+
+                {/* Change Password section */}
+                <div style={{ marginTop: '28px', borderTop: '1px solid #3A302B', paddingTop: '20px' }}>
+                  <h3 style={{ fontSize: '16px', color: '#FFB877', marginBottom: '4px' }}>🔐 Change Password</h3>
+                  <p className="dash-sub" style={{ marginBottom: '16px' }}>Update your login password.</p>
+                  {pwMsg && (
+                    <div className="feedback-banner" style={{ marginBottom: '14px', background: pwMsg.startsWith('✓') ? 'rgba(134,239,172,0.12)' : 'rgba(255,138,128,0.15)', borderColor: pwMsg.startsWith('✓') ? '#86EFAC' : '#FF8A80', color: pwMsg.startsWith('✓') ? '#86EFAC' : '#FF8A80' }}>
+                      {pwMsg}
+                    </div>
+                  )}
+                  <form onSubmit={handlePasswordChange} className="dash-form" style={{ marginTop: 0 }}>
+                    <div className="form-field">
+                      <label>Current Password *</label>
+                      <input type="password" required value={pwForm.current_password} onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })} placeholder="Enter current password" style={{ maxWidth: '400px' }} />
+                    </div>
+                    <div className="form-row" style={{ gap: '12px' }}>
+                      <div className="form-field">
+                        <label>New Password *</label>
+                        <input type="password" required value={pwForm.new_password} onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })} placeholder="At least 8 characters" />
+                      </div>
+                      <div className="form-field">
+                        <label>Confirm New Password *</label>
+                        <input type="password" required value={pwForm.confirm_password} onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })} placeholder="Re-enter new password" />
+                      </div>
+                    </div>
+                    <button type="submit" className="primary-button" style={{ marginTop: '8px' }} disabled={pwSaving}>
+                      {pwSaving ? 'Saving...' : 'Update Password'}
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           </section>

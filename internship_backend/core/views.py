@@ -3865,11 +3865,20 @@ def platform_user_reset_password(request, user_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def first_login_change_password(request):
-    """Called by Company Admin or University Coordinator on first login to set their own password."""
+    """Called by any authenticated user to change their password. Verifies current password if provided."""
     new_password = request.data.get("new_password", "").strip()
+    current_password = request.data.get("current_password", "").strip()
+
     if not new_password or len(new_password) < 8:
         return Response({"error": "New password must be at least 8 characters."}, status=status.HTTP_400_BAD_REQUEST)
+
     user = request.user
+
+    # If current_password provided, verify it (regular password change flow)
+    if current_password:
+        if not bcrypt.checkpw(current_password.encode('utf-8'), user.password_hash.encode('utf-8')):
+            return Response({"error": "Current password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+
     user.password_hash = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
     user.must_change_password = False
     user.updated_at = timezone.now()

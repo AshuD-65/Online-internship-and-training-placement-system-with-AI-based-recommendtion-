@@ -102,6 +102,10 @@ export default function CompanyDashboard() {
   const [profileMsg, setProfileMsg] = useState('')
   const [logoMsg, setLogoMsg] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
+  // Password change state
+  const [pwForm, setPwForm] = useState({ current_password: '', new_password: '', confirm_password: '' })
+  const [pwMsg, setPwMsg] = useState('')
+  const [pwSaving, setPwSaving] = useState(false)
 
   useEffect(() => {
     loadCompanyData()
@@ -397,7 +401,24 @@ export default function CompanyDashboard() {
     }
   }
 
-  const handleEditInternship = (internship) => {
+  const handlePasswordChange = async (e) => {
+    e.preventDefault()
+    setPwMsg('')
+    if (!pwForm.current_password) { setPwMsg('Current password is required.'); return }
+    if (!pwForm.new_password || pwForm.new_password.length < 8) { setPwMsg('New password must be at least 8 characters.'); return }
+    if (pwForm.new_password === pwForm.current_password) { setPwMsg('New password must be different from current password.'); return }
+    if (pwForm.new_password !== pwForm.confirm_password) { setPwMsg('New password and confirmation do not match.'); return }
+    setPwSaving(true)
+    try {
+      await api.post('/auth/change-password/', { current_password: pwForm.current_password, new_password: pwForm.new_password })
+      setPwMsg('✓ Password updated successfully.')
+      setPwForm({ current_password: '', new_password: '', confirm_password: '' })
+    } catch (err) {
+      setPwMsg(err.response?.data?.error || 'Failed to update password.')
+    } finally {
+      setPwSaving(false)
+    }
+  }
     setEditingInternship(internship)
     setFeedbackMsg('')
     setSkillInput('')
@@ -896,6 +917,36 @@ export default function CompanyDashboard() {
                   </div>
                   {profileMsg && <div className="feedback-banner" style={{ marginTop: '12px' }}>{profileMsg}</div>}
                 </form>
+
+                {/* Change Password section */}
+                <div style={{ marginTop: '28px', borderTop: '1px solid #3A302B', paddingTop: '20px' }}>
+                  <h3 style={{ fontSize: '16px', color: '#FFB877', marginBottom: '4px' }}>🔐 Change Password</h3>
+                  <p className="dash-sub" style={{ marginBottom: '16px' }}>Update your login password.</p>
+                  {pwMsg && (
+                    <div className="feedback-banner" style={{ marginBottom: '14px', background: pwMsg.startsWith('✓') ? 'rgba(134,239,172,0.12)' : 'rgba(255,138,128,0.15)', borderColor: pwMsg.startsWith('✓') ? '#86EFAC' : '#FF8A80', color: pwMsg.startsWith('✓') ? '#86EFAC' : '#FF8A80' }}>
+                      {pwMsg}
+                    </div>
+                  )}
+                  <form onSubmit={handlePasswordChange} className="dash-form" style={{ marginTop: 0 }}>
+                    <div className="form-field">
+                      <label>Current Password *</label>
+                      <input type="password" required value={pwForm.current_password} onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })} placeholder="Enter current password" style={{ maxWidth: '400px' }} />
+                    </div>
+                    <div className="form-row" style={{ gap: '12px' }}>
+                      <div className="form-field">
+                        <label>New Password *</label>
+                        <input type="password" required value={pwForm.new_password} onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })} placeholder="At least 8 characters" />
+                      </div>
+                      <div className="form-field">
+                        <label>Confirm New Password *</label>
+                        <input type="password" required value={pwForm.confirm_password} onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })} placeholder="Re-enter new password" />
+                      </div>
+                    </div>
+                    <button type="submit" className="btn-confirm" style={{ marginTop: '8px' }} disabled={pwSaving}>
+                      {pwSaving ? 'Saving...' : 'Update Password'}
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           </section>
