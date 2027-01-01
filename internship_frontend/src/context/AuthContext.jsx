@@ -49,6 +49,7 @@ export function AuthProvider({ children }) {
       user_id: data.user_id,
       email: data.email,
       role: data.role,
+      must_change_password: data.must_change_password || false,
     }
     localStorage.setItem('access_token', data.access)
     localStorage.setItem('refresh_token', data.refresh)

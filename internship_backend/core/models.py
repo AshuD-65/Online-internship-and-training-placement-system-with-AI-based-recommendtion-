@@ -410,6 +410,7 @@ class Users(models.Model):
     password_hash = models.TextField()
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     profile_picture = models.TextField(blank=True, null=True)
+    must_change_password = models.BooleanField(default=False)
     created_at = models.DateTimeField()
     updated_at = models.DateTimeField()
 

@@ -7,7 +7,7 @@ import LanguageToggle from '../components/LanguageToggle'
 import PasswordInput from '../components/PasswordInput'
 
 export default function Login() {
-  const { login, getDashboardPath } = useAuth()
+  const { login, getDashboardPath, updateUser } = useAuth()
   const { t } = useLanguage()
   const navigate = useNavigate()
 
@@ -22,6 +22,15 @@ export default function Login() {
   const [resetPassword, setResetPassword] = useState('')
   const [resetMessage, setResetMessage] = useState('')
 
+  // First-login password change state
+  const [showFirstLoginPopup, setShowFirstLoginPopup] = useState(false)
+  const [firstLoginRole, setFirstLoginRole] = useState('')
+  const [firstLoginTarget, setFirstLoginTarget] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [firstLoginError, setFirstLoginError] = useState('')
+  const [firstLoginSubmitting, setFirstLoginSubmitting] = useState(false)
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
@@ -29,8 +38,14 @@ export default function Login() {
 
     try {
       const userInfo = await login(email.trim(), password)
-      const targetPath = getDashboardPath(userInfo.role)
-      navigate(targetPath, { replace: true })
+      if (userInfo.must_change_password) {
+        // Show password change popup before navigating
+        setShowFirstLoginPopup(true)
+        setFirstLoginRole(userInfo.role)
+        setFirstLoginTarget(getDashboardPath(userInfo.role))
+      } else {
+        navigate(getDashboardPath(userInfo.role), { replace: true })
+      }
     } catch (err) {
       const msg =
         err.response?.data?.error ||
@@ -39,6 +54,23 @@ export default function Login() {
       setError(msg)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleFirstLoginSubmit = async (e) => {
+    e.preventDefault()
+    setFirstLoginError('')
+    if (newPassword.length < 8) { setFirstLoginError('Password must be at least 8 characters.'); return }
+    if (newPassword !== confirmPassword) { setFirstLoginError('Passwords do not match.'); return }
+    setFirstLoginSubmitting(true)
+    try {
+      await api.post('/auth/change-password/', { new_password: newPassword })
+      updateUser({ must_change_password: false })
+      navigate(firstLoginTarget, { replace: true })
+    } catch (err) {
+      setFirstLoginError(err.response?.data?.error || 'Failed to update password.')
+    } finally {
+      setFirstLoginSubmitting(false)
     }
   }
 
@@ -208,5 +240,52 @@ export default function Login() {
         </p>
       </div>
     </div>
+
+    {/* First-login password change popup */}
+    {showFirstLoginPopup && (
+      <div className="modal-backdrop">
+        <div className="modal-card" style={{ maxWidth: '420px' }}>
+          <h3>🔐 Create Your Password</h3>
+          <p className="modal-sub" style={{ marginBottom: '20px' }}>
+            Welcome! Your account was created by an administrator. Please set a new password before continuing.
+          </p>
+          {firstLoginError && (
+            <div className="feedback-banner" style={{ background: 'rgba(255,138,128,0.15)', borderColor: '#FF8A80', color: '#FF8A80', marginBottom: '14px' }}>
+              {firstLoginError}
+            </div>
+          )}
+          <form onSubmit={handleFirstLoginSubmit} className="dash-form">
+            <div className="form-field">
+              <label>New Password *</label>
+              <PasswordInput
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+              />
+            </div>
+            <div className="form-field">
+              <label>Confirm New Password *</label>
+              <PasswordInput
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your new password"
+              />
+            </div>
+            <div className="modal-buttons" style={{ marginTop: '20px' }}>
+              <button
+                type="submit"
+                className="btn-confirm"
+                disabled={firstLoginSubmitting}
+                style={{ width: '100%' }}
+              >
+                {firstLoginSubmitting ? 'Saving...' : 'Set Password & Continue'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    )}
   )
 }

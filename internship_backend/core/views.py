@@ -470,6 +470,7 @@ def candidate_login(request):
         'user_id': user.user_id,
         'email': user.email,
         'role': user.role.role_name,
+        'must_change_password': bool(getattr(user, 'must_change_password', False)),
         'refresh': str(refresh),
         'access': str(refresh.access_token),
     }, status=status.HTTP_200_OK)
@@ -3668,6 +3669,7 @@ def platform_organization_create(request):
                 email=admin_email,
                 password_hash=password_hash,
                 phone_number=phone or None,
+                must_change_password=True,
                 created_at=now,
                 updated_at=now,
             )
@@ -3858,6 +3860,21 @@ def platform_user_reset_password(request, user_id):
     )
 
     return Response({"message": f"Password for {user.email} has been updated successfully."}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def first_login_change_password(request):
+    """Called by Company Admin or University Coordinator on first login to set their own password."""
+    new_password = request.data.get("new_password", "").strip()
+    if not new_password or len(new_password) < 8:
+        return Response({"error": "New password must be at least 8 characters."}, status=status.HTTP_400_BAD_REQUEST)
+    user = request.user
+    user.password_hash = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    user.must_change_password = False
+    user.updated_at = timezone.now()
+    user.save(update_fields=["password_hash", "must_change_password", "updated_at"])
+    return Response({"message": "Password updated successfully."}, status=status.HTTP_200_OK)
 
 
 @api_view(["PATCH", "POST"])
