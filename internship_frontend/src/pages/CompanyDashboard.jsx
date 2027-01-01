@@ -1568,7 +1568,6 @@ export default function CompanyDashboard() {
             {feedbackMsg && <div className="feedback-banner">{feedbackMsg}</div>}
 
             <form onSubmit={handleCreateOffer} className="dash-form">
-              <FreeDateInput
               <div className="form-row">
                 <FreeDateInput
                   label="Interview Date *"
