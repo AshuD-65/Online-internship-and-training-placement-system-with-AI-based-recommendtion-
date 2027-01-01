@@ -3633,13 +3633,14 @@ def platform_organization_create(request):
     website = request.data.get("website", "").strip()
     description = request.data.get("description", "").strip()
 
-    admin_first_name = request.data.get("admin_first_name", "").strip()
-    admin_last_name = request.data.get("admin_last_name", "").strip()
-    admin_email = request.data.get("admin_email", "").strip().lower()
+    # Admin account fields — use org email as admin email if not provided
+    admin_first_name = request.data.get("admin_first_name", "").strip() or org_name.split()[0] if org_name else "Admin"
+    admin_last_name = request.data.get("admin_last_name", "").strip() or "Admin"
+    admin_email = request.data.get("admin_email", "").strip().lower() or org_email
 
-    if not all([org_name, org_email, admin_first_name, admin_last_name, admin_email]):
+    if not all([org_name, org_email]):
         return Response(
-            {"error": "Organization name, org email, admin first name, last name, and admin email are required."},
+            {"error": "Organization name and org email are required."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
