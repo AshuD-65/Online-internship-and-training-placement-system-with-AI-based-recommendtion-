@@ -240,6 +240,8 @@ export default function AdminDashboard() {
   }
 
   const pendingOrgs = organizations.filter((o) => o.approval_status === 'pending').length
+  const approvedOrgs = organizations.filter((o) => o.approval_status === 'approved').length
+  const approvedUsers = users.filter((u) => u.role?.role_name !== 'Platform Admin').length
 
   const filteredOrgs = organizations.filter((org) => {
     if (orgFilter === 'all') return true
@@ -311,15 +313,19 @@ export default function AdminDashboard() {
               <strong>{user?.email || t('adm.title')}</strong>
               <span>{t('adm.badge')} · {user?.email || ''}</span>
             </div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => setShowSkillModal(true)}
+                className="primary-button" style={{ fontSize: '13px', padding: '8px 16px' }}>
+                {t('adm.addSkillBtn')}
+              </button>
+              <button type="button" onClick={() => setShowBroadcastModal(true)}
+                className="primary-button" style={{ fontSize: '13px', padding: '8px 16px' }}>
+                {t('adm.broadcastBtn')}
+              </button>
+            </div>
           </div>
         }
-        kpis={[
-          { label: t('adm.statPending'), value: pendingOrgs, accent: true, valueColor: pendingOrgs > 0 ? '#F28C28' : '#FFB877' },
-          { label: t('adm.statCoords'), value: coordinators.length },
-          { label: t('adm.statUsers'), value: users.length },
-          { label: t('adm.statSkills'), value: skills.length },
-          { label: t('adm.statLogs'), value: auditLogs.length },
-        ]}
+        kpis={[]}
       >
 
         {feedback.message && (
@@ -342,31 +348,89 @@ export default function AdminDashboard() {
         {/* Tab 0: Dashboard */}
         {activeTab === 'dashboard' && (
           <section className="dash-section">
-            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '24px' }}>
-              {[
-                { label: t('adm.statPending'), value: pendingOrgs, color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' },
-                { label: t('adm.statCoords'), value: coordinators.length, color: '#FFB877' },
-                { label: t('adm.statUsers'), value: users.length, color: '#FFB877' },
-                { label: t('adm.statSkills'), value: skills.length, color: '#FFB877' },
-                { label: t('adm.statLogs'), value: auditLogs.length, color: '#FFB877' },
-              ].map((s) => (
-                <div key={s.label} className="dash-kpi-card" style={{ flex: '1 1 140px', minWidth: '130px' }}>
-                  <span className="stat-label">{s.label}</span>
-                  <strong className="stat-value" style={{ color: s.color }}>{s.value}</strong>
-                </div>
-              ))}
+            {/* Stats row — 3 cards only */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+              <div className="dash-kpi-card accent">
+                <span className="stat-label">Pending Approvals</span>
+                <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' }}>{pendingOrgs}</strong>
+              </div>
+              <div className="dash-kpi-card">
+                <span className="stat-label">University Coordinators</span>
+                <strong className="stat-value">{coordinators.length}</strong>
+              </div>
+              <div className="dash-kpi-card">
+                <span className="stat-label">Approved Users</span>
+                <strong className="stat-value" style={{ color: '#86EFAC' }}>{approvedUsers}</strong>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '24px' }}>
-              <button type="button" className="action-btn"
-                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
-                onClick={() => setShowSkillModal(true)}>
-                {t('adm.addSkillBtn')}
-              </button>
-              <button type="button" className="action-btn"
-                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
-                onClick={() => setShowBroadcastModal(true)}>
-                {t('adm.broadcastBtn')}
-              </button>
+
+            {/* Overview panels */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+              {/* Pending companies */}
+              <div className="dash-card" style={{ padding: '20px' }}>
+                <h3 style={{ color: '#FFB877', marginBottom: '14px', fontSize: '15px' }}>
+                  🏢 Companies Pending Approval ({pendingOrgs})
+                </h3>
+                {organizations.filter(o => o.approval_status === 'pending').length === 0 ? (
+                  <p style={{ color: '#ffffff', fontSize: '13px' }}>All companies have been reviewed.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {organizations.filter(o => o.approval_status === 'pending').slice(0, 5).map(org => (
+                      <div key={org.organization_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1E1917', borderRadius: '6px', padding: '8px 12px' }}>
+                        <div>
+                          <strong style={{ color: '#ffffff', fontSize: '13px' }}>{org.organization_name}</strong>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{org.email}</div>
+                        </div>
+                        <button onClick={() => { setOrgFilter('pending'); setActiveTab('organizations') }} className="btn-sm btn-accept" style={{ fontSize: '11px' }}>Review</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Pending coordinators */}
+              <div className="dash-card" style={{ padding: '20px' }}>
+                <h3 style={{ color: '#FFB877', marginBottom: '14px', fontSize: '15px' }}>
+                  🏛️ Coordinators Pending ({coordinators.filter(c => c.approval_status === 'pending' || !c.approval_status).length})
+                </h3>
+                {coordinators.filter(c => c.approval_status === 'pending' || !c.approval_status).length === 0 ? (
+                  <p style={{ color: '#ffffff', fontSize: '13px' }}>All coordinators have been reviewed.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {coordinators.filter(c => c.approval_status === 'pending' || !c.approval_status).slice(0, 5).map(c => (
+                      <div key={c.coordinator_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1E1917', borderRadius: '6px', padding: '8px 12px' }}>
+                        <div>
+                          <strong style={{ color: '#ffffff', fontSize: '13px' }}>{c.first_name} {c.last_name}</strong>
+                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{c.university_name}</div>
+                        </div>
+                        <button onClick={() => setActiveTab('coordinators')} className="btn-sm btn-accept" style={{ fontSize: '11px' }}>Review</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Platform summary */}
+              <div className="dash-card" style={{ padding: '20px' }}>
+                <h3 style={{ color: '#FFB877', marginBottom: '14px', fontSize: '15px' }}>📊 Platform Summary</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: '#ffffff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Total Companies</span><strong style={{ color: '#FFB877' }}>{organizations.length}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Approved Companies</span><strong style={{ color: '#86EFAC' }}>{approvedOrgs}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Total Users</span><strong style={{ color: '#FFB877' }}>{users.length}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>AI Skills Registered</span><strong style={{ color: '#FFB877' }}>{skills.length}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Audit Log Entries</span><strong style={{ color: '#FFB877' }}>{auditLogs.length}</strong>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         )}
