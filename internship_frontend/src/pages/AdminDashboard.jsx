@@ -131,7 +131,6 @@ export default function AdminDashboard() {
     if (!orgForm.admin_first_name.trim() || !/^[a-zA-Z\s'-]{2,}$/.test(orgForm.admin_first_name.trim())) { setOrgFormError('Admin first name must contain letters only (min 2 chars).'); return }
     if (!orgForm.admin_last_name.trim() || !/^[a-zA-Z\s'-]{2,}$/.test(orgForm.admin_last_name.trim())) { setOrgFormError('Admin last name must contain letters only (min 2 chars).'); return }
     if (!orgForm.admin_email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgForm.admin_email)) { setOrgFormError('Valid admin login email is required.'); return }
-    if (!orgForm.admin_password || orgForm.admin_password.length < 8) { setOrgFormError('Admin password must be at least 8 characters.'); return }
 
     setSubmitting(true)
     try {
@@ -591,7 +590,6 @@ export default function AdminDashboard() {
                       <th>{t('adm.colPhone')}</th>
                       <th>{t('adm.colUserRole')}</th>
                       <th>{t('adm.colCreated')}</th>
-                      <th>{t('adm.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -607,15 +605,6 @@ export default function AdminDashboard() {
                           </span>
                         </td>
                         <td><small>{new Date(u.created_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined)}</small></td>
-                        <td>
-                          <button
-                            className="btn-sm"
-                            style={{ background: '#2E231D', border: '1px solid #3A302B', color: '#FFB877' }}
-                            onClick={() => setSelectedUserForPassword({ user_id: u.user_id, email: u.email })}
-                          >
-                            {t('adm.resetPassword')}
-                          </button>
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -711,8 +700,8 @@ export default function AdminDashboard() {
                   <thead>
                     <tr>
                       <th>{t('adm.colTime')}</th>
+                      <th>User Email</th>
                       <th>{t('adm.colAction')}</th>
-                      <th>{t('adm.colEntity')}</th>
                       <th>{t('adm.colDetails')}</th>
                       <th>{t('adm.colIp')}</th>
                     </tr>
@@ -721,10 +710,10 @@ export default function AdminDashboard() {
                     {auditLogs.map((log) => (
                       <tr key={log.audit_id}>
                         <td><small>{new Date(log.created_at).toLocaleString(lang === 'am' ? 'am-ET' : undefined)}</small></td>
+                        <td style={{ fontSize: '12px' }}>{log.user_email || log.user_name || t('adm.systemEntity')}</td>
                         <td>
                           <span className="log-action-tag">{log.action}</span>
                         </td>
-                        <td>{log.entity_type ? `${log.entity_type} #${log.entity_id || ''}` : t('adm.systemEntity')}</td>
                         <td style={{ maxWidth: '320px', fontSize: '12px' }}>{log.details}</td>
                         <td><code>{log.ip_address || '127.0.0.1'}</code></td>
                       </tr>
@@ -799,7 +788,8 @@ export default function AdminDashboard() {
                   <label>{t('adm.adminEmail')} *</label>
                   <input type="email" required value={orgForm.admin_email} onChange={(e) => setOrgForm({ ...orgForm, admin_email: e.target.value })} placeholder="admin@company.com" />
                 </div>
-                <PasswordInput label={`${t('adm.adminPass')} *`} required value={orgForm.admin_password} onChange={(e) => setOrgForm({ ...orgForm, admin_password: e.target.value })} placeholder={t('adm.tempPassPh')} />
+              <div style={{ marginTop: '12px', padding: '10px 12px', background: '#1E1917', borderRadius: '8px', border: '1px solid #3A302B', fontSize: '13px', color: '#86EFAC' }}>
+                ✉ A temporary password will be automatically generated and sent to the admin email.
               </div>
 
               <div className="modal-buttons" style={{ marginTop: '24px' }}>

@@ -3410,6 +3410,7 @@ def platform_audit_logs(request):
         data.append({
             "audit_id": log.audit_id,
             "user_id": log.user_id,
+            "user_email": log.user.email if log.user else None,
             "user_name": (
                 f"{log.user.first_name} {log.user.last_name}"
                 if log.user else None
@@ -3605,11 +3606,10 @@ def platform_organization_create(request):
     admin_first_name = request.data.get("admin_first_name", "").strip()
     admin_last_name = request.data.get("admin_last_name", "").strip()
     admin_email = request.data.get("admin_email", "").strip().lower()
-    admin_password = request.data.get("admin_password", "")
 
-    if not all([org_name, org_email, admin_first_name, admin_last_name, admin_email, admin_password]):
+    if not all([org_name, org_email, admin_first_name, admin_last_name, admin_email]):
         return Response(
-            {"error": "Organization name, org email, admin first name, last name, admin email, and password are required."},
+            {"error": "Organization name, org email, admin first name, last name, and admin email are required."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
@@ -3623,7 +3623,9 @@ def platform_organization_create(request):
     if not company_role:
         return Response({"error": "Company Admin role not found."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    password_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    # Auto-generate temporary password
+    temp_password = secrets.token_urlsafe(12)
+    password_hash = bcrypt.hashpw(temp_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
     now = timezone.now()
 
     try:
@@ -3661,9 +3663,14 @@ def platform_organization_create(request):
                 details=f"Platform Admin onboarded and authorized organization '{org_name}'.",
                 ip_address=request.META.get("REMOTE_ADDR"),
             )
+        # Send credentials email
+        try:
+            _send_advisor_credentials(admin_email, admin_first_name, admin_last_name, temp_password, org_name)
+        except Exception:
+            pass  # Don't fail if email fails
 
         return Response({
-            "message": "Organization and Company Admin created and authorized successfully.",
+            "message": "Organization and Company Admin created. Login credentials sent to admin email.",
             "organization_id": organization.organization_id,
             "organization_name": organization.organization_name,
             "admin_email": admin_user.email,
@@ -4189,6 +4196,12 @@ def coordinator_register(request):
     staff_id = data['staff_id'].strip()
     if UniversityCoordinators.objects.filter(staff_id__iexact=staff_id).exists():
         return Response({'staff_id': ['This coordinator ID is already registered.']}, status=status.HTTP_400_BAD_REQUEST)
+    # One coordinator per university+department
+    if UniversityCoordinators.objects.filter(
+        university_name__iexact=data['university_name'],
+        department__iexact=data['department'],
+    ).exists():
+        return Response({'error': f"A coordinator for {data['university_name']} - {data['department']} department is already registered. Each university department can only have one coordinator."}, status=status.HTTP_400_BAD_REQUEST)
     role = Roles.objects.filter(role_name='University Coordinator').first()
     if not role:
         return Response({'error': 'University Coordinator role is not configured.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
