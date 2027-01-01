@@ -673,7 +673,7 @@ export default function CompanyDashboard() {
                       <input
                         type="tel"
                         value={profileForm.phone}
-                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value.replace(/\D/g, '') })}
+                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
                         placeholder="e.g. 0911234567"
                         required
                         maxLength={15}
