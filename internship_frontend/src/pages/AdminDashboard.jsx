@@ -128,14 +128,16 @@ export default function AdminDashboard() {
     if (!orgForm.state) { setOrgFormError('Please select a state / region.'); return }
     if (!orgForm.city) { setOrgFormError('Please select a city.'); return }
     if (orgForm.website.trim() && !/^https?:\/\/.+/.test(orgForm.website.trim())) { setOrgFormError('Website must start with http:// or https://.'); return }
-    if (!orgForm.admin_first_name.trim() || !/^[a-zA-Z\s'-]{2,}$/.test(orgForm.admin_first_name.trim())) { setOrgFormError('Admin first name must contain letters only (min 2 chars).'); return }
-    if (!orgForm.admin_last_name.trim() || !/^[a-zA-Z\s'-]{2,}$/.test(orgForm.admin_last_name.trim())) { setOrgFormError('Admin last name must contain letters only (min 2 chars).'); return }
-    if (!orgForm.admin_email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgForm.admin_email)) { setOrgFormError('Valid admin login email is required.'); return }
 
     setSubmitting(true)
     try {
       await api.post('/platform/organizations/create/', {
-        ...orgForm,
+        organization_name: orgForm.organization_name.trim(),
+        org_email: orgForm.org_email.trim(),
+        phone: orgForm.phone.trim(),
+        website: orgForm.website.trim() || '',
+        state: orgForm.state,
+        city: orgForm.city,
         address: `${orgForm.city}, ${orgForm.state}`,
       })
       showNotice('success', t('adm.orgCreatedNotice', { name: orgForm.organization_name }))
@@ -347,15 +349,31 @@ export default function AdminDashboard() {
         {/* Tab 0: Dashboard */}
         {activeTab === 'dashboard' && (
           <section className="dash-section">
-            {/* Stats row — 3 cards only */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+            {/* Stats row — all tabs */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px', marginBottom: '16px' }}>
               <div className="dash-kpi-card accent">
                 <span className="stat-label">Pending Approvals</span>
                 <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' }}>{pendingOrgs}</strong>
               </div>
               <div className="dash-kpi-card">
+                <span className="stat-label">Companies</span>
+                <strong className="stat-value">{organizations.length}</strong>
+              </div>
+              <div className="dash-kpi-card">
                 <span className="stat-label">University Coordinators</span>
                 <strong className="stat-value">{coordinators.length}</strong>
+              </div>
+              <div className="dash-kpi-card">
+                <span className="stat-label">Platform Users</span>
+                <strong className="stat-value">{users.length}</strong>
+              </div>
+              <div className="dash-kpi-card">
+                <span className="stat-label">AI Skills</span>
+                <strong className="stat-value">{skills.length}</strong>
+              </div>
+              <div className="dash-kpi-card">
+                <span className="stat-label">Audit Logs</span>
+                <strong className="stat-value">{auditLogs.length}</strong>
               </div>
               <div className="dash-kpi-card">
                 <span className="stat-label">Approved Users</span>
@@ -769,24 +787,6 @@ export default function AdminDashboard() {
                     <option value="">Select city</option>
                     {(ADM_CITIES_BY_STATE[orgForm.state] || []).map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
-                </div>
-              </div>
-
-              <h4 style={{ color: '#FFB877', margin: '20px 0 8px', fontSize: '14px' }}>{t('adm.adminAccount')}</h4>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="form-field">
-                  <label>{t('adm.adminFirst')} *</label>
-                  <input type="text" required value={orgForm.admin_first_name} onChange={(e) => setOrgForm({ ...orgForm, admin_first_name: e.target.value })} placeholder="First name" />
-                </div>
-                <div className="form-field">
-                  <label>{t('adm.adminLast')} *</label>
-                  <input type="text" required value={orgForm.admin_last_name} onChange={(e) => setOrgForm({ ...orgForm, admin_last_name: e.target.value })} placeholder="Last name" />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '10px' }}>
-                <div className="form-field">
-                  <label>{t('adm.adminEmail')} *</label>
-                  <input type="email" required value={orgForm.admin_email} onChange={(e) => setOrgForm({ ...orgForm, admin_email: e.target.value })} placeholder="admin@company.com" />
                 </div>
               </div>
 

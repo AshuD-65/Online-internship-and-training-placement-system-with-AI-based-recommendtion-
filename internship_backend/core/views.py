@@ -3557,12 +3557,42 @@ def platform_organization_delete(request, organization_id):
         return Response({"error": "Organization not found."}, status=status.HTTP_404_NOT_FOUND)
     org_name = org.organization_name
     with transaction.atomic():
-        # Delete all users associated with this organization
+        # Get all internship IDs for this org
+        internship_ids = list(Internships.objects.filter(organization=org).values_list('internship_id', flat=True))
+
+        if internship_ids:
+            # Delete in reverse dependency order
+            # Placements → Offers → Applications → Internships
+            from .models import Recommendations, InternshipSkills
+            placement_ids = list(Placements.objects.filter(offer__application__internship_id__in=internship_ids).values_list('placement_id', flat=True))
+            if placement_ids:
+                Certificates.objects.filter(placement_id__in=placement_ids).delete()
+                AdvisorAssignments.objects.filter(placement_id__in=placement_ids).delete()
+                AttendanceRecords.objects.filter(placement_id__in=placement_ids).delete()
+                ProgressRecords.objects.filter(placement_id__in=placement_ids).delete()
+                Evaluations.objects.filter(placement_id__in=placement_ids).delete()
+                InternshipReports.objects.filter(placement_id__in=placement_ids).delete()
+                Placements.objects.filter(placement_id__in=placement_ids).delete()
+
+            app_ids = list(Applications.objects.filter(internship_id__in=internship_ids).values_list('application_id', flat=True))
+            if app_ids:
+                Offers.objects.filter(application_id__in=app_ids).delete()
+                Applications.objects.filter(application_id__in=app_ids).delete()
+
+            Recommendations.objects.filter(internship_id__in=internship_ids).delete()
+            InternshipSkills.objects.filter(internship_id__in=internship_ids).delete()
+            Internships.objects.filter(internship_id__in=internship_ids).delete()
+
+        # Delete org admins and their user accounts
         admin_user_ids = list(OrganizationAdmins.objects.filter(organization=org).values_list('user_id', flat=True))
+        # Delete company advisors linked to this org
+        advisor_user_ids = list(CompanyAdvisors.objects.filter(organization=org).values_list('user_id', flat=True))
+        CompanyAdvisors.objects.filter(organization=org).delete()
         OrganizationAdmins.objects.filter(organization=org).delete()
+        if advisor_user_ids:
+            Users.objects.filter(user_id__in=advisor_user_ids).delete()
         if admin_user_ids:
             Users.objects.filter(user_id__in=admin_user_ids).delete()
-        Internships.objects.filter(organization=org).delete()
         org.delete()
     create_audit_log(user=request.user, action="organization_deleted", entity_type="organization",
                      entity_id=organization_id, details=f"Organization '{org_name}' deleted by admin.",
