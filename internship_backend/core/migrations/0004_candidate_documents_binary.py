@@ -3,7 +3,7 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
     dependencies = [
-        ('core', '0003_non_academic_chat_and_applications'),
+        ('core', '0002_coordinator_staff_id'),
     ]
 
     operations = [
