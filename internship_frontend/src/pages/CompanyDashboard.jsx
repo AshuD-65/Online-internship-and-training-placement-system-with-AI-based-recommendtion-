@@ -93,6 +93,7 @@ export default function CompanyDashboard() {
     state: '', city: '', tin_number: '', description: '',
   })
   const [profileMsg, setProfileMsg] = useState('')
+  const [logoMsg, setLogoMsg] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
 
   useEffect(() => {
@@ -266,15 +267,15 @@ export default function CompanyDashboard() {
   const handleCompanyLogoUpload = async (file) => {
     if (!file) return
     setLogoUploading(true)
-    setFeedbackMsg('')
+    setLogoMsg('')
     try {
       const formData = new FormData()
       formData.append('file', file)
       const res = await api.post('/profile/picture/', formData)
       setCompanyProfile((prev) => ({ ...(prev || {}), logo: res.data?.profile_picture }))
-      setFeedbackMsg('Company logo updated successfully.')
+      setLogoMsg('Logo updated successfully.')
     } catch (err) {
-      setFeedbackMsg(err.response?.data?.error || 'Failed to upload company logo.')
+      setLogoMsg(err.response?.data?.error || 'Failed to upload company logo.')
     } finally {
       setLogoUploading(false)
     }
@@ -601,7 +602,6 @@ export default function CompanyDashboard() {
                   <h3>{companyProfile?.organization_name || 'Company'}</h3>
                   <p>{companyProfile?.email}</p>
                 </div>
-                {profileMsg && <div className="feedback-banner" style={{ width: '100%', marginBottom: 0 }}>{profileMsg}</div>}
                 <div className="profile-photo-actions">
                   <label className="doc-upload-btn">
                     {logoUploading ? 'Uploading...' : companyProfile?.logo ? 'Change Logo' : 'Add Logo'}
@@ -617,6 +617,7 @@ export default function CompanyDashboard() {
                     />
                   </label>
                 </div>
+                {logoMsg && <div className="feedback-banner" style={{ width: '100%', marginTop: '8px', marginBottom: 0, fontSize: '12px' }}>{logoMsg}</div>}
                 <div className="profile-meta-pills">
                   <div className="profile-meta-pill">
                     <small>State</small>
@@ -746,6 +747,7 @@ export default function CompanyDashboard() {
                       {profileSaving ? 'Saving...' : 'Save Changes'}
                     </button>
                   </div>
+                  {profileMsg && <div className="feedback-banner" style={{ marginTop: '12px' }}>{profileMsg}</div>}
                 </form>
               </div>
             </div>
