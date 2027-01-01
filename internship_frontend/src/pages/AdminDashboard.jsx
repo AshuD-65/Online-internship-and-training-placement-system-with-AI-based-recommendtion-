@@ -788,6 +788,8 @@ export default function AdminDashboard() {
                   <label>{t('adm.adminEmail')} *</label>
                   <input type="email" required value={orgForm.admin_email} onChange={(e) => setOrgForm({ ...orgForm, admin_email: e.target.value })} placeholder="admin@company.com" />
                 </div>
+              </div>
+
               <div style={{ marginTop: '12px', padding: '10px 12px', background: '#1E1917', borderRadius: '8px', border: '1px solid #3A302B', fontSize: '13px', color: '#86EFAC' }}>
                 ✉ A temporary password will be automatically generated and sent to the admin email.
               </div>
