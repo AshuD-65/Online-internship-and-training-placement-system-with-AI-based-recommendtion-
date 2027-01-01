@@ -3,7 +3,7 @@ import DashboardShell, { formatNavLabel } from '../components/DashboardShell'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
-import { downloadAuthenticatedFile } from '../utils/downloadFile'
+import { downloadAuthenticatedFile, viewAuthenticatedFile } from '../utils/downloadFile'
 import RecommendationChatMessages from '../components/RecommendationChatMessages'
 
 export default function CoordinatorDashboard() {
@@ -22,6 +22,11 @@ export default function CoordinatorDashboard() {
   const [statusFilter, setStatusFilter] = useState('pending')
   const [studentSearch, setStudentSearch] = useState('')
   const [viewCoverLetterApp, setViewCoverLetterApp] = useState(null)
+
+  // Detail pop-up modals for the review queue
+  const [popupStudent, setPopupStudent] = useState(null)   // candidate info popup
+  const [popupCompany, setPopupCompany] = useState(null)   // company info popup
+  const [popupOpportunity, setPopupOpportunity] = useState(null) // opportunity info popup
 
   const [selectedVerification, setSelectedVerification] = useState(null)
   const [reviewStatus, setReviewStatus] = useState('approved')
@@ -410,7 +415,6 @@ export default function CoordinatorDashboard() {
                       <th>{t('coord.colStudent')}</th>
                       <th>{t('coord.colTargetCompany')}</th>
                       <th>{t('coord.colOpportunity')}</th>
-                      <th>{t('coord.colSubmission')}</th>
                       <th>{t('coord.colStatus')}</th>
                       <th>{t('coord.colActions')}</th>
                     </tr>
@@ -418,39 +422,39 @@ export default function CoordinatorDashboard() {
                   <tbody>
                     {filteredApplications.map((app) => (
                       <tr key={app.application_id}>
+                        {/* Student candidate — clickable */}
                         <td>
-                          <strong>{app.student_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{app.student_email}</div>
+                          <button
+                            type="button"
+                            onClick={() => setPopupStudent(app)}
+                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            <strong style={{ color: '#FFB877', textDecoration: 'underline' }}>{app.student_name}</strong>
+                          </button>
                           <div style={{ fontSize: '11px', color: '#ffffff' }}>
                             {app.department ? translateDepartment(app.department) : t('common.na')} · CGPA: {app.cgpa || t('common.na')}
                           </div>
                         </td>
+                        {/* Target company — clickable */}
                         <td>
-                          <strong style={{ color: '#FFB877' }}>{app.company_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{app.company_email}</div>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{app.company_phone || t('coord.noPhone')} · {app.company_address || t('coord.addressOnFile')}</div>
+                          <button
+                            type="button"
+                            onClick={() => setPopupCompany(app)}
+                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            <strong style={{ color: '#FFB877', textDecoration: 'underline' }}>{app.company_name}</strong>
+                          </button>
                         </td>
+                        {/* Applied opportunity — clickable */}
                         <td>
-                          <div><strong>{app.internship_title}</strong></div>
-                          <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: '#2E231D', color: '#ffffff' }}>
-                            {translateStatus(app.internship_type || 'on-site')}
-                          </span>
-                          {app.location && <small style={{ color: '#ffffff', marginLeft: '6px' }}>📍 {app.location}</small>}
-                        </td>
-                        <td>
-                          <div style={{ fontSize: '12px' }}>
-                            {app.applied_at ? new Date(app.applied_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined) : '—'}
-                          </div>
-                          {app.cover_letter ? (
-                            <button
-                              onClick={() => setViewCoverLetterApp(app)}
-                              style={{ background: 'transparent', border: 'none', color: '#FFB877', padding: 0, fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
-                            >
-                              {t('coord.readCoverLetter')}
-                            </button>
-                          ) : (
-                            <small style={{ color: '#ffffff' }}>{t('coord.noCoverLetter')}</small>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPopupOpportunity(app)}
+                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            <strong style={{ color: '#FFB877', textDecoration: 'underline' }}>{app.internship_title}</strong>
+                          </button>
+                          {app.location && <div style={{ fontSize: '11px', color: '#ffffff' }}>📍 {app.location}</div>}
                         </td>
                         <td>
                           <span className={`status-badge ${app.status === 'coordinator_approved' ? 'status-approved' : app.status === 'coordinator_rejected' ? 'status-rejected' : 'status-pending'}`}>
@@ -1239,6 +1243,92 @@ export default function CoordinatorDashboard() {
               >
                 {t('common.close')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Student candidate detail popup */}
+      {popupStudent && (
+        <div className="modal-backdrop">
+          <div className="modal-card" style={{ maxWidth: '520px' }}>
+            <h3>👤 {popupStudent.student_name}</h3>
+            <p className="modal-sub">Candidate Information</p>
+            <div style={{ display: 'grid', gap: '8px', fontSize: '13px', color: '#fff', background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+              <div><span style={{ color: '#8A7A6E' }}>Email: </span>{popupStudent.student_email}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Phone: </span>{popupStudent.student_phone || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>University: </span>{popupStudent.university ? translateUniversity(popupStudent.university) : 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Department: </span>{popupStudent.department ? translateDepartment(popupStudent.department) : 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>CGPA: </span>{popupStudent.cgpa || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Graduation Year: </span>{popupStudent.graduation_year || 'N/A'}</div>
+              <div style={{ borderTop: '1px solid #3A302B', paddingTop: '10px', marginTop: '4px' }}>
+                <span style={{ color: '#8A7A6E', display: 'block', marginBottom: '8px' }}>Documents</span>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {popupStudent.has_cv ? (
+                    <>
+                      <button type="button" onClick={() => viewAuthenticatedFile(`/applications/${popupStudent.application_id}/cv/`, popupStudent.cv_file_name || 'cv.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 10px' }}>👁 Open CV</button>
+                      <button type="button" onClick={() => downloadAuthenticatedFile(`/applications/${popupStudent.application_id}/cv/`, popupStudent.cv_file_name || 'cv.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 10px' }}>↓ Download CV</button>
+                    </>
+                  ) : (
+                    <span style={{ fontSize: '12px', color: '#FF8A80' }}>No CV uploaded</span>
+                  )}
+                  {popupStudent.has_recommendation_letter ? (
+                    <>
+                      <button type="button" onClick={() => viewAuthenticatedFile(`/recommendation-chat/attachments/${popupStudent.recommendation_message_id}/download/`, popupStudent.recommendation_file_name || 'recommendation.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 10px' }}>👁 Open Rec. Letter</button>
+                      <button type="button" onClick={() => downloadAuthenticatedFile(`/recommendation-chat/attachments/${popupStudent.recommendation_message_id}/download/`, popupStudent.recommendation_file_name || 'recommendation.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 10px' }}>↓ Download Rec. Letter</button>
+                    </>
+                  ) : (
+                    <span style={{ fontSize: '12px', color: '#FF8A80' }}>No recommendation letter</span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="modal-buttons">
+              <button type="button" onClick={() => setPopupStudent(null)} className="btn-confirm">{t('common.close')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Company detail popup */}
+      {popupCompany && (
+        <div className="modal-backdrop">
+          <div className="modal-card" style={{ maxWidth: '480px' }}>
+            <h3>🏢 {popupCompany.company_name}</h3>
+            <p className="modal-sub">Target Employing Company</p>
+            <div style={{ display: 'grid', gap: '8px', fontSize: '13px', color: '#fff', background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+              <div><span style={{ color: '#8A7A6E' }}>Email: </span>{popupCompany.company_email || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Phone: </span>{popupCompany.company_phone || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Address: </span>{[popupCompany.company_city, popupCompany.company_state, popupCompany.company_address].filter(Boolean).join(', ') || 'N/A'}</div>
+              {popupCompany.company_website && <div><span style={{ color: '#8A7A6E' }}>Website: </span><a href={popupCompany.company_website} target="_blank" rel="noreferrer" style={{ color: '#FFB877' }}>{popupCompany.company_website}</a></div>}
+              {popupCompany.company_description && <div style={{ borderTop: '1px solid #3A302B', paddingTop: '10px', marginTop: '4px' }}><span style={{ color: '#8A7A6E', display: 'block', marginBottom: '4px' }}>About: </span>{popupCompany.company_description}</div>}
+            </div>
+            <div className="modal-buttons">
+              <button type="button" onClick={() => setPopupCompany(null)} className="btn-confirm">{t('common.close')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Applied opportunity detail popup */}
+      {popupOpportunity && (
+        <div className="modal-backdrop">
+          <div className="modal-card" style={{ maxWidth: '520px' }}>
+            <h3>📋 {popupOpportunity.internship_title}</h3>
+            <p className="modal-sub">Applied Opportunity — {popupOpportunity.company_name}</p>
+            <div style={{ display: 'grid', gap: '8px', fontSize: '13px', color: '#fff', background: '#141110', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+              <div><span style={{ color: '#8A7A6E' }}>Type: </span>{translateStatus(popupOpportunity.internship_type || 'on-site')}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Location: </span>{popupOpportunity.location || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Positions Available: </span>{popupOpportunity.available_positions || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Min. CGPA: </span>{popupOpportunity.min_cgpa || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Application Deadline: </span>{popupOpportunity.application_deadline || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>Start Date: </span>{popupOpportunity.start_date || 'N/A'}</div>
+              <div><span style={{ color: '#8A7A6E' }}>End Date: </span>{popupOpportunity.end_date || 'N/A'}</div>
+              {popupOpportunity.requirements && <div style={{ borderTop: '1px solid #3A302B', paddingTop: '10px', marginTop: '4px' }}><span style={{ color: '#8A7A6E', display: 'block', marginBottom: '4px' }}>Requirements: </span>{popupOpportunity.requirements}</div>}
+              {popupOpportunity.internship_description && <div style={{ borderTop: '1px solid #3A302B', paddingTop: '10px', marginTop: '4px' }}><span style={{ color: '#8A7A6E', display: 'block', marginBottom: '4px' }}>Description: </span>{popupOpportunity.internship_description}</div>}
+            </div>
+            <div className="modal-buttons">
+              <button type="button" onClick={() => setPopupOpportunity(null)} className="btn-confirm">{t('common.close')}</button>
             </div>
           </div>
         </div>
