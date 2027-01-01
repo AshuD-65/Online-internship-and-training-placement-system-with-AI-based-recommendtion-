@@ -364,74 +364,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Overview panels */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-              {/* Pending companies */}
-              <div className="dash-card" style={{ padding: '20px' }}>
-                <h3 style={{ color: '#FFB877', marginBottom: '14px', fontSize: '15px' }}>
-                  🏢 Companies Pending Approval ({pendingOrgs})
-                </h3>
-                {organizations.filter(o => o.approval_status === 'pending').length === 0 ? (
-                  <p style={{ color: '#ffffff', fontSize: '13px' }}>All companies have been reviewed.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {organizations.filter(o => o.approval_status === 'pending').slice(0, 5).map(org => (
-                      <div key={org.organization_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1E1917', borderRadius: '6px', padding: '8px 12px' }}>
-                        <div>
-                          <strong style={{ color: '#ffffff', fontSize: '13px' }}>{org.organization_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{org.email}</div>
-                        </div>
-                        <button onClick={() => { setOrgFilter('pending'); setActiveTab('organizations') }} className="btn-sm btn-accept" style={{ fontSize: '11px' }}>Review</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Pending coordinators */}
-              <div className="dash-card" style={{ padding: '20px' }}>
-                <h3 style={{ color: '#FFB877', marginBottom: '14px', fontSize: '15px' }}>
-                  🏛️ Coordinators Pending ({coordinators.filter(c => c.approval_status === 'pending' || !c.approval_status).length})
-                </h3>
-                {coordinators.filter(c => c.approval_status === 'pending' || !c.approval_status).length === 0 ? (
-                  <p style={{ color: '#ffffff', fontSize: '13px' }}>All coordinators have been reviewed.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {coordinators.filter(c => c.approval_status === 'pending' || !c.approval_status).slice(0, 5).map(c => (
-                      <div key={c.coordinator_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1E1917', borderRadius: '6px', padding: '8px 12px' }}>
-                        <div>
-                          <strong style={{ color: '#ffffff', fontSize: '13px' }}>{c.first_name} {c.last_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{c.university_name}</div>
-                        </div>
-                        <button onClick={() => setActiveTab('coordinators')} className="btn-sm btn-accept" style={{ fontSize: '11px' }}>Review</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Platform summary */}
-              <div className="dash-card" style={{ padding: '20px' }}>
-                <h3 style={{ color: '#FFB877', marginBottom: '14px', fontSize: '15px' }}>📊 Platform Summary</h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: '#ffffff' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Total Companies</span><strong style={{ color: '#FFB877' }}>{organizations.length}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Approved Companies</span><strong style={{ color: '#86EFAC' }}>{approvedOrgs}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Total Users</span><strong style={{ color: '#FFB877' }}>{users.length}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>AI Skills Registered</span><strong style={{ color: '#FFB877' }}>{skills.length}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Audit Log Entries</span><strong style={{ color: '#FFB877' }}>{auditLogs.length}</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Overview panels removed */}
           </section>
         )}
 
