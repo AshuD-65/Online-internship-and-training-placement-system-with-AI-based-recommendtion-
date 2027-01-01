@@ -197,11 +197,19 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # CORS (Cross-Origin Resource Sharing) Settings
-cors_origins_raw = os.getenv(
-    'CORS_ALLOWED_ORIGINS',
-    'http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,https://online-internship-and-training-plac.vercel.app,https://online-intrenship-placement-system.onrender.com,https://online-intrenship-placement-frontend.onrender.com'
-)
-CORS_ALLOWED_ORIGINS = [o.strip() for o in cors_origins_raw.split(',') if o.strip()]
+_cors_required = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'https://online-internship-and-training-plac.vercel.app',
+    'https://online-intrenship-placement-system.onrender.com',
+    'https://online-intrenship-placement-frontend.onrender.com',
+]
+cors_origins_raw = os.getenv('CORS_ALLOWED_ORIGINS', '')
+_cors_from_env = [o.strip() for o in cors_origins_raw.split(',') if o.strip()]
+# Always include required origins regardless of env var
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(_cors_required + _cors_from_env))
 CORS_ALLOW_CREDENTIALS = True
 
 csrf_trusted_raw = os.getenv('CSRF_TRUSTED_ORIGINS', '')
