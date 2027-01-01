@@ -287,14 +287,69 @@ export default function CompanyDashboard() {
   const handleProfileSave = async (e) => {
     e.preventDefault()
     setProfileMsg('')
-    // Validate
-    if (!profileForm.organization_name.trim()) { setProfileMsg('Company name is required.'); return }
-    if (!profileForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileForm.email)) { setProfileMsg('Valid email is required.'); return }
-    if (!profileForm.phone.trim() || !/^\d{9,15}$/.test(profileForm.phone.trim())) { setProfileMsg('Phone must be 9–15 digits.'); return }
-    if (!profileForm.state) { setProfileMsg('Please select a state.'); return }
-    if (!profileForm.city) { setProfileMsg('Please select a city.'); return }
-    if (profileForm.tin_number && !/^\d{10}$/.test(profileForm.tin_number.trim())) { setProfileMsg('TIN number must be exactly 10 digits.'); return }
-    if (profileForm.website && !/^https?:\/\/.+/.test(profileForm.website.trim())) { setProfileMsg('Website must start with http:// or https://.'); return }
+
+    // Company name
+    if (!profileForm.organization_name.trim()) {
+      setProfileMsg('Company name is required.')
+      return
+    }
+    if (profileForm.organization_name.trim().length < 2) {
+      setProfileMsg('Company name must be at least 2 characters.')
+      return
+    }
+
+    // Email
+    if (!profileForm.email.trim()) {
+      setProfileMsg('Email address is required.')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileForm.email.trim())) {
+      setProfileMsg('Email address is not valid (e.g. name@company.com).')
+      return
+    }
+
+    // Phone
+    if (!profileForm.phone.trim()) {
+      setProfileMsg('Phone number is required.')
+      return
+    }
+    if (/[a-zA-Z]/.test(profileForm.phone.trim())) {
+      setProfileMsg('Phone number must contain digits only — no letters allowed.')
+      return
+    }
+    if (!/^\+?\d{9,15}$/.test(profileForm.phone.trim().replace(/\s/g, ''))) {
+      setProfileMsg('Phone number must be 9–15 digits (optionally starting with +).')
+      return
+    }
+
+    // Location
+    if (!profileForm.state) {
+      setProfileMsg('Please select a state / region.')
+      return
+    }
+    if (!profileForm.city) {
+      setProfileMsg('Please select a city.')
+      return
+    }
+
+    // TIN
+    if (profileForm.tin_number.trim()) {
+      if (!/^\d+$/.test(profileForm.tin_number.trim())) {
+        setProfileMsg('TIN number must contain digits only.')
+        return
+      }
+      if (profileForm.tin_number.trim().length !== 10) {
+        setProfileMsg(`TIN number must be exactly 10 digits (you entered ${profileForm.tin_number.trim().length}).`)
+        return
+      }
+    }
+
+    // Website
+    if (profileForm.website.trim() && !/^https?:\/\/.+/.test(profileForm.website.trim())) {
+      setProfileMsg('Website must start with http:// or https://')
+      return
+    }
+
     setProfileSaving(true)
     try {
       const res = await api.patch('/company/profile/', {
@@ -310,7 +365,15 @@ export default function CompanyDashboard() {
       setCompanyProfile(res.data)
       setProfileMsg('Profile updated successfully.')
     } catch (err) {
-      setProfileMsg(err.response?.data?.error || 'Failed to update profile.')
+      const errData = err.response?.data
+      // Show specific field errors from backend (e.g. duplicate TIN)
+      if (errData && typeof errData === 'object') {
+        const firstKey = Object.keys(errData)[0]
+        const val = errData[firstKey]
+        setProfileMsg(`${firstKey}: ${Array.isArray(val) ? val[0] : val}`)
+      } else {
+        setProfileMsg(errData?.error || 'Failed to update profile. Please try again.')
+      }
     } finally {
       setProfileSaving(false)
     }

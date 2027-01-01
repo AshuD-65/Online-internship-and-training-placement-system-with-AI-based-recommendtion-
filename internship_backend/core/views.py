@@ -1267,6 +1267,12 @@ def company_profile(request):
     organization = company_admin.organization
 
     if request.method == "PATCH":
+        # TIN uniqueness check
+        new_tin = request.data.get('tin_number', '').strip()
+        if new_tin and new_tin != (organization.tin_number or '').strip():
+            if Organizations.objects.filter(tin_number=new_tin).exclude(organization_id=organization.organization_id).exists():
+                return Response({"tin_number": "This TIN number is already registered by another company."}, status=status.HTTP_400_BAD_REQUEST)
+
         allowed = ['organization_name', 'email', 'phone', 'website', 'state', 'city', 'description', 'tin_number', 'address']
         for field in allowed:
             if field in request.data:
