@@ -297,8 +297,8 @@ export default function CoordinatorDashboard() {
     {
       id: 'students',
       icon: '👥',
-      label: formatNavLabel(t('coord.tabStudents', { count: safeList.length })),
-      badge: safeList.length,
+      label: formatNavLabel(t('coord.tabStudents', { count: placements.filter(p => p.status === 'active' || p.status === 'ongoing').length })),
+      badge: placements.filter(p => p.status === 'active' || p.status === 'ongoing').length,
     },
   ]
 
@@ -359,7 +359,7 @@ export default function CoordinatorDashboard() {
         kpis={[
           { label: t('coord.statPending'), value: pendingCount, accent: true, valueColor: pendingCount > 0 ? '#F28C28' : '#FFB877' },
           { label: t('coord.statApproved'), value: verifiedCount },
-          { label: t('coord.statManaged'), value: safeList.length },
+          { label: t('coord.statManaged'), value: placements.filter(p => p.status === 'active' || p.status === 'ongoing').length },
         ]}
       >
 
@@ -521,27 +521,42 @@ export default function CoordinatorDashboard() {
                       <th>{t('coord.colOrganization')}</th>
                       <th>{t('coord.colPosition')}</th>
                       <th>{t('coord.colDuration')}</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {placements.map((p) => (
-                      <tr key={p.placement_id}>
-                        <td>#{p.placement_id}</td>
-                        <td>
-                          <strong>{p.student_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
-                        </td>
-                        <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
-                        <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
-                        <td>{p.internship_title}</td>
-                        <td>
-                          <small>
-                            {t('comp.startLabel', { val: p.start_date || translateStatus('active') })}<br />
-                            {t('comp.endLabel', { val: p.end_date || t('comp.ongoing') })}
-                          </small>
-                        </td>
-                      </tr>
-                    ))}
+                    {placements.map((p) => {
+                      // Determine display status
+                      const isOngoing = p.status === 'active' || p.status === 'ongoing' || (p.start_date && !p.end_date)
+                      const isCompleted = p.status === 'completed'
+                      const isPending = !p.start_date && !isCompleted
+                      const statusLabel = isCompleted ? 'Completed' : isOngoing ? 'Ongoing' : 'Not Started'
+                      const statusColor = isCompleted ? '#86EFAC' : isOngoing ? '#FFB877' : '#ffffff'
+                      const statusBg = isCompleted ? 'rgba(134,239,172,0.12)' : isOngoing ? 'rgba(255,184,119,0.12)' : '#2E231D'
+                      return (
+                        <tr key={p.placement_id}>
+                          <td>#{p.placement_id}</td>
+                          <td>
+                            <strong>{p.student_name}</strong>
+                            <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
+                          </td>
+                          <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
+                          <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
+                          <td>{p.internship_title}</td>
+                          <td>
+                            <small>
+                              {t('comp.startLabel', { val: p.start_date || '—' })}<br />
+                              {t('comp.endLabel', { val: p.end_date || t('comp.ongoing') })}
+                            </small>
+                          </td>
+                          <td>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: statusColor, background: statusBg, padding: '3px 10px', borderRadius: '6px', border: `1px solid ${statusColor}33` }}>
+                              {statusLabel}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -605,368 +620,122 @@ export default function CoordinatorDashboard() {
           </section>
         )}
 
-        {/* Tab 3: Managed Students */}
+        {/* Tab 3: Managed Candidates */}
         {activeTab === 'students' && (
           <section className="dash-section">
-            <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '20px' }}>
+            <div className="section-header-row" style={{ marginBottom: '20px' }}>
               <div>
                 <h2>{t('coord.managedTitle')}</h2>
                 <p className="section-desc">
                   {t('coord.managedDesc', { uni: translatedCoordUni || t('coord.yourInstitution') })}
                 </p>
               </div>
-
-              {!selectedStudent && (
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input
-                    type="text"
-                    value={studentSearch}
-                    onChange={(e) => setStudentSearch(e.target.value)}
-                    placeholder={t('coord.searchStudentsPh')}
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      background: '#1E1917',
-                      border: '1px solid #3A302B',
-                      color: '#ffffff',
-                      minWidth: '280px',
-                      fontSize: '13px',
-                    }}
-                  />
-                  <span style={{ fontSize: '13px', color: '#ffffff' }}>
-                    {t('coord.showingStudents', { shown: filteredStudents.length, total: safeList.length })}
-                  </span>
-                </div>
-              )}
+              <button onClick={loadCoordinatorData} className="refresh-btn">{t('common.refresh')}</button>
             </div>
 
-            {loading && <p className="loading-text">{t('coord.loadingDirectory')}</p>}
-
-            {!selectedStudent && !loading && (
-              <>
-                {filteredStudents.length === 0 ? (
+            {(() => {
+              const activePlacements = placements.filter(p => p.status === 'active' || p.status === 'ongoing')
+              if (activePlacements.length === 0) {
+                return (
                   <div className="empty-state-box">
-                    <p>{safeList.length === 0 ? t('coord.noStudentsReg') : t('coord.noStudentsMatch')}</p>
+                    <p>No candidates are currently doing an active internship.</p>
                   </div>
-                ) : (
-                  <div className="cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
-                    {filteredStudents.map((student) => {
-                      const hasAdvisor = student.applications?.some((a) => a.company_advisor)
-                      const hasPlacement = student.applications?.some((a) => a.placement_id)
-                      return (
-                        <div
-                          key={student.applicant_id}
-                          className="job-card"
-                          style={{
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            padding: '18px',
-                            background: '#1E1917',
-                            border: '1px solid #3A302B',
-                            borderRadius: '10px',
-                            transition: 'transform 0.15s ease, border-color 0.15s ease',
-                          }}
-                          onClick={() => setSelectedStudent(student)}
-                        >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#2E231D', border: '1px solid #FFB877', color: '#FFB877', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
-                                {student.first_name?.[0] || 'S'}{student.last_name?.[0] || ''}
-                              </div>
-                              <div>
-                                <h3 style={{ margin: 0, fontSize: '16px', color: '#ffffff' }}>
-                                  {student.first_name} {student.last_name}
-                                </h3>
-                                <small style={{ color: '#ffffff' }}>{student.email}</small>
-                              </div>
-                            </div>
-
-                            <p style={{ margin: '8px 0', fontSize: '13px', color: '#ffffff' }}>
-                              <strong>{student.department ? translateDepartment(student.department) : t('coord.generalStudies')}</strong> · CGPA: {student.cgpa || t('common.na')}
-                            </p>
-                            <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: '#ffffff' }}>
-                              {t('coord.phoneLabel')} {student.phone_number || t('coord.phoneNotProvided')}
-                            </p>
-                          </div>
-
-                          <div style={{ borderTop: '1px solid #2E231D', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '4px', background: hasAdvisor ? '#3A2411' : hasPlacement ? 'rgba(134, 239, 172, 0.16)' : '#3A302B', color: hasAdvisor ? '#FFB877' : hasPlacement ? '#86EFAC' : '#ffffff' }}>
-                              {hasAdvisor ? t('coord.advisorAssignedPill') : hasPlacement ? t('coord.placedPill') : t('coord.appsCountPill', { count: student.applications?.length || 0 })}
+                )
+              }
+              return (
+                <div className="table-wrapper">
+                  <table className="dash-table">
+                    <thead>
+                      <tr>
+                        <th>Candidate</th>
+                        <th>{t('coord.colDepartment')}</th>
+                        <th>{t('coord.colOrganization')}</th>
+                        <th>{t('coord.colPosition')}</th>
+                        <th>{t('coord.colDuration')}</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activePlacements.map((p) => (
+                        <tr key={p.placement_id}>
+                          <td>
+                            <strong>{p.student_name}</strong>
+                            <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
+                          </td>
+                          <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
+                          <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
+                          <td>{p.internship_title}</td>
+                          <td>
+                            <small>
+                              Start: {p.start_date || '—'}<br />
+                              End: {p.end_date || 'Ongoing'}
+                            </small>
+                          </td>
+                          <td>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#FFB877', background: 'rgba(255,184,119,0.12)', padding: '3px 10px', borderRadius: '6px', border: '1px solid #FFB87733' }}>
+                              Ongoing
                             </span>
-                            <span style={{ fontSize: '12px', color: '#FFB877', fontWeight: 500 }}>
-                              {t('coord.inspectDetails')}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-
-            {selectedStudent && (
-              <div style={{ marginTop: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <button
-                    onClick={() => setSelectedStudent(null)}
-                    style={{
-                      background: '#2E231D',
-                      border: '1px solid #3A302B',
-                      color: '#ffffff',
-                      padding: '8px 16px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontWeight: 500,
-                    }}
-                  >
-                    {t('coord.backToDirectory')}
-                  </button>
-                  <span style={{ color: '#ffffff', fontSize: '13px' }}>
-                    {t('coord.studentIdLabel', { id: selectedStudent.applicant_id })}
-                  </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
+              )
+            })()}
 
-                <div style={{ background: '#1E1917', border: '1px solid #3A302B', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-                    <div>
-                      <h2 style={{ margin: '0 0 6px 0', fontSize: '22px', color: '#ffffff' }}>
-                        {selectedStudent.first_name} {selectedStudent.last_name}
-                      </h2>
-                      <div style={{ color: '#FFB877', fontSize: '14px', marginBottom: '10px' }}>
-                        {translateUniversity(selectedStudent.university)} · {translateDepartment(selectedStudent.department)}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                      <div style={{ background: '#2E231D', padding: '8px 14px', borderRadius: '8px', border: '1px solid #3A302B' }}>
-                        <small style={{ color: '#ffffff', display: 'block' }}>{t('coord.cumGpa')}</small>
-                        <strong style={{ fontSize: '16px', color: '#ffffff' }}>{selectedStudent.cgpa || t('common.na')}</strong>
-                      </div>
-                      <div style={{ background: '#2E231D', padding: '8px 14px', borderRadius: '8px', border: '1px solid #3A302B' }}>
-                        <small style={{ color: '#ffffff', display: 'block' }}>{t('coord.gradYear')}</small>
-                        <strong style={{ fontSize: '16px', color: '#ffffff' }}>{selectedStudent.graduation_year || t('comp.ongoing')}</strong>
-                      </div>
-                      <div style={{ background: '#2E231D', padding: '8px 14px', borderRadius: '8px', border: '1px solid #3A302B' }}>
-                        <small style={{ color: '#ffffff', display: 'block' }}>{t('coord.appsLabel')}</small>
-                        <strong style={{ fontSize: '16px', color: '#FFB877' }}>{selectedStudent.applications?.length || 0}</strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '20px', marginTop: '12px', fontSize: '13px', color: '#ffffff', flexWrap: 'wrap' }}>
-                    <span>📧 <strong>{t('coord.emailLabel')}</strong> {selectedStudent.email}</span>
-                    <span>📞 <strong>{t('coord.phoneLabel')}</strong> {selectedStudent.phone_number || t('coord.phoneNotProvided')}</span>
-                  </div>
+            {/* Weekly reports for active candidates */}
+            <div style={{ marginTop: '28px' }}>
+              <div className="section-header-row">
+                <div>
+                  <h2>{t('coord.weeklyReportsTitle')}</h2>
+                  <p className="section-desc">{t('coord.weeklyReportsDesc')}</p>
                 </div>
-
-                <h3 style={{ fontSize: '18px', color: '#ffffff', marginBottom: '14px' }}>
-                  {t('coord.supervisedHeading')}
-                </h3>
-
-                {(!selectedStudent.applications || selectedStudent.applications.length === 0) ? (
-                  <div className="empty-state-box">
-                    <p>{t('coord.noStudentApps')}</p>
-                  </div>
-                ) : (
-                  selectedStudent.applications.map((app) => (
-                    <div
-                      key={app.application_id}
-                      style={{
-                        background: '#1E1917',
-                        border: '1px solid #3A302B',
-                        borderRadius: '12px',
-                        padding: '24px',
-                        marginBottom: '20px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #2E231D', paddingBottom: '16px', marginBottom: '16px' }}>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                            <h4 style={{ margin: 0, fontSize: '18px', color: '#ffffff' }}>
-                              {app.internship_title}
-                            </h4>
-                            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: '#2E231D', color: '#ffffff' }}>
-                              {translateStatus(app.internship_type || 'on-site')}
-                            </span>
-                          </div>
-                          <div style={{ color: '#FFB877', fontSize: '14px', fontWeight: 500 }}>
-                            {t('coord.employingOrg', { name: app.company_name })}
-                          </div>
-                          <div style={{ fontSize: '12px', color: '#ffffff', marginTop: '4px' }}>
-                            {t('coord.companyContact', {
-                              email: app.company_email,
-                              phone: app.company_phone || t('common.na'),
-                              address: app.company_address || t('coord.addressOnFile'),
-                            })}
-                          </div>
-                        </div>
-
-                        <div style={{ textAlign: 'right' }}>
-                          <span className={`status-badge ${app.status === 'coordinator_approved' ? 'status-approved' : app.status === 'coordinator_rejected' ? 'status-rejected' : 'status-pending'}`}>
-                            {translateStatus(app.status)}
-                          </span>
-                          <div style={{ fontSize: '11px', color: '#ffffff', marginTop: '6px' }}>
-                            {t('coord.appliedDate', { date: app.applied_at ? new Date(app.applied_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined) : '—' })}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginBottom: '20px' }}>
-                        <div style={{ background: '#141110', padding: '12px', borderRadius: '8px', border: '1px solid #2E231D' }}>
-                          <strong style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>{t('coord.roleReqs')}</strong>
-                          <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: '1.5' }}>
-                            {app.requirements || t('coord.noReqs')}
-                          </p>
-                        </div>
-                        <div style={{ background: '#141110', padding: '12px', borderRadius: '8px', border: '1px solid #2E231D' }}>
-                          <strong style={{ fontSize: '12px', color: '#ffffff', display: 'block', marginBottom: '4px' }}>{t('coord.candCoverLetter')}</strong>
-                          <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
-                            {app.cover_letter || t('coord.noCoverProvided')}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div style={{ background: '#141110', border: '1px solid #2E231D', borderRadius: '10px', padding: '18px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ fontSize: '20px' }}>👔</span>
-                            <div>
-                              <strong style={{ fontSize: '15px', color: '#ffffff' }}>
-                                {t('coord.assignedAdvisor', { name: app.company_advisor || t('coord.notAssignedYet') })}
-                              </strong>
-                              {app.company_advisor && (
-                                <div style={{ fontSize: '12px', color: '#ffffff' }}>
-                                  {t('coord.advisorContact', { email: app.company_advisor_email, phone: app.company_advisor_phone || t('coord.phoneNotProvided') })}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          {!app.company_advisor && (
-                            <span style={{ fontSize: '12px', color: '#F28C28', background: 'rgba(245, 158, 11, 0.1)', padding: '4px 10px', borderRadius: '6px' }}>
-                              {t('coord.awaitingAdvisor')}
-                            </span>
-                          )}
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '12px' }}>
-                          <div style={{ background: '#1E1917', borderRadius: '8px', padding: '14px', border: '1px solid #3A302B' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                              <strong style={{ fontSize: '13px', color: '#FFB877' }}>
-                                {t('coord.attDelivered', { count: app.advisor_attendance?.length || 0 })}
-                              </strong>
-                            </div>
-                            {(!app.advisor_attendance || app.advisor_attendance.length === 0) ? (
-                              <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>
-                                {t('coord.noAttLogged')}
-                              </p>
-                            ) : (
-                              <div className="table-wrapper">
-                                <table className="dash-table" style={{ fontSize: '12px' }}>
-                                  <thead>
-                                    <tr>
-                                      <th>{t('coord.colDate')}</th>
-                                      <th>{t('coord.colAttStatus')}</th>
-                                      <th>{t('coord.colAdvRemarks')}</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {app.advisor_attendance.map((att) => (
-                                      <tr key={att.attendance_id}>
-                                        <td>{att.date}</td>
-                                        <td>
-                                          <span style={{
-                                            padding: '2px 8px',
-                                            borderRadius: '4px',
-                                            fontSize: '11px',
-                                            background: att.status === 'present' ? 'rgba(134, 239, 172, 0.16)' : 'rgba(255, 138, 128, 0.15)',
-                                            color: att.status === 'present' ? '#86EFAC' : '#FF8A80',
-                                          }}>
-                                            {translateStatus(att.status)}
-                                          </span>
-                                        </td>
-                                        <td>{att.remarks || '—'}</td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            )}
-                          </div>
-
-                          <div style={{ background: '#1E1917', borderRadius: '8px', padding: '14px', border: '1px solid #3A302B' }}>
-                            <strong style={{ fontSize: '13px', color: '#FFB877', display: 'block', marginBottom: '10px' }}>
-                              {t('coord.progDelivered', { count: app.advisor_progress?.length || 0 })}
-                            </strong>
-                            {(!app.advisor_progress || app.advisor_progress.length === 0) ? (
-                              <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>
-                                {t('coord.noProgLogged')}
-                              </p>
-                            ) : (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {app.advisor_progress.map((prog) => (
-                                  <div key={prog.progress_id} style={{ background: '#141110', padding: '12px', borderRadius: '6px', border: '1px solid #2E231D' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                                      <strong style={{ fontSize: '12px', color: '#ffffff' }}>{t('coord.datePrefix', { date: prog.date })}</strong>
-                                    </div>
-                                    <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: '#ffffff' }}>
-                                      <strong>{t('coord.workDesc')}</strong> {prog.description}
-                                    </p>
-                                    {prog.achievements && (
-                                      <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#86EFAC' }}>
-                                        <strong>{t('coord.achievements')}</strong> {prog.achievements}
-                                      </p>
-                                    )}
-                                    {prog.challenges && (
-                                      <p style={{ margin: 0, fontSize: '12px', color: '#F28C28' }}>
-                                        <strong>{t('coord.challenges')}</strong> {prog.challenges}
-                                      </p>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div style={{ background: '#1E1917', borderRadius: '8px', padding: '14px', border: '1px solid #3A302B' }}>
-                            <strong style={{ fontSize: '13px', color: '#FFB877', display: 'block', marginBottom: '10px' }}>
-                              {t('coord.evalDelivered', { count: app.advisor_evaluations?.length || 0 })}
-                            </strong>
-                            {(!app.advisor_evaluations || app.advisor_evaluations.length === 0) ? (
-                              <p style={{ margin: 0, fontSize: '12px', color: '#ffffff' }}>
-                                {t('coord.noEvalLogged')}
-                              </p>
-                            ) : (
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
-                                {app.advisor_evaluations.map((ev) => (
-                                  <div key={ev.evaluation_id} style={{ background: '#141110', padding: '12px', borderRadius: '6px', border: '1px solid #2E231D' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                      <strong style={{ fontSize: '13px', color: '#ffffff' }}>{translateStatus(ev.type)}</strong>
-                                      <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#FFB877' }}>
-                                        {ev.score !== null ? `${ev.score} / 100` : t('coord.ungraded')}
-                                      </span>
-                                    </div>
-                                    <small style={{ color: '#ffffff', display: 'block', marginBottom: '6px' }}>{t('coord.datePrefix', { date: ev.date })}</small>
-                                    <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: '1.4' }}>
-                                      <strong>{t('coord.advFeedback')}</strong> {ev.feedback || t('coord.noneProvided')}
-                                    </p>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
+                <button onClick={loadCoordinatorData} className="refresh-btn">{t('common.refresh')}</button>
               </div>
-            )}
+              {weeklyReportError && (
+                <div className="feedback-banner" style={{ marginBottom: '14px' }}>{weeklyReportError}</div>
+              )}
+              {!weeklyReportError && (
+                weeklyReports.length === 0 ? (
+                  <div className="empty-state-box"><p>{t('coord.noWeeklyReports')}</p></div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {weeklyReports.map((report) => (
+                      <article key={report.report_id} className="advisor-weekly-report">
+                        <div className="section-header-row">
+                          <div>
+                            <h4>{report.report_title}</h4>
+                            <small>
+                              {report.student_name} · {report.organization_name} · {report.internship_title}
+                            </small>
+                          </div>
+                          <span className={`status-badge status-${report.status}`}>
+                            {translateStatus(report.status)}
+                          </span>
+                        </div>
+                        <small className="advisor-report-sent">
+                          {t('coord.reportSubmitted', {
+                            date: report.submitted_at ? new Date(report.submitted_at).toLocaleString() : '',
+                          })}
+                        </small>
+                        <details>
+                          <summary>{t('coord.viewWeeklyReport')}</summary>
+                          <pre style={{ color: '#ffffff', fontFamily: 'inherit', fontSize: '12px', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                            {report.report_content}
+                          </pre>
+                          {report.feedback && (
+                            <p style={{ color: '#FFB877' }}>
+                              {t('coord.reportFeedback')}: {report.feedback}
+                            </p>
+                          )}
+                        </details>
+                      </article>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
           </section>
         )}
 

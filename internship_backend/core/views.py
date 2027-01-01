@@ -4467,8 +4467,9 @@ def coordinator_placements(request):
             "department": applicant.department,
             "organization_name": org.organization_name,
             "internship_title": internship.title,
-            "start_date": p.actual_start_date,
-            "end_date": p.actual_end_date,
+            "start_date": str(p.actual_start_date) if p.actual_start_date else None,
+            "end_date": str(p.actual_end_date) if p.actual_end_date else None,
+            "status": p.status,
         })
     return Response({"count": len(data), "placements": data}, status=status.HTTP_200_OK)
 
