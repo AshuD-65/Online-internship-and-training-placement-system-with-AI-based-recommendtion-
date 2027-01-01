@@ -963,11 +963,6 @@ export default function CandidateDashboard() {
                                     <span style={{ color: '#FFB877', fontSize: '12px', fontWeight: 700 }}>
                                       {t('cand.offerReceived')}
                                     </span>
-                                    {app.offer.response_deadline && (
-                                      <small style={{ color: '#ffffff', fontSize: '11px' }}>
-                                        {t('cand.offerDeadline', { date: app.offer.response_deadline })}
-                                      </small>
-                                    )}
                                   </div>
                                   <div style={{ display: 'flex', gap: '8px' }}>
                                     <button
