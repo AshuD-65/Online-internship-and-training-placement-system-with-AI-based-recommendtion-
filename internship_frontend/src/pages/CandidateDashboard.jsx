@@ -1525,8 +1525,8 @@ export default function CandidateDashboard() {
                       </div>
                     </div>
 
-                    {/* Degree Certificate — graduate interns only (not University Student) */}
-                    {profile?.category !== 'University Student' && (
+                    {/* Degree Certificate — graduate interns only (not university students of any type) */}
+                    {profile?.category !== 'University Student' && profile?.category_id !== 4 && profile?.category_id !== 1 && (
                       <div className={`doc-upload-card ${documentsStatus?.has_degree_certificate ? 'ready' : ''}`}>
                         <div>
                           <div className="doc-card-top">

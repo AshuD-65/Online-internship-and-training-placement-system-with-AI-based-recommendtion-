@@ -1114,6 +1114,13 @@ def company_applications(request):
         profile_cv_doc = CandidateDocuments.objects.filter(
             applicant=applicant, document_type='cv'
         ).first()
+        # Degree certificate — only for non-university-student categories (Graduate Intern etc.)
+        is_graduate_intern = applicant.category_id not in (1, 4)
+        degree_cert_doc = None
+        if is_graduate_intern:
+            degree_cert_doc = CandidateDocuments.objects.filter(
+                applicant=applicant, document_type='degree_certificate'
+            ).first()
 
         results.append({
             "application_id": application.application_id,
@@ -1157,6 +1164,10 @@ def company_applications(request):
             "availability_duration": application.availability_duration,
             "contact_phone": application.contact_phone,
             "applied_at": application.applied_at,
+            "is_graduate_intern": is_graduate_intern,
+            "has_degree_certificate": bool(degree_cert_doc),
+            "degree_certificate_document_id": degree_cert_doc.document_id if degree_cert_doc else None,
+            "degree_certificate_file_name": degree_cert_doc.file_name if degree_cert_doc else None,
         })
 
     return Response({

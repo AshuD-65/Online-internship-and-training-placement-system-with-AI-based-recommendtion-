@@ -42,8 +42,6 @@ export default function CompanyDashboard() {
   const [applications, setApplications] = useState([])
   const [showOfferModal, setShowOfferModal] = useState(null)
   const [offerForm, setOfferForm] = useState({
-    offer_date: new Date().toISOString().split('T')[0],
-    response_deadline: '',
     interview_date: '',
     interview_time: '',
     interview_location: '',
@@ -430,27 +428,36 @@ export default function CompanyDashboard() {
   const handleCreateOffer = async (e) => {
     e.preventDefault()
     if (!showOfferModal) return
-    if (!offerForm.offer_date) {
-      setFeedbackMsg('Offer date is required.')
+    const today = new Date().toISOString().split('T')[0]
+    if (!offerForm.interview_date) {
+      setFeedbackMsg('Interview date is required.')
       return
     }
-    const today = new Date().toISOString().split('T')[0]
-    if (offerForm.offer_date < today) {
-      setFeedbackMsg('Offer date cannot be in the past.')
+    if (!offerForm.interview_time.trim()) {
+      setFeedbackMsg('Interview time is required.')
+      return
+    }
+    if (!offerForm.interview_location.trim()) {
+      setFeedbackMsg('Interview location is required.')
+      return
+    }
+    if (!offerForm.offer_message.trim()) {
+      setFeedbackMsg('Offer message is required.')
       return
     }
     try {
       await api.post('/company/offers/create/', {
         application_id: showOfferModal.application_id,
-        offer_date: offerForm.offer_date,
-        response_deadline: offerForm.response_deadline || null,
-        interview_date: offerForm.interview_date || null,
-        interview_time: offerForm.interview_time.trim() || null,
-        interview_location: offerForm.interview_location.trim() || null,
-        offer_message: offerForm.offer_message.trim() || null,
+        offer_date: today,
+        response_deadline: null,
+        interview_date: offerForm.interview_date,
+        interview_time: offerForm.interview_time.trim(),
+        interview_location: offerForm.interview_location.trim(),
+        offer_message: offerForm.offer_message.trim(),
       })
       setFeedbackMsg(t('comp.offerSent'))
       setShowOfferModal(null)
+      setOfferForm({ interview_date: '', interview_time: '', interview_location: '', offer_message: '' })
       loadCompanyData()
     } catch (err) {
       setFeedbackMsg(t('comp.offerFail', { detail: err.response?.data?.error || err.message }))
@@ -987,6 +994,18 @@ export default function CompanyDashboard() {
                                 {t('comp.portfolioLink')}
                               </a>
                             )}
+
+                            {/* Degree Certificate — graduate interns only */}
+                            {app.is_graduate_intern && (
+                              app.has_degree_certificate ? (
+                                <>
+                                  <button type="button" onClick={() => viewAuthenticatedFile(`/candidate/documents/${app.degree_certificate_document_id}/download/`, app.degree_certificate_file_name || 'degree_certificate.pdf')} className="btn-sm btn-accept" style={{ fontSize: '11px', padding: '4px 8px' }}>🎓 Degree</button>
+                                  <button type="button" onClick={() => downloadAuthenticatedFile(`/candidate/documents/${app.degree_certificate_document_id}/download/`, app.degree_certificate_file_name || 'degree_certificate.pdf')} className="btn-sm secondary" style={{ fontSize: '11px', padding: '4px 8px' }}>↓</button>
+                                </>
+                              ) : (
+                                <span style={{ fontSize: '11px', color: '#FF8A80' }}>No Degree Cert.</span>
+                              )
+                            )}
                           </div>
                         </td>
                         <td>
@@ -1413,31 +1432,20 @@ export default function CompanyDashboard() {
 
             <form onSubmit={handleCreateOffer} className="dash-form">
               <FreeDateInput
-                label={t('comp.offerDate')}
-                value={offerForm.offer_date}
-                onChange={(val) => setOfferForm({ ...offerForm, offer_date: val })}
-                required
-              />
-
-              <FreeDateInput
-                label={t('comp.responseDeadline')}
-                value={offerForm.response_deadline}
-                onChange={(val) => setOfferForm({ ...offerForm, response_deadline: val })}
-                min={new Date().toISOString().split('T')[0]}
-              />
-
               <div className="form-row">
                 <FreeDateInput
-                  label="Interview Date"
+                  label="Interview Date *"
                   value={offerForm.interview_date}
                   onChange={(val) => setOfferForm({ ...offerForm, interview_date: val })}
+                  required
                   min={new Date().toISOString().split('T')[0]}
                 />
                 <div className="form-field">
-                  <label>Interview Time</label>
+                  <label>Interview Time *</label>
                   <input
                     type="text"
-                    placeholder="10:30 AM"
+                    placeholder="e.g. 10:30 AM"
+                    required
                     value={offerForm.interview_time}
                     onChange={(e) => setOfferForm({ ...offerForm, interview_time: e.target.value })}
                   />
@@ -1445,18 +1453,20 @@ export default function CompanyDashboard() {
               </div>
 
               <LocationPicker
-                label="Interview Location"
+                label="Interview Location *"
+                required
                 value={offerForm.interview_location}
                 onChange={(val) => setOfferForm({ ...offerForm, interview_location: val })}
               />
 
               <div className="form-field">
-                <label>Offer Message</label>
+                <label>Offer Message *</label>
                 <textarea
                   rows={3}
+                  required
                   value={offerForm.offer_message}
                   onChange={(e) => setOfferForm({ ...offerForm, offer_message: e.target.value })}
-                  placeholder="Additional instructions or welcome message"
+                  placeholder="Welcome message, next steps, or additional instructions..."
                 />
               </div>
 
