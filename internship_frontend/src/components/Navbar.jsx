@@ -1,0 +1,117 @@
+import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
+import LanguageToggle from './LanguageToggle'
+import api from '../api/client'
+
+export default function Navbar({ languageOnly = false, fullWidth = false }) {
+  const { user, logout, getDashboardPath } = useAuth()
+  const { lang, t } = useLanguage()
+  const [notifications, setNotifications] = useState([])
+  const [showNotifications, setShowNotifications] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  useEffect(() => {
+    if (user && !languageOnly) {
+      fetchNotifications()
+    }
+  }, [user, languageOnly])
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await api.get('/notifications/')
+      const notifs = res.data.notifications || res.data || []
+      setNotifications(notifs)
+      const unread = notifs.filter((n) => !n.is_read).length
+      setUnreadCount(unread)
+    } catch (err) {
+      console.error('Failed to load notifications', err)
+    }
+  }
+
+  const markAsRead = async (notificationId) => {
+    try {
+      await api.patch(`/notifications/${notificationId}/read/`)
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.notification_id === notificationId ? { ...n, is_read: true } : n
+        )
+      )
+      setUnreadCount((prev) => Math.max(0, prev - 1))
+    } catch (err) {
+      console.error('Failed to mark notification as read', err)
+    }
+  }
+
+  return (
+    <nav className={`navbar ${fullWidth ? 'navbar-full' : ''}`}>
+      <Link to={user ? getDashboardPath(user.role) : '/'} className="brand">
+        <span className="brand-mark">i</span>
+        <span>{t('brand.intern')}</span>
+        <b>{t('brand.connect')}</b>
+      </Link>
+
+      <div className="nav-links">
+        <LanguageToggle />
+        {languageOnly && (
+          <>
+            <a href="/#reviews">Reviews</a>
+            <a href="/#contact">Contact Us</a>
+          </>
+        )}
+
+        {!languageOnly && user && (
+          <>
+            {/* Notification Bell */}
+            <div className="notif-wrapper">
+              <button
+                type="button"
+                className="notif-bell-btn"
+                onClick={() => setShowNotifications(!showNotifications)}
+                title={t('nav.notifications')}
+              >
+                🔔
+                {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
+              </button>
+
+              {showNotifications && (
+                <div className="notif-dropdown">
+                  <div className="notif-header">
+                    <strong>{t('nav.notifications')}</strong>
+                    <button onClick={fetchNotifications} className="notif-refresh">↻</button>
+                  </div>
+                  <div className="notif-list">
+                    {notifications.length === 0 ? (
+                      <p className="notif-empty">{t('nav.noNotifications')}</p>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.notification_id}
+                          className={`notif-item ${n.is_read ? 'read' : 'unread'}`}
+                          onClick={() => !n.is_read && markAsRead(n.notification_id)}
+                        >
+                          <div className="notif-item-top">
+                            <strong>{n.title}</strong>
+                            <small>{new Date(n.created_at).toLocaleDateString(lang === 'am' ? 'am-ET' : undefined)}</small>
+                          </div>
+                          <p>{n.message}</p>
+                          {!n.is_read && <span className="notif-dot">{t('nav.unread')}</span>}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <span className="user-email-label">{user.email}</span>
+            <button onClick={logout} className="logout-btn">
+              {t('nav.signOut')}
+            </button>
+          </>
+        )}
+      </div>
+    </nav>
+  )
+}

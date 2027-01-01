@@ -1,0 +1,64 @@
+:root {
+  --text: #ffffff;
+  --text-h: #ffffff;
+  --bg: #141110;
+  --border: #3a302b;
+  --code-bg: #2e231d;
+  --accent: #f28c28;
+  --accent-bg: rgba(242, 140, 40, 0.14);
+  --accent-border: rgba(242, 140, 40, 0.45);
+  --social-bg: rgba(46, 35, 29, 0.65);
+  --shadow: rgba(0, 0, 0, 0.45) 0 10px 25px -5px, rgba(0, 0, 0, 0.3) 0 4px 10px -2px;
+
+  --sans: 'Figtree', 'DM Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 16px/150% var(--sans);
+  letter-spacing: 0.1px;
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background: #141110;
+  color: #ffffff;
+}
+
+#root {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--heading);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: #ffffff;
+}
