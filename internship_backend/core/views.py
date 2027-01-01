@@ -2114,7 +2114,6 @@ def company_placements(request):
     ).filter(
         offer__application__internship__organization_id=
         company_admin.organization_id,
-        status__in=["scheduled", "active"],
     )
 
     data = []
@@ -2124,17 +2123,31 @@ def company_placements(request):
         applicant = application.applicant
         internship = application.internship
 
+        # Get assigned advisor
+        assignment = AdvisorAssignments.objects.select_related('advisor__user').filter(placement=placement).first()
+        advisor_name = None
+        advisor_id = None
+        if assignment and assignment.advisor:
+            advisor_name = f"{assignment.advisor.user.first_name} {assignment.advisor.user.last_name}".strip()
+            advisor_id = assignment.advisor.advisor_id
+
+        # Check if certificate already issued
+        has_certificate = Certificates.objects.filter(placement=placement).exists()
+
         data.append({
             "placement_id": placement.placement_id,
             "status": placement.status,
             "applicant_id": applicant.applicant_id,
-            "candidate_name": (
-                applicant.user.first_name + " " +
-                applicant.user.last_name
-            ),
+            "candidate_name": f"{applicant.user.first_name} {applicant.user.last_name}".strip(),
+            "candidate_email": applicant.user.email,
             "internship_id": internship.internship_id,
             "internship_title": internship.title,
+            "start_date": str(internship.start_date) if internship.start_date else str(placement.actual_start_date) if placement.actual_start_date else None,
+            "end_date": str(internship.end_date) if internship.end_date else str(placement.actual_end_date) if placement.actual_end_date else None,
             "organization_id": internship.organization_id,
+            "advisor_name": advisor_name,
+            "advisor_id": advisor_id,
+            "has_certificate": has_certificate,
         })
 
     return Response({

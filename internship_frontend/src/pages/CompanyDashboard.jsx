@@ -64,6 +64,14 @@ export default function CompanyDashboard() {
   const registerFormRef = React.useRef(null)
   const [rejectionError, setRejectionError] = useState(null)
 
+  // Advisor detail view
+  const [selectedAdvisor, setSelectedAdvisor] = useState(null)
+
+  // Certificate tab
+  const [certIssueForm, setCertIssueForm] = useState({ placement_id: '', certificate_number: '', issue_date: new Date().toISOString().split('T')[0], file: null })
+  const [certFeedback, setCertFeedback] = useState('')
+  const [certIssuing, setCertIssuing] = useState(false)
+
   // Profile tab state
   const ETHIOPIAN_STATES = [
     'Addis Ababa','Afar','Amhara','Benishangul-Gumuz','Central Ethiopia',
@@ -485,9 +493,36 @@ export default function CompanyDashboard() {
     try {
       await api.delete(`/company/advisors/${advisor.advisor_id}/delete/`)
       setAdvisorFeedback('Company advisor deleted successfully.')
+      setSelectedAdvisor(null)
       await loadCompanyData()
     } catch (err) {
       setAdvisorFeedback(err.response?.data?.error || 'Failed to delete the company advisor.')
+    }
+  }
+
+  const handleIssueCertificate = async (e) => {
+    e.preventDefault()
+    setCertFeedback('')
+    if (!certIssueForm.placement_id) { setCertFeedback('Please select a candidate.'); return }
+    if (!certIssueForm.certificate_number.trim()) { setCertFeedback('Certificate number is required.'); return }
+    if (!certIssueForm.file) { setCertFeedback('Please upload a certificate PDF file.'); return }
+    if (!certIssueForm.issue_date) { setCertFeedback('Issue date is required.'); return }
+    setCertIssuing(true)
+    try {
+      const fd = new FormData()
+      fd.append('placement_id', certIssueForm.placement_id)
+      fd.append('certificate_number', certIssueForm.certificate_number.trim())
+      fd.append('issue_date', certIssueForm.issue_date)
+      fd.append('certificate_file', certIssueForm.file)
+      await api.post('/certificates/create/', fd)
+      setCertFeedback('Certificate issued successfully. The candidate can now view it in their dashboard.')
+      setCertIssueForm({ placement_id: '', certificate_number: '', issue_date: new Date().toISOString().split('T')[0], file: null })
+      loadCompanyData()
+    } catch (err) {
+      const d = err.response?.data
+      setCertFeedback(typeof d === 'object' ? (d.error || JSON.stringify(d)) : 'Failed to issue certificate.')
+    } finally {
+      setCertIssuing(false)
     }
   }
 
@@ -612,6 +647,11 @@ export default function CompanyDashboard() {
       icon: '👔',
       label: formatNavLabel(t('comp.tabAdvisors', { count: advisors.length })),
       badge: advisors.length,
+    },
+    {
+      id: 'certificates',
+      icon: '🏅',
+      label: 'Certificates',
     },
   ]
 
@@ -1062,6 +1102,7 @@ export default function CompanyDashboard() {
                 <h2>{t('comp.placementsTitle')}</h2>
                 <p className="section-desc">{t('comp.placementsDesc')}</p>
               </div>
+              <button onClick={loadCompanyData} className="refresh-btn">{t('common.refresh')}</button>
             </div>
 
             {placements.length === 0 ? (
@@ -1073,78 +1114,75 @@ export default function CompanyDashboard() {
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>{t('comp.colPlacementId')}</th>
-                      <th>{t('comp.colCandidateRole')}</th>
-                      <th>{t('comp.colDates')}</th>
-                      <th>{t('comp.colAdvisorAssigned')}</th>
-                      <th>{t('comp.colStatus')}</th>
-                      <th>{t('comp.colWorkflow')}</th>
+                      <th>Candidate</th>
+                      <th>Role</th>
+                      <th>Start Date</th>
+                      <th>End Date</th>
+                      <th>Advisor Assigned</th>
+                      <th>Status</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {placements.map((pl) => (
-                      <tr key={pl.placement_id}>
-                        <td><strong>#{pl.placement_id}</strong></td>
-                        <td>
-                          <strong>{pl.offer?.application?.applicant?.user?.first_name} {pl.offer?.application?.applicant?.user?.last_name}</strong>
-                          <div style={{ fontSize: '11px', color: '#ffffff' }}>
-                            {pl.offer?.application?.internship?.title}
-                          </div>
-                        </td>
-                        <td>
-                          <small>{t('comp.startLabel', { val: pl.actual_start_date || t('comp.scheduled') })}</small><br />
-                          <small>{t('comp.endLabel', { val: pl.actual_end_date || t('comp.ongoing') })}</small>
-                        </td>
-                        <td>
-                          {pl.advisor_assignment?.advisor?.user ? (
-                            <span style={{ color: '#FFB877' }}>
-                              ✓ {pl.advisor_assignment.advisor.user.first_name} {pl.advisor_assignment.advisor.user.last_name}
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => setSelectedPlacementForAdvisor(pl)}
-                              className="btn-sm"
-                              style={{ background: '#2E231D', color: '#fff' }}
-                            >
-                              {t('comp.assignAdvisorBtn')}
-                            </button>
-                          )}
-                        </td>
-                        <td>
-                          <span className={`status-badge status-${pl.status}`}>
-                            {translateStatus(pl.status)}
-                          </span>
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                            {pl.status === 'scheduled' && (
+                    {placements.map((pl) => {
+                      const statusColor = pl.status === 'completed' ? '#86EFAC' : pl.status === 'active' ? '#FFB877' : '#ffffff'
+                      const statusBg = pl.status === 'completed' ? 'rgba(134,239,172,0.12)' : pl.status === 'active' ? 'rgba(255,184,119,0.12)' : '#2E231D'
+                      const statusLabel = pl.status === 'completed' ? 'Completed' : pl.status === 'active' ? 'Ongoing' : 'Scheduled'
+                      return (
+                        <tr key={pl.placement_id}>
+                          <td>
+                            <strong>{pl.candidate_name}</strong>
+                            <div style={{ fontSize: '11px', color: '#ffffff' }}>{pl.candidate_email}</div>
+                          </td>
+                          <td>{pl.internship_title}</td>
+                          <td style={{ fontSize: '12px' }}>{pl.start_date || '—'}</td>
+                          <td style={{ fontSize: '12px' }}>{pl.end_date || '—'}</td>
+                          <td>
+                            {pl.advisor_name ? (
+                              <span style={{ color: '#FFB877', fontSize: '12px' }}>✓ {pl.advisor_name}</span>
+                            ) : (
                               <button
-                                onClick={() => setActionPlacement({ type: 'activate', placement: pl })}
-                                className="btn-sm btn-accept"
+                                onClick={() => setSelectedPlacementForAdvisor(pl)}
+                                className="btn-sm"
+                                style={{ background: '#2E231D', color: '#fff', fontSize: '11px' }}
                               >
+                                {t('comp.assignAdvisorBtn')}
+                              </button>
+                            )}
+                          </td>
+                          <td>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: statusColor, background: statusBg, padding: '3px 10px', borderRadius: '6px', border: `1px solid ${statusColor}33` }}>
+                              {statusLabel}
+                            </span>
+                          </td>
+                          <td>
+                            {pl.status === 'scheduled' && (
+                              <button onClick={() => setActionPlacement({ type: 'activate', placement: pl })} className="btn-sm btn-accept" style={{ fontSize: '11px' }}>
                                 {t('comp.activatePlacement')}
                               </button>
                             )}
-
-                            {pl.status === 'completed' && (
+                            {pl.status === 'completed' && !pl.has_certificate && (
                               <button
-                                onClick={() => setActionPlacement({ type: 'cert', placement: pl })}
+                                onClick={() => {
+                                  setCertIssueForm({ placement_id: pl.placement_id, certificate_number: '', issue_date: new Date().toISOString().split('T')[0], file: null })
+                                  setActiveTab('certificates')
+                                }}
                                 className="btn-sm"
-                                style={{ background: '#B85A14', color: '#fff', border: 'none' }}
+                                style={{ background: '#B85A14', color: '#fff', border: 'none', fontSize: '11px' }}
                               >
-                                {t('comp.issueCert')}
+                                🏅 Issue Certificate
                               </button>
                             )}
-
-                            {pl.status === 'active' && (
-                              <span style={{ fontSize: '12px', color: '#FFB877' }}>
-                                ⏳ Awaiting advisor completion
-                              </span>
+                            {pl.status === 'completed' && pl.has_certificate && (
+                              <span style={{ fontSize: '11px', color: '#86EFAC' }}>✓ Certificate issued</span>
                             )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                            {pl.status === 'active' && (
+                              <span style={{ fontSize: '11px', color: '#ffffff' }}>⏳ In progress</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1155,91 +1193,164 @@ export default function CompanyDashboard() {
         {/* Tab 4: Advisors */}
         {activeTab === 'advisors' && (
           <section className="dash-section">
-            <div className="section-header-row">
+            {selectedAdvisor ? (
+              /* Advisor Detail View */
               <div>
-                <h2>{t('comp.advisorsTitle')}</h2>
-                <p className="section-desc">{t('comp.advisorsDesc')}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowRegisterForm((prev) => !prev)
-                  if (!showRegisterForm) {
-                    setTimeout(() => registerFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
-                  }
-                }}
-                className="primary-button"
-                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-              >
-                {t('comp.registerAdvisorBtn')}
-                <span style={{ fontSize: '16px', transition: 'transform 0.2s', display: 'inline-block', transform: showRegisterForm ? 'rotate(90deg)' : 'rotate(0deg)' }}>›</span>
-              </button>
-            </div>
-
-            {advisorFeedback && <div className="feedback-banner" role="status" style={{ marginBottom: '16px' }}>{advisorFeedback}</div>}
-
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
-              {/* Register form — left half, hidden until toggled */}
-              {showRegisterForm && (
-                <form ref={registerFormRef} onSubmit={handleRegisterAdvisor} className="dash-card" style={{ flex: '1 1 0', minWidth: 0, padding: 20 }}>
-                  <div className="dash-card-head" style={{ marginBottom: 14 }}>
-                    <div>
-                      <h3 style={{ margin: 0 }}>Register a company advisor</h3>
-                      <p className="dash-sub" style={{ marginBottom: 0 }}>The system creates a secure temporary password and sends it to the advisor email.</p>
+                <button type="button" onClick={() => setSelectedAdvisor(null)} style={{ background: '#2E231D', border: '1px solid #3A302B', color: '#ffffff', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', marginBottom: '20px', fontWeight: 500 }}>
+                  ← Back to Advisors
+                </button>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+                  {/* Advisor profile */}
+                  <div className="dash-card" style={{ padding: '20px' }}>
+                    <h3 style={{ color: '#FFB877', marginBottom: '14px' }}>👔 Advisor Profile</h3>
+                    <div style={{ display: 'grid', gap: '10px', fontSize: '13px', color: '#fff' }}>
+                      <div><span style={{ color: '#8A7A6E' }}>Name: </span><strong>{selectedAdvisor.first_name} {selectedAdvisor.last_name}</strong></div>
+                      <div><span style={{ color: '#8A7A6E' }}>Email: </span>{selectedAdvisor.email}</div>
+                      {selectedAdvisor.phone && <div><span style={{ color: '#8A7A6E' }}>Phone: </span>{selectedAdvisor.phone}</div>}
+                      <div><span style={{ color: '#8A7A6E' }}>Specialization: </span>{selectedAdvisor.specialization || 'General Mentor'}</div>
                     </div>
-                    <button type="button" onClick={() => setShowRegisterForm(false)} style={{ background: 'transparent', border: 'none', color: '#ffffff', fontSize: '18px', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+                    <button type="button" onClick={() => handleDeleteAdvisor(selectedAdvisor)} className="btn-sm btn-reject" style={{ marginTop: '16px' }}>
+                      Delete Advisor
+                    </button>
+                    {advisorFeedback && <div className="feedback-banner" style={{ marginTop: '10px' }}>{advisorFeedback}</div>}
                   </div>
-                  <div className="form-row">
-                    <div className="form-field"><label>First name *</label><input placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} required /></div>
-                    <div className="form-field"><label>Last name *</label><input placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} required /></div>
-                  </div>
-                  <div className="form-row">
-                    <div className="form-field"><label>Email address *</label><input type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} required /></div>
-                    <div className="form-field"><label>Phone number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
-                  </div>
-                  <div className="form-field"><label>Specialization</label><input placeholder="Example: Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
-                  <button type="submit" className="btn-confirm" style={{ width: '100%', marginTop: '8px' }}>{t('comp.registerAdvisorBtn')}</button>
-                </form>
-              )}
-
-              {/* Registered advisors — right half (or full width when form hidden) */}
-              <div style={{ flex: '1 1 0', minWidth: 0 }}>
-                <h3 style={{ marginBottom: '14px', fontSize: '15px', color: '#FFB877' }}>
-                  Registered Advisors ({advisors.length})
-                </h3>
-                {advisors.length === 0 ? (
-                  <div className="empty-state-box">
-                    <p>{t('comp.noAdvisors')}</p>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {advisors.map((adv) => (
-                      <div key={adv.advisor_id} className="advisor-directory-card">
-                        <div className="advisor-directory-avatar">
-                          {(adv.first_name || adv.user?.first_name || 'A').slice(0, 1)}
-                          {(adv.last_name || adv.user?.last_name || '').slice(0, 1)}
-                        </div>
-                        <div className="advisor-directory-content">
-                          <h3>{adv.first_name || adv.user?.first_name} {adv.last_name || adv.user?.last_name}</h3>
-                          <span className="advisor-specialty">{adv.specialization || t('comp.generalMentor')}</span>
-                          <div className="advisor-contact">
-                            <span>✉ {adv.email || adv.user?.email}</span>
-                            {(adv.phone || adv.user?.phone_number) && <span>☎ {adv.phone || adv.user?.phone_number}</span>}
+                  {/* Assigned candidates */}
+                  <div className="dash-card" style={{ padding: '20px' }}>
+                    <h3 style={{ color: '#FFB877', marginBottom: '14px' }}>👥 Assigned Candidates</h3>
+                    {placements.filter(pl => pl.advisor_id === selectedAdvisor.advisor_id).length === 0 ? (
+                      <p style={{ color: '#ffffff', fontSize: '13px' }}>No candidates assigned yet.</p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {placements.filter(pl => pl.advisor_id === selectedAdvisor.advisor_id).map(pl => (
+                          <div key={pl.placement_id} style={{ background: '#1E1917', border: '1px solid #3A302B', borderRadius: '8px', padding: '12px' }}>
+                            <strong style={{ color: '#ffffff' }}>{pl.candidate_name}</strong>
+                            <div style={{ fontSize: '12px', color: '#ffffff', marginTop: '4px' }}>{pl.internship_title}</div>
+                            <span style={{ fontSize: '11px', fontWeight: 700, color: pl.status === 'completed' ? '#86EFAC' : '#FFB877', marginTop: '6px', display: 'inline-block' }}>
+                              {pl.status === 'completed' ? 'Completed' : pl.status === 'active' ? 'Ongoing' : 'Scheduled'}
+                            </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteAdvisor(adv)}
-                            className="btn-sm btn-reject"
-                          >
-                            Delete Advisor
-                          </button>
-                        </div>
+                        ))}
                       </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Advisors List */
+              <>
+                <div className="section-header-row" style={{ marginBottom: '20px' }}>
+                  <div>
+                    <h2>{t('comp.advisorsTitle')}</h2>
+                    <p className="section-desc">{t('comp.advisorsDesc')}</p>
+                  </div>
+                  <button type="button" onClick={() => setShowRegisterForm(true)} className="primary-button">
+                    {t('comp.registerAdvisorBtn')}
+                  </button>
+                </div>
+
+                {advisorFeedback && <div className="feedback-banner" style={{ marginBottom: '16px' }}>{advisorFeedback}</div>}
+
+                {advisors.length === 0 ? (
+                  <div className="empty-state-box"><p>{t('comp.noAdvisors')}</p></div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {advisors.map((adv) => (
+                      <button
+                        key={adv.advisor_id}
+                        type="button"
+                        onClick={() => { setSelectedAdvisor(adv); setAdvisorFeedback('') }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '14px', background: '#1E1917', border: '1px solid #3A302B', borderRadius: '10px', padding: '14px 18px', cursor: 'pointer', textAlign: 'left', width: '100%', transition: 'border-color 0.15s' }}
+                      >
+                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#2E231D', border: '1px solid #FFB877', color: '#FFB877', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', flexShrink: 0 }}>
+                          {(adv.first_name || '').slice(0,1)}{(adv.last_name || '').slice(0,1)}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <strong style={{ color: '#ffffff', display: 'block' }}>{adv.first_name} {adv.last_name}</strong>
+                          <span style={{ fontSize: '12px', color: '#FFB877' }}>{adv.specialization || t('comp.generalMentor')}</span>
+                        </div>
+                        <span style={{ fontSize: '12px', color: '#FFB877', fontWeight: 500 }}>View details →</span>
+                      </button>
                     ))}
                   </div>
                 )}
+              </>
+            )}
+          </section>
+        )}
+
+        {/* Tab 5: Certificates */}
+        {activeTab === 'certificates' && (
+          <section className="dash-section">
+            <div className="section-header-row" style={{ marginBottom: '20px' }}>
+              <div>
+                <h2>🏅 Issue Certificates</h2>
+                <p className="section-desc">Issue completion certificates to candidates who have finished their internship.</p>
               </div>
             </div>
+
+            {certFeedback && <div className="feedback-banner" style={{ marginBottom: '16px' }}>{certFeedback}</div>}
+
+            {placements.filter(pl => pl.status === 'completed').length === 0 ? (
+              <div className="empty-state-box">
+                <p>No completed internships yet. Candidates appear here once their internship is marked complete by the advisor.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+                {placements.filter(pl => pl.status === 'completed').map(pl => (
+                  <div key={pl.placement_id} className="dash-card" style={{ padding: '18px' }}>
+                    <div style={{ marginBottom: '12px' }}>
+                      <strong style={{ color: '#ffffff', display: 'block', fontSize: '15px' }}>{pl.candidate_name}</strong>
+                      <span style={{ fontSize: '12px', color: '#FFB877' }}>{pl.internship_title}</span>
+                      <div style={{ fontSize: '11px', color: '#ffffff', marginTop: '4px' }}>{pl.candidate_email}</div>
+                    </div>
+                    {pl.has_certificate ? (
+                      <span style={{ fontSize: '13px', color: '#86EFAC', fontWeight: 700 }}>✓ Certificate already issued</span>
+                    ) : (
+                      <form onSubmit={handleIssueCertificate} className="dash-form" style={{ marginTop: 0 }}>
+                        <input type="hidden" value={pl.placement_id} onChange={() => {}} />
+                        <div className="form-field" style={{ marginBottom: '8px' }}>
+                          <label style={{ fontSize: '12px' }}>Certificate Number *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. CERT-2027-001"
+                            value={certIssueForm.placement_id === pl.placement_id ? certIssueForm.certificate_number : ''}
+                            onChange={(e) => setCertIssueForm({ placement_id: pl.placement_id, certificate_number: e.target.value, issue_date: certIssueForm.placement_id === pl.placement_id ? certIssueForm.issue_date : new Date().toISOString().split('T')[0], file: certIssueForm.placement_id === pl.placement_id ? certIssueForm.file : null })}
+                          />
+                        </div>
+                        <div className="form-field" style={{ marginBottom: '8px' }}>
+                          <label style={{ fontSize: '12px' }}>Issue Date *</label>
+                          <input
+                            type="date"
+                            required
+                            value={certIssueForm.placement_id === pl.placement_id ? certIssueForm.issue_date : new Date().toISOString().split('T')[0]}
+                            onChange={(e) => setCertIssueForm(prev => ({ ...prev, placement_id: pl.placement_id, issue_date: e.target.value }))}
+                          />
+                        </div>
+                        <div className="form-field" style={{ marginBottom: '12px' }}>
+                          <label style={{ fontSize: '12px' }}>Certificate PDF *</label>
+                          <input
+                            type="file"
+                            accept=".pdf"
+                            required
+                            onChange={(e) => setCertIssueForm(prev => ({ ...prev, placement_id: pl.placement_id, file: e.target.files?.[0] || null }))}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn-confirm"
+                          style={{ width: '100%' }}
+                          disabled={certIssuing || certIssueForm.placement_id !== pl.placement_id}
+                          onClick={() => setCertIssueForm(prev => ({ ...prev, placement_id: pl.placement_id }))}
+                        >
+                          {certIssuing && certIssueForm.placement_id === pl.placement_id ? 'Issuing...' : '🏅 Issue Certificate'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
       </DashboardShell>
@@ -1415,6 +1526,32 @@ export default function CompanyDashboard() {
                 <button type="submit" className="btn-confirm">
                   {editingInternship ? 'Save Changes' : t('comp.publishInternship')}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Register Advisor Modal */}
+      {showRegisterForm && (
+        <div className="modal-backdrop">
+          <div className="modal-card" style={{ maxWidth: '520px' }}>
+            <h3>Register Company Advisor</h3>
+            <p className="modal-sub">A secure temporary password will be sent to the advisor's email.</p>
+            {advisorFeedback && <div className="feedback-banner">{advisorFeedback}</div>}
+            <form onSubmit={handleRegisterAdvisor} className="dash-form">
+              <div className="form-row">
+                <div className="form-field"><label>First Name *</label><input required placeholder="First name" value={advisorForm.first_name} onChange={(e) => setAdvisorForm({ ...advisorForm, first_name: e.target.value })} /></div>
+                <div className="form-field"><label>Last Name *</label><input required placeholder="Last name" value={advisorForm.last_name} onChange={(e) => setAdvisorForm({ ...advisorForm, last_name: e.target.value })} /></div>
+              </div>
+              <div className="form-row">
+                <div className="form-field"><label>Email Address *</label><input required type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} /></div>
+                <div className="form-field"><label>Phone Number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
+              </div>
+              <div className="form-field"><label>Specialization</label><input placeholder="e.g. Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
+              <div className="modal-buttons">
+                <button type="button" onClick={() => { setShowRegisterForm(false); setAdvisorFeedback('') }} className="btn-cancel">Cancel</button>
+                <button type="submit" className="btn-confirm">{t('comp.registerAdvisorBtn')}</button>
               </div>
             </form>
           </div>
