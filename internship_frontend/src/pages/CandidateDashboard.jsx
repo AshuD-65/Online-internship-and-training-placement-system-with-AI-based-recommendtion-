@@ -1490,13 +1490,31 @@ export default function CandidateDashboard() {
                         </label>
 
                         {documentsStatus?.recommendation_document && documentsStatus.recommendation_document.source !== 'coordinator_chat' && (
-                          <button
-                            type="button"
-                            onClick={() => handleDocumentDelete(documentsStatus.recommendation_document.document_id)}
-                            className="btn-sm btn-reject"
-                          >
-                            Delete
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => viewAuthenticatedFile(`/candidate/documents/${documentsStatus.recommendation_document.document_id}/download/`, documentsStatus.recommendation_document.file_name)}
+                              className="btn-sm btn-accept"
+                              style={{ fontSize: '11px', padding: '4px 10px' }}
+                            >
+                              👁 Open
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.recommendation_document.document_id}/download/`, documentsStatus.recommendation_document.file_name)}
+                              className="btn-sm secondary"
+                              style={{ fontSize: '11px', padding: '4px 10px' }}
+                            >
+                              ↓ Download
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDocumentDelete(documentsStatus.recommendation_document.document_id)}
+                              className="btn-sm btn-reject"
+                            >
+                              Delete
+                            </button>
+                          </>
                         )}
                         {canUseCoordinatorChat && !hasRecommendationLetter && (
                           <button
@@ -1542,13 +1560,31 @@ export default function CandidateDashboard() {
                             />
                           </label>
                           {documentsStatus?.degree_certificate && (
-                            <button
-                              type="button"
-                              onClick={() => handleDocumentDelete(documentsStatus.degree_certificate.document_id)}
-                              className="btn-sm btn-reject"
-                            >
-                              Delete
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => viewAuthenticatedFile(`/candidate/documents/${documentsStatus.degree_certificate.document_id}/download/`, documentsStatus.degree_certificate.file_name)}
+                                className="btn-sm btn-accept"
+                                style={{ fontSize: '11px', padding: '4px 10px' }}
+                              >
+                                👁 Open
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadAuthenticatedFile(`/candidate/documents/${documentsStatus.degree_certificate.document_id}/download/`, documentsStatus.degree_certificate.file_name)}
+                                className="btn-sm secondary"
+                                style={{ fontSize: '11px', padding: '4px 10px' }}
+                              >
+                                ↓ Download
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDocumentDelete(documentsStatus.degree_certificate.document_id)}
+                                className="btn-sm btn-reject"
+                              >
+                                Delete
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
