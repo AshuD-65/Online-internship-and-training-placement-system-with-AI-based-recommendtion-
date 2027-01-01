@@ -44,7 +44,8 @@ export default function CompanyDashboard() {
   const [offerForm, setOfferForm] = useState({
     interview_date: '',
     interview_time: '',
-    interview_location: '',
+    interview_city: '',
+    interview_subcity: '',
     offer_message: '',
   })
 
@@ -445,14 +446,19 @@ export default function CompanyDashboard() {
       setFeedbackMsg('Interview time is required.')
       return
     }
-    if (!offerForm.interview_location.trim()) {
-      setFeedbackMsg('Interview location is required.')
+    if (!offerForm.interview_city) {
+      setFeedbackMsg('Interview city is required.')
+      return
+    }
+    if (!offerForm.interview_subcity.trim()) {
+      setFeedbackMsg('Interview sub-city is required.')
       return
     }
     if (!offerForm.offer_message.trim()) {
       setFeedbackMsg('Offer message is required.')
       return
     }
+    const locationStr = `${offerForm.interview_city} - ${offerForm.interview_subcity.trim()}`
     try {
       await api.post('/company/offers/create/', {
         application_id: showOfferModal.application_id,
@@ -460,12 +466,12 @@ export default function CompanyDashboard() {
         response_deadline: null,
         interview_date: offerForm.interview_date,
         interview_time: offerForm.interview_time.trim(),
-        interview_location: offerForm.interview_location.trim(),
+        interview_location: locationStr,
         offer_message: offerForm.offer_message.trim(),
       })
       setFeedbackMsg(t('comp.offerSent'))
       setShowOfferModal(null)
-      setOfferForm({ interview_date: '', interview_time: '', interview_location: '', offer_message: '' })
+      setOfferForm({ interview_date: '', interview_time: '', interview_city: '', interview_subcity: '', offer_message: '' })
       loadCompanyData()
     } catch (err) {
       setFeedbackMsg(t('comp.offerFail', { detail: err.response?.data?.error || err.message }))
@@ -652,6 +658,7 @@ export default function CompanyDashboard() {
       id: 'certificates',
       icon: '🏅',
       label: 'Certificates',
+      badge: placements.filter(pl => pl.status === 'completed').length,
     },
   ]
 
@@ -1120,7 +1127,6 @@ export default function CompanyDashboard() {
                       <th>End Date</th>
                       <th>Advisor Assigned</th>
                       <th>Status</th>
-                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1154,31 +1160,6 @@ export default function CompanyDashboard() {
                             <span style={{ fontSize: '12px', fontWeight: 700, color: statusColor, background: statusBg, padding: '3px 10px', borderRadius: '6px', border: `1px solid ${statusColor}33` }}>
                               {statusLabel}
                             </span>
-                          </td>
-                          <td>
-                            {pl.status === 'scheduled' && (
-                              <button onClick={() => setActionPlacement({ type: 'activate', placement: pl })} className="btn-sm btn-accept" style={{ fontSize: '11px' }}>
-                                {t('comp.activatePlacement')}
-                              </button>
-                            )}
-                            {pl.status === 'completed' && !pl.has_certificate && (
-                              <button
-                                onClick={() => {
-                                  setCertIssueForm({ placement_id: pl.placement_id, certificate_number: '', issue_date: new Date().toISOString().split('T')[0], file: null })
-                                  setActiveTab('certificates')
-                                }}
-                                className="btn-sm"
-                                style={{ background: '#B85A14', color: '#fff', border: 'none', fontSize: '11px' }}
-                              >
-                                🏅 Issue Certificate
-                              </button>
-                            )}
-                            {pl.status === 'completed' && pl.has_certificate && (
-                              <span style={{ fontSize: '11px', color: '#86EFAC' }}>✓ Certificate issued</span>
-                            )}
-                            {pl.status === 'active' && (
-                              <span style={{ fontSize: '11px', color: '#ffffff' }}>⏳ In progress</span>
-                            )}
                           </td>
                         </tr>
                       )
@@ -1548,7 +1529,7 @@ export default function CompanyDashboard() {
                 <div className="form-field"><label>Email Address *</label><input required type="email" placeholder="advisor@company.com" value={advisorForm.email} onChange={(e) => setAdvisorForm({ ...advisorForm, email: e.target.value })} /></div>
                 <div className="form-field"><label>Phone Number</label><input type="tel" placeholder="+251..." value={advisorForm.phone_number} onChange={(e) => setAdvisorForm({ ...advisorForm, phone_number: e.target.value })} /></div>
               </div>
-              <div className="form-field"><label>Specialization</label><input placeholder="e.g. Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
+              <div className="form-field"><label>Specialization *</label><input required placeholder="e.g. Software Engineering" value={advisorForm.specialization} onChange={(e) => setAdvisorForm({ ...advisorForm, specialization: e.target.value })} /></div>
               <div className="modal-buttons">
                 <button type="button" onClick={() => { setShowRegisterForm(false); setAdvisorFeedback('') }} className="btn-cancel">Cancel</button>
                 <button type="submit" className="btn-confirm">{t('comp.registerAdvisorBtn')}</button>
@@ -1588,12 +1569,32 @@ export default function CompanyDashboard() {
                 </div>
               </div>
 
-              <LocationPicker
-                label="Interview Location *"
-                required
-                value={offerForm.interview_location}
-                onChange={(val) => setOfferForm({ ...offerForm, interview_location: val })}
-              />
+              <div className="form-row">
+                <div className="form-field">
+                  <label>Interview City *</label>
+                  <select
+                    required
+                    value={offerForm.interview_city}
+                    onChange={(e) => setOfferForm({ ...offerForm, interview_city: e.target.value, interview_subcity: '' })}
+                  >
+                    <option value="">Select city</option>
+                    {ETHIOPIAN_STATES.flatMap(s => ETHIOPIAN_CITIES_BY_STATE[s] || []).filter((v,i,a) => a.indexOf(v) === i).sort().map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Sub-city / Area *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Bole, Kirkos..."
+                    value={offerForm.interview_subcity}
+                    onChange={(e) => setOfferForm({ ...offerForm, interview_subcity: e.target.value })}
+                    disabled={!offerForm.interview_city}
+                  />
+                </div>
+              </div>
 
               <div className="form-field">
                 <label>Offer Message *</label>
