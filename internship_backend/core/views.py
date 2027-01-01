@@ -2848,6 +2848,7 @@ def coordinator_weekly_reports(request):
         data.append({
             "report_id": report.report_id,
             "placement_id": report.placement_id,
+            "applicant_id": applicant.applicant_id,
             "student_name": (
                 f"{applicant.user.first_name} {applicant.user.last_name}".strip()
             ),
@@ -4460,8 +4461,21 @@ def coordinator_placements(request):
         user = applicant.user
         internship = app.internship
         org = internship.organization
+
+        # Fetch evaluations for this placement (final evaluations sent by advisor)
+        eval_records = []
+        for ev in Evaluations.objects.filter(placement=p).order_by('-evaluation_date'):
+            eval_records.append({
+                'evaluation_id': ev.evaluation_id,
+                'date': str(ev.evaluation_date),
+                'type': ev.evaluation_type,
+                'score': float(ev.score) if ev.score is not None else None,
+                'feedback': ev.feedback or '',
+            })
+
         data.append({
             "placement_id": p.placement_id,
+            "applicant_id": applicant.applicant_id,
             "student_name": f"{user.first_name} {user.last_name}",
             "student_email": user.email,
             "department": applicant.department,
@@ -4470,6 +4484,7 @@ def coordinator_placements(request):
             "start_date": str(p.actual_start_date) if p.actual_start_date else None,
             "end_date": str(p.actual_end_date) if p.actual_end_date else None,
             "status": p.status,
+            "evaluations": eval_records,
         })
     return Response({"count": len(data), "placements": data}, status=status.HTTP_200_OK)
 

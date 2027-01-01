@@ -569,14 +569,134 @@ export default function CoordinatorDashboard() {
             </div>
 
             {(() => {
-              const activePlacements = placements.filter(p => p.status === 'active' || p.status === 'ongoing')
-              if (activePlacements.length === 0) {
+              // Show candidates who have any activity: active interns + those with weekly reports or evaluations
+              const activePlacements = placements.filter(p =>
+                p.status === 'active' || p.status === 'ongoing'
+              )
+              // Candidates with reports (regardless of placement status)
+              const reportCandidateIds = new Set(weeklyReports.map(r => r.applicant_id).filter(Boolean))
+              // Completed placements with evaluations
+              const completedWithEvals = placements.filter(p =>
+                p.status === 'completed' && p.evaluations?.length > 0
+              )
+              // Merge: active + completed-with-evals + any from reports
+              const allManaged = [
+                ...activePlacements,
+                ...completedWithEvals.filter(p => !activePlacements.find(a => a.placement_id === p.placement_id)),
+              ]
+              // Also include placements whose applicant has reports but isn't already listed
+              const fromReports = placements.filter(p =>
+                reportCandidateIds.has(p.applicant_id) &&
+                !allManaged.find(m => m.placement_id === p.placement_id)
+              )
+              const managed = [...allManaged, ...fromReports]
+
+              if (managed.length === 0) {
                 return (
                   <div className="empty-state-box">
-                    <p>No candidates are currently doing an active internship.</p>
+                    <p>No candidates with active internships or submitted reports yet.</p>
                   </div>
                 )
               }
+
+              // Detail view for a selected candidate
+              if (selectedStudent) {
+                const p = selectedStudent
+                const candidateReports = weeklyReports.filter(r =>
+                  r.placement_id === p.placement_id || r.applicant_id === p.applicant_id
+                )
+                const isCompleted = p.status === 'completed'
+                return (
+                  <div>
+                    {/* Back button */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudent(null)}
+                      style={{ background: '#2E231D', border: '1px solid #3A302B', color: '#ffffff', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', marginBottom: '20px', fontWeight: 500 }}
+                    >
+                      ← Back to Candidates
+                    </button>
+
+                    {/* Candidate header */}
+                    <div style={{ background: '#1E1917', border: '1px solid #3A302B', borderRadius: '12px', padding: '18px', marginBottom: '24px' }}>
+                      <h2 style={{ margin: '0 0 4px', color: '#ffffff' }}>{p.student_name}</h2>
+                      <div style={{ fontSize: '13px', color: '#ffffff', display: 'flex', gap: '16px', flexWrap: 'wrap', marginTop: '6px' }}>
+                        <span>📧 {p.student_email}</span>
+                        <span>🏢 {p.organization_name} · {p.internship_title}</span>
+                        <span style={{ color: isCompleted ? '#86EFAC' : '#FFB877', fontWeight: 700 }}>
+                          {isCompleted ? '✓ Completed' : '● Ongoing'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Section 1: Weekly Reports */}
+                    <div style={{ marginBottom: '28px' }}>
+                      <h3 style={{ color: '#FFB877', marginBottom: '12px' }}>📋 Weekly Reports</h3>
+                      {candidateReports.length === 0 ? (
+                        <div className="empty-state-box"><p>No weekly reports submitted yet.</p></div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          {candidateReports.map((report) => (
+                            <article key={report.report_id} className="advisor-weekly-report">
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                <h4 style={{ margin: 0 }}>{report.report_title}</h4>
+                                <span className={`status-badge status-${report.status}`}>{translateStatus(report.status)}</span>
+                              </div>
+                              <small className="advisor-report-sent">
+                                Submitted: {report.submitted_at ? new Date(report.submitted_at).toLocaleString() : '—'}
+                              </small>
+                              <details style={{ marginTop: '8px' }}>
+                                <summary style={{ cursor: 'pointer', color: '#FFB877', fontSize: '13px' }}>View Report Details</summary>
+                                <pre style={{ color: '#ffffff', fontFamily: 'inherit', fontSize: '12px', lineHeight: 1.6, whiteSpace: 'pre-wrap', marginTop: '10px' }}>
+                                  {report.report_content}
+                                </pre>
+                                {report.feedback && (
+                                  <p style={{ color: '#FFB877', marginTop: '8px', fontSize: '12px' }}>
+                                    <strong>Feedback:</strong> {report.feedback}
+                                  </p>
+                                )}
+                              </details>
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Section 2: Evaluation Paper — only when completed */}
+                    <div>
+                      <h3 style={{ color: '#86EFAC', marginBottom: '12px' }}>📄 Evaluation Paper</h3>
+                      {!isCompleted ? (
+                        <div className="empty-state-box">
+                          <p style={{ color: '#FFB877' }}>Evaluation paper will be available once the internship is completed.</p>
+                        </div>
+                      ) : p.evaluations?.length === 0 || !p.evaluations ? (
+                        <div className="empty-state-box"><p>No evaluation submitted yet.</p></div>
+                      ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+                          {p.evaluations.map((ev) => (
+                            <div key={ev.evaluation_id} style={{ background: '#1E1917', border: '1px solid #3A302B', borderRadius: '10px', padding: '16px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                                <strong style={{ color: '#86EFAC', fontSize: '14px' }}>{translateStatus(ev.type)}</strong>
+                                <span style={{ fontSize: '18px', fontWeight: 700, color: '#FFB877' }}>
+                                  {ev.score !== null ? `${ev.score} / 100` : 'Ungraded'}
+                                </span>
+                              </div>
+                              <small style={{ color: '#ffffff', display: 'block', marginBottom: '8px' }}>Date: {ev.date}</small>
+                              {ev.feedback && (
+                                <p style={{ margin: 0, fontSize: '12px', color: '#ffffff', lineHeight: 1.5 }}>
+                                  <strong>Feedback:</strong> {ev.feedback}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              }
+
+              // List view
               return (
                 <div className="table-wrapper">
                   <table className="dash-table">
@@ -586,91 +706,51 @@ export default function CoordinatorDashboard() {
                         <th>{t('coord.colDepartment')}</th>
                         <th>{t('coord.colOrganization')}</th>
                         <th>{t('coord.colPosition')}</th>
-                        <th>{t('coord.colDuration')}</th>
+                        <th>Weekly Reports</th>
                         <th>Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {activePlacements.map((p) => (
-                        <tr key={p.placement_id}>
-                          <td>
-                            <strong>{p.student_name}</strong>
-                            <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
-                          </td>
-                          <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
-                          <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
-                          <td>{p.internship_title}</td>
-                          <td>
-                            <small>
-                              Start: {p.start_date || '—'}<br />
-                              End: {p.end_date || 'Ongoing'}
-                            </small>
-                          </td>
-                          <td>
-                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#FFB877', background: 'rgba(255,184,119,0.12)', padding: '3px 10px', borderRadius: '6px', border: '1px solid #FFB87733' }}>
-                              Ongoing
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                      {managed.map((p) => {
+                        const candidateReports = weeklyReports.filter(r =>
+                          r.placement_id === p.placement_id || r.applicant_id === p.applicant_id
+                        )
+                        const isCompleted = p.status === 'completed'
+                        const statusColor = isCompleted ? '#86EFAC' : '#FFB877'
+                        const statusBg = isCompleted ? 'rgba(134,239,172,0.12)' : 'rgba(255,184,119,0.12)'
+                        return (
+                          <tr key={p.placement_id}>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedStudent(p)}
+                                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                              >
+                                <strong style={{ color: '#FFB877', textDecoration: 'underline' }}>{p.student_name}</strong>
+                              </button>
+                              <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
+                            </td>
+                            <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
+                            <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
+                            <td>{p.internship_title}</td>
+                            <td>
+                              <span style={{ fontSize: '12px', color: candidateReports.length > 0 ? '#86EFAC' : '#ffffff' }}>
+                                {candidateReports.length > 0 ? `${candidateReports.length} report${candidateReports.length > 1 ? 's' : ''}` : '—'}
+                              </span>
+                            </td>
+                            <td>
+                              <span style={{ fontSize: '12px', fontWeight: 700, color: statusColor, background: statusBg, padding: '3px 10px', borderRadius: '6px', border: `1px solid ${statusColor}33` }}>
+                                {isCompleted ? 'Completed' : 'Ongoing'}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
               )
             })()}
-
-            {/* Weekly reports for active candidates */}
-            <div style={{ marginTop: '28px' }}>
-              <div className="section-header-row">
-                <div>
-                  <h2>{t('coord.weeklyReportsTitle')}</h2>
-                  <p className="section-desc">{t('coord.weeklyReportsDesc')}</p>
-                </div>
-                <button onClick={loadCoordinatorData} className="refresh-btn">{t('common.refresh')}</button>
-              </div>
-              {weeklyReportError && (
-                <div className="feedback-banner" style={{ marginBottom: '14px' }}>{weeklyReportError}</div>
-              )}
-              {!weeklyReportError && (
-                weeklyReports.length === 0 ? (
-                  <div className="empty-state-box"><p>{t('coord.noWeeklyReports')}</p></div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {weeklyReports.map((report) => (
-                      <article key={report.report_id} className="advisor-weekly-report">
-                        <div className="section-header-row">
-                          <div>
-                            <h4>{report.report_title}</h4>
-                            <small>
-                              {report.student_name} · {report.organization_name} · {report.internship_title}
-                            </small>
-                          </div>
-                          <span className={`status-badge status-${report.status}`}>
-                            {translateStatus(report.status)}
-                          </span>
-                        </div>
-                        <small className="advisor-report-sent">
-                          {t('coord.reportSubmitted', {
-                            date: report.submitted_at ? new Date(report.submitted_at).toLocaleString() : '',
-                          })}
-                        </small>
-                        <details>
-                          <summary>{t('coord.viewWeeklyReport')}</summary>
-                          <pre style={{ color: '#ffffff', fontFamily: 'inherit', fontSize: '12px', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
-                            {report.report_content}
-                          </pre>
-                          {report.feedback && (
-                            <p style={{ color: '#FFB877' }}>
-                              {t('coord.reportFeedback')}: {report.feedback}
-                            </p>
-                          )}
-                        </details>
-                      </article>
-                    ))}
-                  </div>
-                )
-              )}
-            </div>
           </section>
         )}
 
