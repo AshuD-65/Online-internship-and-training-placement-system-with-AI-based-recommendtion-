@@ -683,17 +683,6 @@ export default function CandidateDashboard() {
       label: 'Certificates',
       badge: certCount,
     },
-    ...(canUseCoordinatorChat ? [{
-      id: 'chat',
-      icon: '💬',
-      label: 'Chat',
-      badge: unreadChatCount > 0 ? unreadChatCount : null,
-      badgeRed: true,
-      onSelect: () => {
-        setShowChat(true)
-        loadChatThreadAndMessages()
-      },
-    }] : []),
   ]
 
   const chatToggleBtn = canUseCoordinatorChat ? (
@@ -760,7 +749,7 @@ export default function CandidateDashboard() {
               : t('cand.badge')
         }
         navItems={navItems}
-        activeTab={showChat ? 'chat' : activeTab}
+        activeTab={showChat ? '' : activeTab}
         onTabChange={(id) => {
           setShowChat(false)
           setActiveTab(id)
