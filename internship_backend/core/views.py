@@ -1257,8 +1257,6 @@ def create_internship(request):
     )
 
 
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
 @api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated])
 def company_profile(request):
