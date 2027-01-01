@@ -118,6 +118,7 @@ export default function Login() {
   }
 
   return (
+    <>
     <div className="auth-page">
       <div className="auth-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
@@ -287,5 +288,6 @@ export default function Login() {
         </div>
       </div>
     )}
+    </>
   )
 }
