@@ -352,33 +352,33 @@ export default function AdminDashboard() {
             {/* Stats row — two rows: 4 on top, 3 below */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '16px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
-                <div className="dash-kpi-card accent">
+                <div className="dash-kpi-card accent" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">Pending Approvals</span>
                   <strong className="stat-value" style={{ color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' }}>{pendingOrgs}</strong>
                 </div>
-                <div className="dash-kpi-card">
+                <div className="dash-kpi-card" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">Companies</span>
                   <strong className="stat-value">{organizations.length}</strong>
                 </div>
-                <div className="dash-kpi-card">
+                <div className="dash-kpi-card" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">University Coordinators</span>
                   <strong className="stat-value">{coordinators.length}</strong>
                 </div>
-                <div className="dash-kpi-card">
+                <div className="dash-kpi-card" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">Platform Users</span>
                   <strong className="stat-value">{users.length}</strong>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-                <div className="dash-kpi-card">
+                <div className="dash-kpi-card" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">AI Skills</span>
                   <strong className="stat-value">{skills.length}</strong>
                 </div>
-                <div className="dash-kpi-card">
+                <div className="dash-kpi-card" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">Audit Logs</span>
                   <strong className="stat-value">{auditLogs.length}</strong>
                 </div>
-                <div className="dash-kpi-card">
+                <div className="dash-kpi-card" style={{ minHeight: '110px', justifyContent: 'center' }}>
                   <span className="stat-label">Approved Users</span>
                   <strong className="stat-value" style={{ color: '#86EFAC' }}>{approvedUsers}</strong>
                 </div>
