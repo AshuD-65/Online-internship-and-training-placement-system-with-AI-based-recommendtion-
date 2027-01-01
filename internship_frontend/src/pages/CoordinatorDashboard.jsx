@@ -518,40 +518,28 @@ export default function CoordinatorDashboard() {
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>{t('comp.colPlacementId')}</th>
                       <th>{t('coord.colStudentName')}</th>
+                      <th>Email</th>
                       <th>{t('coord.colDepartment')}</th>
                       <th>{t('coord.colOrganization')}</th>
                       <th>{t('coord.colPosition')}</th>
-                      <th>{t('coord.colDuration')}</th>
                       <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {placements.map((p) => {
-                      // Determine display status
                       const isOngoing = p.status === 'active' || p.status === 'ongoing' || (p.start_date && !p.end_date)
                       const isCompleted = p.status === 'completed'
-                      const isPending = !p.start_date && !isCompleted
                       const statusLabel = isCompleted ? 'Completed' : isOngoing ? 'Ongoing' : 'Not Started'
                       const statusColor = isCompleted ? '#86EFAC' : isOngoing ? '#FFB877' : '#ffffff'
                       const statusBg = isCompleted ? 'rgba(134,239,172,0.12)' : isOngoing ? 'rgba(255,184,119,0.12)' : '#2E231D'
                       return (
                         <tr key={p.placement_id}>
-                          <td>#{p.placement_id}</td>
-                          <td>
-                            <strong>{p.student_name}</strong>
-                            <div style={{ fontSize: '11px', color: '#ffffff' }}>{p.student_email}</div>
-                          </td>
+                          <td><strong>{p.student_name}</strong></td>
+                          <td style={{ fontSize: '12px', color: '#ffffff' }}>{p.student_email}</td>
                           <td>{p.department ? translateDepartment(p.department) : t('common.na')}</td>
                           <td><strong style={{ color: '#FFB877' }}>{p.organization_name}</strong></td>
                           <td>{p.internship_title}</td>
-                          <td>
-                            <small>
-                              {t('comp.startLabel', { val: p.start_date || '—' })}<br />
-                              {t('comp.endLabel', { val: p.end_date || t('comp.ongoing') })}
-                            </small>
-                          </td>
                           <td>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: statusColor, background: statusBg, padding: '3px 10px', borderRadius: '6px', border: `1px solid ${statusColor}33` }}>
                               {statusLabel}
@@ -564,62 +552,6 @@ export default function CoordinatorDashboard() {
                 </table>
               </div>
             )}
-
-            <div style={{ marginTop: '28px' }}>
-              <div className="section-header-row">
-                <div>
-                  <h2>{t('coord.weeklyReportsTitle')}</h2>
-                  <p className="section-desc">{t('coord.weeklyReportsDesc')}</p>
-                </div>
-                <button onClick={loadCoordinatorData} className="refresh-btn">{t('common.refresh')}</button>
-              </div>
-              {weeklyReportError && (
-                <div className="feedback-banner" style={{ marginBottom: '14px' }}>{weeklyReportError}</div>
-              )}
-              {!weeklyReportError && (
-                weeklyReports.length === 0 ? (
-                  <div className="empty-state-box"><p>{t('coord.noWeeklyReports')}</p></div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {weeklyReports.map((report) => (
-                      <article key={report.report_id} className="advisor-weekly-report">
-                        <div className="section-header-row">
-                          <div>
-                            <h4>{report.report_title}</h4>
-                            <small>
-                              {report.student_name} · {report.organization_name} · {report.internship_title}
-                            </small>
-                          </div>
-                          <span className={`status-badge status-${report.status}`}>
-                            {translateStatus(report.status)}
-                          </span>
-                        </div>
-                        <small className="advisor-report-sent">
-                          {t('coord.reportSubmitted', {
-                            date: report.submitted_at ? new Date(report.submitted_at).toLocaleString() : '',
-                          })}
-                        </small>
-                        <details>
-                          <summary>{t('coord.viewWeeklyReport')}</summary>
-                          <pre style={{
-                            color: '#ffffff',
-                            fontFamily: 'inherit',
-                            fontSize: '12px',
-                            lineHeight: 1.6,
-                            whiteSpace: 'pre-wrap',
-                          }}>{report.report_content}</pre>
-                          {report.feedback && (
-                            <p style={{ color: '#FFB877' }}>
-                              {t('coord.reportFeedback')}: {report.feedback}
-                            </p>
-                          )}
-                        </details>
-                      </article>
-                    ))}
-                  </div>
-                )
-              )}
-            </div>
           </section>
         )}
 
@@ -867,6 +799,16 @@ export default function CoordinatorDashboard() {
                                 accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
                                 onChange={(e) => setChatFile(e.target.files?.[0] || null)}
                               />
+                              {chatFile && (
+                                <button
+                                  type="button"
+                                  onClick={() => setChatFile(null)}
+                                  className="btn-sm btn-reject"
+                                  style={{ marginTop: '6px', fontSize: '11px', padding: '3px 10px' }}
+                                >
+                                  🗑 Drop File
+                                </button>
+                              )}
                             </div>
                             {chatFile && (
                               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#86EFAC', cursor: 'pointer' }}>
