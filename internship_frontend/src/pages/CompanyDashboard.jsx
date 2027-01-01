@@ -24,9 +24,10 @@ export default function CompanyDashboard() {
     title: '',
     description: '',
     requirements: '',
-    location: '',
+    skills: [],
+    city: '',
+    subcity: '',
     internship_type: 'on-site',
-    compensation_type: 'paid',
     application_deadline: '',
     start_date: '',
     end_date: '',
@@ -36,6 +37,7 @@ export default function CompanyDashboard() {
     requires_cv: true,
     min_cgpa: '',
   })
+  const [skillInput, setSkillInput] = useState('')
 
   const [applications, setApplications] = useState([])
   const [showOfferModal, setShowOfferModal] = useState(null)
@@ -63,6 +65,35 @@ export default function CompanyDashboard() {
   const [showRegisterForm, setShowRegisterForm] = useState(false)
   const registerFormRef = React.useRef(null)
   const [rejectionError, setRejectionError] = useState(null)
+
+  // Profile tab state
+  const ETHIOPIAN_STATES = [
+    'Addis Ababa','Afar','Amhara','Benishangul-Gumuz','Central Ethiopia',
+    'Dire Dawa','Gambela','Harari','Oromia','Sidama',
+    'South Ethiopia','South West Ethiopia','Somali','Tigray',
+  ]
+  const ETHIOPIAN_CITIES_BY_STATE = {
+    'Addis Ababa': ['Addis Ketema','Akaky Kaliti','Arada','Bole','Gullele','Kirkos','Kolfe Keranio','Lemi Kura','Lideta','Nifas Silk-Lafto','Yeka'],
+    Afar: ['Asaita','Awash','Abala','Dubti','Logiya','Mille','Samara','Semera'],
+    Amhara: ['Bahir Dar','Debark','Debre Birhan','Debre Markos','Dessie','Gondar','Kombolcha','Woldia'],
+    'Benishangul-Gumuz': ['Assosa','Bambasi','Gilgel Beles','Metekel'],
+    'Central Ethiopia': ['Hosaena','Durame','Wolkite','Alaba','Butajira'],
+    'Dire Dawa': ['Dire Dawa','Dechatu','Gende Koricha','Sabian'],
+    Gambela: ['Gambela','Itang','Pugnido'],
+    Harari: ['Harar','Aweday','Dire Teyara'],
+    Oromia: ['Adama','Arsi Negele','Assela','Bishoftu','Burayu','Chiro','Gimbi','Jimma','Nekemte','Shashamane','Woliso'],
+    Sidama: ['Hawassa','Bensa','Dilla','Yirgalem'],
+    'South Ethiopia': ['Arba Minch','Sodo','Boditi','Jinka','Wolaita Sodo'],
+    'South West Ethiopia': ['Mizan Aman','Tepi','Bonga','Masha'],
+    Somali: ['Jijiga','Degehabur','Dollo Ado','Gode','Kabridahar','Kelafo'],
+    Tigray: ['Mekelle','Adigrat','Axum','Shire','Humera','Adwa'],
+  }
+  const [profileForm, setProfileForm] = useState({
+    organization_name: '', email: '', phone: '', website: '',
+    state: '', city: '', tin_number: '', description: '',
+  })
+  const [profileMsg, setProfileMsg] = useState('')
+  const [profileSaving, setProfileSaving] = useState(false)
 
   useEffect(() => {
     loadCompanyData()
@@ -99,7 +130,20 @@ export default function CompanyDashboard() {
       if (appRes.status === 'fulfilled') setApplications(appRes.value.data.applications || appRes.value.data || [])
       if (plRes.status === 'fulfilled') setPlacements(plRes.value.data.placements || plRes.value.data || [])
       if (advRes.status === 'fulfilled') setAdvisors(advRes.value.data.advisors || advRes.value.data || [])
-      if (profileRes.status === 'fulfilled') setCompanyProfile(profileRes.value.data)
+      if (profileRes.status === 'fulfilled') {
+        setCompanyProfile(profileRes.value.data)
+        const p = profileRes.value.data
+        setProfileForm({
+          organization_name: p.organization_name || '',
+          email: p.email || '',
+          phone: p.phone || '',
+          website: p.website || '',
+          state: p.state || '',
+          city: p.city || '',
+          tin_number: p.tin_number || '',
+          description: p.description || '',
+        })
+      }
     } catch (err) {
       console.error('Failed to load company portal data', err)
     } finally {
@@ -110,13 +154,15 @@ export default function CompanyDashboard() {
   const resetCreateForm = () => {
     setEditingInternship(null)
     setFeedbackMsg('')
+    setSkillInput('')
     setCreateForm({
       title: '',
       description: '',
       requirements: '',
-      location: '',
+      skills: [],
+      city: '',
+      subcity: '',
       internship_type: 'on-site',
-      compensation_type: 'paid',
       application_deadline: '',
       start_date: '',
       end_date: '',
@@ -132,8 +178,12 @@ export default function CompanyDashboard() {
     e.preventDefault()
     setFeedbackMsg('')
 
-    if (!createForm.location.trim()) {
-      setFeedbackMsg('Location is required.')
+    if (!createForm.city) {
+      setFeedbackMsg('Please select a city.')
+      return
+    }
+    if (!createForm.description.trim()) {
+      setFeedbackMsg('Role description is required.')
       return
     }
     if (!createForm.application_deadline) {
@@ -146,15 +196,18 @@ export default function CompanyDashboard() {
       return
     }
 
-    const compTag = createForm.compensation_type === 'unpaid' ? '[Unpaid Internship]' : '[Paid Internship]'
-    const userDesc = createForm.description.trim()
-    const finalDesc = userDesc ? `${compTag} ${userDesc}` : compTag
+    const locationStr = createForm.subcity
+      ? `${createForm.city} - ${createForm.subcity}`
+      : createForm.city
+
+    const allSkills = createForm.skills.join(', ')
+    const requirementsStr = [createForm.requirements.trim(), allSkills].filter(Boolean).join(', ')
 
     const payload = {
       title: createForm.title.trim(),
-      description: finalDesc,
-      requirements: createForm.requirements.trim() || null,
-      location: createForm.location.trim(),
+      description: createForm.description.trim(),
+      requirements: requirementsStr || null,
+      location: locationStr,
       internship_type: (createForm.internship_type || 'on-site').toLowerCase(),
       available_positions: Number(createForm.available_positions) || 1,
       application_deadline: createForm.application_deadline,
@@ -185,23 +238,7 @@ export default function CompanyDashboard() {
         setFeedbackMsg(t('comp.internshipCreated'))
       }
       setShowCreateModal(false)
-      setEditingInternship(null)
-      setCreateForm({
-        title: '',
-        description: '',
-        requirements: '',
-        location: '',
-        internship_type: 'on-site',
-        compensation_type: 'paid',
-        application_deadline: '',
-        start_date: '',
-        end_date: '',
-        available_positions: 1,
-        accepts_non_academic: true,
-        requires_recommendation_letter: true,
-        requires_cv: true,
-        min_cgpa: '',
-      })
+      resetCreateForm()
       loadCompanyData()
     } catch (err) {
       const data = err.response?.data
@@ -243,18 +280,56 @@ export default function CompanyDashboard() {
     }
   }
 
+  const handleProfileSave = async (e) => {
+    e.preventDefault()
+    setProfileMsg('')
+    // Validate
+    if (!profileForm.organization_name.trim()) { setProfileMsg('Company name is required.'); return }
+    if (!profileForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileForm.email)) { setProfileMsg('Valid email is required.'); return }
+    if (!profileForm.phone.trim() || !/^\d{9,15}$/.test(profileForm.phone.trim())) { setProfileMsg('Phone must be 9–15 digits.'); return }
+    if (!profileForm.state) { setProfileMsg('Please select a state.'); return }
+    if (!profileForm.city) { setProfileMsg('Please select a city.'); return }
+    if (profileForm.tin_number && !/^\d{10}$/.test(profileForm.tin_number.trim())) { setProfileMsg('TIN number must be exactly 10 digits.'); return }
+    if (profileForm.website && !/^https?:\/\/.+/.test(profileForm.website.trim())) { setProfileMsg('Website must start with http:// or https://.'); return }
+    setProfileSaving(true)
+    try {
+      const res = await api.patch('/company/profile/', {
+        organization_name: profileForm.organization_name.trim(),
+        email: profileForm.email.trim(),
+        phone: profileForm.phone.trim(),
+        website: profileForm.website.trim() || '',
+        state: profileForm.state,
+        city: profileForm.city,
+        tin_number: profileForm.tin_number.trim() || '',
+        description: profileForm.description.trim() || '',
+      })
+      setCompanyProfile(res.data)
+      setProfileMsg('Profile updated successfully.')
+    } catch (err) {
+      setProfileMsg(err.response?.data?.error || 'Failed to update profile.')
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+
   const handleEditInternship = (internship) => {
     setEditingInternship(internship)
     setFeedbackMsg('')
+    setSkillInput('')
     const description = (internship.description || '')
       .replace(/^\[(?:Paid|Unpaid) Internship\]\s*/, '')
+    // Parse existing location "City - Subcity" or just "City"
+    const locParts = (internship.location || '').split(' - ')
+    const editCity = locParts[0] || ''
+    const editSubcity = locParts[1] || ''
     setCreateForm({
       title: internship.title || '',
       description,
       requirements: internship.requirements || '',
-      location: internship.location || '',
+      skills: [],
+      city: editCity,
+      subcity: editSubcity,
       internship_type: internship.internship_type || 'on-site',
-      compensation_type: (internship.description || '').includes('[Unpaid Internship]') ? 'unpaid' : 'paid',
       application_deadline: internship.application_deadline || '',
       start_date: internship.start_date || '',
       end_date: internship.end_date || '',
@@ -436,6 +511,11 @@ export default function CompanyDashboard() {
 
   const navItems = [
     {
+      id: 'profile',
+      icon: '👤',
+      label: 'Profile',
+    },
+    {
       id: 'internships',
       icon: '🏢',
       label: formatNavLabel(t('comp.tabInternships', { count: internships.length })),
@@ -479,7 +559,7 @@ export default function CompanyDashboard() {
           const companyFacts = [
             companyProfile?.email || user?.email || '',
             companyProfile?.phone || '',
-            companyProfile?.city || companyProfile?.address || '',
+            [companyProfile?.city, companyProfile?.state].filter(Boolean).join(' · ') || companyProfile?.address || '',
             companyProfile?.website || '',
           ].filter(Boolean)
           return (
@@ -498,41 +578,189 @@ export default function CompanyDashboard() {
         ]}
       >
 
+        {/* Tab: Profile */}
+        {activeTab === 'profile' && (
+          <section className="dash-section">
+            <div className="section-header-row" style={{ marginBottom: '20px' }}>
+              <div>
+                <h2>Company Profile</h2>
+                <p className="section-desc">Update your company information and logo.</p>
+              </div>
+            </div>
+
+            <div className="profile-view-grid">
+              {/* Logo card */}
+              <div className="profile-photo-card">
+                <div className="profile-photo-frame" style={{ borderRadius: '14px', overflow: 'hidden' }}>
+                  {companyProfile?.logo
+                    ? <img src={companyProfile.logo} alt="Company logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <span style={{ fontSize: '36px', fontWeight: 800 }}>{(companyProfile?.organization_name || 'C').slice(0, 1).toUpperCase()}</span>
+                  }
+                </div>
+                <div className="profile-photo-meta">
+                  <h3>{companyProfile?.organization_name || 'Company'}</h3>
+                  <p>{companyProfile?.email}</p>
+                </div>
+                {profileMsg && <div className="feedback-banner" style={{ width: '100%', marginBottom: 0 }}>{profileMsg}</div>}
+                <div className="profile-photo-actions">
+                  <label className="doc-upload-btn">
+                    {logoUploading ? 'Uploading...' : companyProfile?.logo ? 'Change Logo' : 'Add Logo'}
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,.gif"
+                      style={{ display: 'none' }}
+                      disabled={logoUploading}
+                      onChange={(e) => {
+                        if (e.target.files?.[0]) handleCompanyLogoUpload(e.target.files[0])
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="profile-meta-pills">
+                  <div className="profile-meta-pill">
+                    <small>State</small>
+                    <strong>{companyProfile?.state || '—'}</strong>
+                  </div>
+                  <div className="profile-meta-pill">
+                    <small>City</small>
+                    <strong>{companyProfile?.city || '—'}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Edit form */}
+              <div className="dash-card">
+                <div className="dash-card-head">
+                  <div className="dash-card-title-row">
+                    <span className="dash-card-icon">🏢</span>
+                    <div>
+                      <h3>Company Information</h3>
+                      <p className="dash-sub">Edit your company details below</p>
+                    </div>
+                  </div>
+                </div>
+
+                <form onSubmit={handleProfileSave} className="dash-form" style={{ marginTop: 0 }}>
+                  <div className="form-field">
+                    <label>Company Name *</label>
+                    <input
+                      type="text"
+                      value={profileForm.organization_name}
+                      onChange={(e) => setProfileForm({ ...profileForm, organization_name: e.target.value })}
+                      required
+                      maxLength={255}
+                      style={{ maxWidth: '400px' }}
+                    />
+                  </div>
+
+                  <div className="form-row" style={{ gap: '12px' }}>
+                    <div className="form-field">
+                      <label>Email Address *</label>
+                      <input
+                        type="email"
+                        value={profileForm.email}
+                        onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label>Phone Number *</label>
+                      <input
+                        type="tel"
+                        value={profileForm.phone}
+                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value.replace(/\D/g, '') })}
+                        placeholder="e.g. 0911234567"
+                        required
+                        maxLength={15}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label>Website</label>
+                    <input
+                      type="url"
+                      value={profileForm.website}
+                      onChange={(e) => setProfileForm({ ...profileForm, website: e.target.value })}
+                      placeholder="https://example.com"
+                      style={{ maxWidth: '400px' }}
+                    />
+                  </div>
+
+                  <div className="form-row" style={{ gap: '12px' }}>
+                    <div className="form-field">
+                      <label>State / Region *</label>
+                      <select
+                        value={profileForm.state}
+                        onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value, city: '' })}
+                        required
+                      >
+                        <option value="">Select state / region</option>
+                        {ETHIOPIAN_STATES.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label>City *</label>
+                      <select
+                        value={profileForm.city}
+                        onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                        required
+                        disabled={!profileForm.state}
+                      >
+                        <option value="">Select city</option>
+                        {(ETHIOPIAN_CITIES_BY_STATE[profileForm.state] || []).map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label>TIN Number</label>
+                    <input
+                      type="text"
+                      value={profileForm.tin_number}
+                      onChange={(e) => setProfileForm({ ...profileForm, tin_number: e.target.value.replace(/\D/g, '') })}
+                      placeholder="10-digit TIN number"
+                      maxLength={10}
+                      style={{ maxWidth: '220px' }}
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label>Description</label>
+                    <textarea
+                      rows={4}
+                      value={profileForm.description}
+                      onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
+                      placeholder="Brief description of your company..."
+                      maxLength={2000}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
+                    <button type="submit" className="btn-confirm" disabled={profileSaving}>
+                      {profileSaving ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Tab 1: Internships */}
         {activeTab === 'internships' && (
           <section className="dash-section">
             <div className="section-header-row">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                {companyProfile?.logo ? (
-                  <img
-                    src={companyProfile.logo}
-                    alt={companyProfile.organization_name || 'Company logo'}
-                    style={{ width: '58px', height: '58px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #4A392C', background: '#fff' }}
-                  />
-                ) : (
-                  <div style={{ width: '58px', height: '58px', borderRadius: '12px', display: 'grid', placeItems: 'center', background: '#2E231D', border: '1px solid #4A392C', color: '#FFB877', fontWeight: 800 }}>
-                    {(companyProfile?.organization_name || 'C').slice(0, 1).toUpperCase()}
-                  </div>
-                )}
-                <div>
-                  <h2>{companyProfile?.organization_name || t('comp.managedTitle')}</h2>
-                  <p className="section-desc">{t('comp.managedDesc')}</p>
-                </div>
+              <div>
+                <h2>{companyProfile?.organization_name || t('comp.managedTitle')}</h2>
+                <p className="section-desc">{t('comp.managedDesc')}</p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <label className="doc-upload-btn" style={{ margin: 0 }}>
-                  {logoUploading ? 'Uploading...' : companyProfile?.logo ? 'Change Logo' : 'Add Company Logo'}
-                  <input
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.webp,.gif"
-                    style={{ display: 'none' }}
-                    disabled={logoUploading}
-                    onChange={(e) => {
-                      if (e.target.files?.[0]) handleCompanyLogoUpload(e.target.files[0])
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
                 <button onClick={() => { resetCreateForm(); setShowCreateModal(true) }} className="primary-button">
                   {t('comp.postNewBtn')}
                 </button>
@@ -949,9 +1177,10 @@ export default function CompanyDashboard() {
               </div>
 
               <div className="form-field">
-                <label>{t('comp.roleDesc')}</label>
+                <label>{t('comp.roleDesc')} *</label>
                 <textarea
                   rows={3}
+                  required
                   value={createForm.description}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                   placeholder={t('comp.roleDescPh')}
@@ -959,23 +1188,90 @@ export default function CompanyDashboard() {
               </div>
 
               <div className="form-field">
-                <label>{t('comp.reqSkills')}</label>
+                <label>Requirements</label>
                 <textarea
                   rows={2}
-                  required
                   value={createForm.requirements}
                   onChange={(e) => setCreateForm({ ...createForm, requirements: e.target.value })}
-                  placeholder={t('comp.reqSkillsPh')}
+                  placeholder="e.g. Must have completed relevant coursework, good communication skills..."
                 />
               </div>
 
+              <div className="form-field">
+                <label>Required Skills</label>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                  <input
+                    type="text"
+                    value={skillInput}
+                    onChange={(e) => setSkillInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Enter' || e.key === ',') && skillInput.trim()) {
+                        e.preventDefault()
+                        const skill = skillInput.trim().replace(/,$/, '')
+                        if (skill && !createForm.skills.includes(skill)) {
+                          setCreateForm({ ...createForm, skills: [...createForm.skills, skill] })
+                        }
+                        setSkillInput('')
+                      }
+                    }}
+                    placeholder="Type a skill and press Enter or comma"
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-sm btn-accept"
+                    style={{ whiteSpace: 'nowrap' }}
+                    onClick={() => {
+                      const skill = skillInput.trim().replace(/,$/, '')
+                      if (skill && !createForm.skills.includes(skill)) {
+                        setCreateForm({ ...createForm, skills: [...createForm.skills, skill] })
+                      }
+                      setSkillInput('')
+                    }}
+                  >
+                    + Add
+                  </button>
+                </div>
+                {createForm.skills.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {createForm.skills.map((skill) => (
+                      <span key={skill} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#2E231D', border: '1px solid #FFB877', color: '#FFB877', borderRadius: '20px', padding: '3px 10px', fontSize: '12px' }}>
+                        {skill}
+                        <button
+                          type="button"
+                          onClick={() => setCreateForm({ ...createForm, skills: createForm.skills.filter(s => s !== skill) })}
+                          style={{ background: 'none', border: 'none', color: '#FF8A80', cursor: 'pointer', padding: '0 0 0 2px', fontSize: '13px', lineHeight: 1 }}
+                        >×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="form-row">
-                <LocationPicker
-                  label={t('comp.location')}
-                  required
-                  value={createForm.location}
-                  onChange={(val) => setCreateForm({ ...createForm, location: val })}
-                />
+                <div className="form-field">
+                  <label>{t('comp.location')} — City *</label>
+                  <select
+                    required
+                    value={createForm.city}
+                    onChange={(e) => setCreateForm({ ...createForm, city: e.target.value, subcity: '' })}
+                  >
+                    <option value="">Select city</option>
+                    {ETHIOPIAN_STATES.flatMap(s => ETHIOPIAN_CITIES_BY_STATE[s] || []).filter((v, i, a) => a.indexOf(v) === i).sort().map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Sub-city / Area</label>
+                  <input
+                    type="text"
+                    value={createForm.subcity}
+                    onChange={(e) => setCreateForm({ ...createForm, subcity: e.target.value })}
+                    placeholder="e.g. Bole, Kirkos..."
+                    disabled={!createForm.city}
+                  />
+                </div>
                 <div className="form-field">
                   <label>{t('comp.workplace')}</label>
                   <select
@@ -985,16 +1281,6 @@ export default function CompanyDashboard() {
                     <option value="on-site">{t('comp.optOnsite')}</option>
                     <option value="remote">{t('comp.optRemote')}</option>
                     <option value="hybrid">{t('comp.optHybrid')}</option>
-                  </select>
-                </div>
-                <div className="form-field">
-                  <label>{t('comp.compensation')}</label>
-                  <select
-                    value={createForm.compensation_type || 'paid'}
-                    onChange={(e) => setCreateForm({ ...createForm, compensation_type: e.target.value })}
-                  >
-                    <option value="paid">{t('comp.optPaid')}</option>
-                    <option value="unpaid">{t('comp.optUnpaid')}</option>
                   </select>
                 </div>
               </div>

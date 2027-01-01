@@ -1259,12 +1259,22 @@ def create_internship(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
 def company_profile(request):
     company_admin, err_response = get_company_admin_and_org(request.user)
     if err_response:
         return err_response
 
     organization = company_admin.organization
+
+    if request.method == "PATCH":
+        allowed = ['organization_name', 'email', 'phone', 'website', 'state', 'city', 'description', 'tin_number', 'address']
+        for field in allowed:
+            if field in request.data:
+                setattr(organization, field, request.data[field])
+        organization.save()
+
     return Response({
         "organization_id": organization.organization_id,
         "organization_name": organization.organization_name,
