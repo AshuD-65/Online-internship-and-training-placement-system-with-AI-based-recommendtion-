@@ -189,7 +189,7 @@ export default function CandidateDashboard() {
       setChatMessages(msgs)
       // Count unread messages from coordinator (not sent by this user)
       const unread = msgs.filter(m => !m.is_read && m.sender_role !== 'candidate' && m.sender_role !== 'Candidate').length
-      if (!showChat) setUnreadChatCount(unread)
+      setUnreadChatCount(unread)
       if (res.data.thread?.has_received_letter && !verification?.has_recommendation_letter) {
         const [verRes, docRes, recsRes] = await Promise.allSettled([
           api.get('/candidate/verification/'),
