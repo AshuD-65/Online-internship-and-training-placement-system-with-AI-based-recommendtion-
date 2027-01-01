@@ -3,7 +3,7 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
     dependencies = [
-        ('core', '0008_remove_dagimawit_company_advisor'),
+        ('core', '0006_platform_admin_sign_in_email'),
     ]
 
     operations = [
