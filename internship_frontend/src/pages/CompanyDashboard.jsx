@@ -419,6 +419,8 @@ export default function CompanyDashboard() {
       setPwSaving(false)
     }
   }
+
+  const handleEditInternship = (internship) => {
     setEditingInternship(internship)
     setFeedbackMsg('')
     setSkillInput('')
