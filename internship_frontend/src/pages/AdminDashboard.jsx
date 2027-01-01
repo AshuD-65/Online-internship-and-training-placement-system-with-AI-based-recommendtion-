@@ -8,7 +8,7 @@ import PasswordInput from '../components/PasswordInput'
 export default function AdminDashboard() {
   const { lang, t, translateRole, translateStatus, translateUniversity, translateDepartment } = useLanguage()
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState('organizations')
+  const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
 
@@ -27,11 +27,35 @@ export default function AdminDashboard() {
   const [showBroadcastModal, setShowBroadcastModal] = useState(false)
   const [selectedUserForPassword, setSelectedUserForPassword] = useState(null)
 
+  // Location data for new company form (consistent with registration)
+  const ADM_STATES = [
+    'Addis Ababa','Afar','Amhara','Benishangul-Gumuz','Central Ethiopia',
+    'Dire Dawa','Gambela','Harari','Oromia','Sidama',
+    'South Ethiopia','South West Ethiopia','Somali','Tigray',
+  ]
+  const ADM_CITIES_BY_STATE = {
+    'Addis Ababa': ['Addis Ketema','Akaky Kaliti','Arada','Bole','Gullele','Kirkos','Kolfe Keranio','Lemi Kura','Lideta','Nifas Silk-Lafto','Yeka'],
+    Afar: ['Asaita','Awash','Abala','Dubti','Logiya','Mille','Samara','Semera'],
+    Amhara: ['Bahir Dar','Debark','Debre Birhan','Debre Markos','Dessie','Gondar','Kombolcha','Woldia'],
+    'Benishangul-Gumuz': ['Assosa','Bambasi','Gilgel Beles','Metekel'],
+    'Central Ethiopia': ['Hosaena','Durame','Wolkite','Alaba','Butajira'],
+    'Dire Dawa': ['Dire Dawa','Dechatu','Gende Koricha','Sabian'],
+    Gambela: ['Gambela','Itang','Pugnido'],
+    Harari: ['Harar','Aweday','Dire Teyara'],
+    Oromia: ['Adama','Arsi Negele','Assela','Bishoftu','Burayu','Chiro','Gimbi','Jimma','Nekemte','Shashamane','Woliso'],
+    Sidama: ['Hawassa','Bensa','Dilla','Yirgalem'],
+    'South Ethiopia': ['Arba Minch','Sodo','Boditi','Jinka','Wolaita Sodo'],
+    'South West Ethiopia': ['Mizan Aman','Tepi','Bonga','Masha'],
+    Somali: ['Jijiga','Degehabur','Dollo Ado','Gode','Kabridahar','Kelafo'],
+    Tigray: ['Mekelle','Adigrat','Axum','Shire','Humera','Adwa'],
+  }
+
   const [orgForm, setOrgForm] = useState({
     organization_name: '',
     org_email: '',
     phone: '',
-    address: '',
+    state: '',
+    city: '',
     website: '',
     description: '',
     admin_first_name: '',
@@ -39,6 +63,7 @@ export default function AdminDashboard() {
     admin_email: '',
     admin_password: '',
   })
+  const [orgFormError, setOrgFormError] = useState('')
 
   const [newSkillName, setNewSkillName] = useState('')
   const [broadcastForm, setBroadcastForm] = useState({
@@ -93,28 +118,62 @@ export default function AdminDashboard() {
 
   const handleCreateOrganization = async (e) => {
     e.preventDefault()
+    setOrgFormError('')
+    // Validation
+    if (!orgForm.organization_name.trim() || orgForm.organization_name.trim().length < 2) { setOrgFormError('Company name must be at least 2 characters.'); return }
+    if (!orgForm.org_email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgForm.org_email)) { setOrgFormError('Valid company email is required.'); return }
+    if (!orgForm.phone.trim()) { setOrgFormError('Phone number is required.'); return }
+    if (/[a-zA-Z]/.test(orgForm.phone.trim())) { setOrgFormError('Phone number must contain digits only.'); return }
+    if (!/^\+?\d{9,15}$/.test(orgForm.phone.trim().replace(/\s/g, ''))) { setOrgFormError('Phone number must be 9–15 digits.'); return }
+    if (!orgForm.state) { setOrgFormError('Please select a state / region.'); return }
+    if (!orgForm.city) { setOrgFormError('Please select a city.'); return }
+    if (orgForm.website.trim() && !/^https?:\/\/.+/.test(orgForm.website.trim())) { setOrgFormError('Website must start with http:// or https://.'); return }
+    if (!orgForm.admin_first_name.trim() || !/^[a-zA-Z\s'-]{2,}$/.test(orgForm.admin_first_name.trim())) { setOrgFormError('Admin first name must contain letters only (min 2 chars).'); return }
+    if (!orgForm.admin_last_name.trim() || !/^[a-zA-Z\s'-]{2,}$/.test(orgForm.admin_last_name.trim())) { setOrgFormError('Admin last name must contain letters only (min 2 chars).'); return }
+    if (!orgForm.admin_email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgForm.admin_email)) { setOrgFormError('Valid admin login email is required.'); return }
+    if (!orgForm.admin_password || orgForm.admin_password.length < 8) { setOrgFormError('Admin password must be at least 8 characters.'); return }
+
     setSubmitting(true)
     try {
-      await api.post('/platform/organizations/create/', orgForm)
+      await api.post('/platform/organizations/create/', {
+        ...orgForm,
+        address: `${orgForm.city}, ${orgForm.state}`,
+      })
       showNotice('success', t('adm.orgCreatedNotice', { name: orgForm.organization_name }))
       setShowOrgModal(false)
+      setOrgFormError('')
       setOrgForm({
-        organization_name: '',
-        org_email: '',
-        phone: '',
-        address: '',
-        website: '',
-        description: '',
-        admin_first_name: '',
-        admin_last_name: '',
-        admin_email: '',
-        admin_password: '',
+        organization_name: '', org_email: '', phone: '', state: '', city: '',
+        website: '', description: '', admin_first_name: '', admin_last_name: '',
+        admin_email: '', admin_password: '',
       })
       loadAllAdminData()
     } catch (err) {
-      showNotice('error', t('adm.orgCreateFail', { detail: err.response?.data?.error || err.message }))
+      setOrgFormError(err.response?.data?.error || t('adm.orgCreateFail', { detail: '' }))
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleDeleteOrganization = async (org) => {
+    if (!window.confirm(`Delete "${org.organization_name}"? This cannot be undone.`)) return
+    try {
+      await api.delete(`/platform/organizations/${org.organization_id}/delete/`)
+      showNotice('success', `"${org.organization_name}" deleted.`)
+      loadAllAdminData()
+    } catch (err) {
+      showNotice('error', err.response?.data?.error || 'Failed to delete organization.')
+    }
+  }
+
+  const handleDeleteCoordinator = async (c) => {
+    if (!window.confirm(`Delete coordinator "${c.first_name} ${c.last_name}"? This cannot be undone.`)) return
+    try {
+      await api.delete(`/platform/coordinators/${c.coordinator_id}/delete/`)
+      showNotice('success', `Coordinator "${c.first_name} ${c.last_name}" deleted.`)
+      loadAllAdminData()
+    } catch (err) {
+      showNotice('error', err.response?.data?.error || 'Failed to delete coordinator.')
     }
   }
 
@@ -198,6 +257,11 @@ export default function AdminDashboard() {
 
   const adminNavItems = [
     {
+      id: 'dashboard',
+      icon: '📊',
+      label: 'Dashboard',
+    },
+    {
       id: 'organizations',
       icon: '🏢',
       label: formatNavLabel(t('adm.tabOrgs', { count: organizations.length })),
@@ -240,40 +304,14 @@ export default function AdminDashboard() {
         onTabChange={setActiveTab}
         heroBadge={t('adm.badge')}
         heroTitle={t('adm.title')}
-        heroSub={t('adm.subtitle')}
+        heroSub="Manage participating companies, review university coordinators, govern user accounts, and oversee system taxonomies."
         heroActions={
-          <>
-            <div className="dash-chat-user-wrap" style={{ marginBottom: '10px' }}>
-              <div className="dash-chat-user">
-                <strong>{user?.email || t('adm.title')}</strong>
-                <span>{t('adm.badge')} · {user?.email || ''}</span>
-              </div>
+          <div className="dash-chat-user-wrap">
+            <div className="dash-chat-user">
+              <strong>{user?.email || t('adm.title')}</strong>
+              <span>{t('adm.badge')} · {user?.email || ''}</span>
             </div>
-            <button
-              type="button"
-              className="action-btn"
-              style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
-              onClick={() => setShowOrgModal(true)}
-            >
-              {t('adm.provisionBtn')}
-            </button>
-            <button
-              type="button"
-              className="action-btn"
-              style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
-              onClick={() => setShowSkillModal(true)}
-            >
-              {t('adm.addSkillBtn')}
-            </button>
-            <button
-              type="button"
-              className="action-btn"
-              style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
-              onClick={() => setShowBroadcastModal(true)}
-            >
-              {t('adm.broadcastBtn')}
-            </button>
-          </>
+          </div>
         }
         kpis={[
           { label: t('adm.statPending'), value: pendingOrgs, accent: true, valueColor: pendingOrgs > 0 ? '#F28C28' : '#FFB877' },
@@ -299,6 +337,38 @@ export default function AdminDashboard() {
           >
             {feedback.message}
           </div>
+        )}
+
+        {/* Tab 0: Dashboard */}
+        {activeTab === 'dashboard' && (
+          <section className="dash-section">
+            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '24px' }}>
+              {[
+                { label: t('adm.statPending'), value: pendingOrgs, color: pendingOrgs > 0 ? '#F28C28' : '#FFB877' },
+                { label: t('adm.statCoords'), value: coordinators.length, color: '#FFB877' },
+                { label: t('adm.statUsers'), value: users.length, color: '#FFB877' },
+                { label: t('adm.statSkills'), value: skills.length, color: '#FFB877' },
+                { label: t('adm.statLogs'), value: auditLogs.length, color: '#FFB877' },
+              ].map((s) => (
+                <div key={s.label} className="dash-kpi-card" style={{ flex: '1 1 140px', minWidth: '130px' }}>
+                  <span className="stat-label">{s.label}</span>
+                  <strong className="stat-value" style={{ color: s.color }}>{s.value}</strong>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '24px' }}>
+              <button type="button" className="action-btn"
+                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
+                onClick={() => setShowSkillModal(true)}>
+                {t('adm.addSkillBtn')}
+              </button>
+              <button type="button" className="action-btn"
+                style={{ background: '#2E231D', color: '#ffffff', border: '1px solid #3A302B' }}
+                onClick={() => setShowBroadcastModal(true)}>
+                {t('adm.broadcastBtn')}
+              </button>
+            </div>
+          </section>
         )}
 
         {/* Tab 1: Organizations */}
@@ -364,7 +434,7 @@ export default function AdminDashboard() {
                           <div style={{ fontSize: '11px', color: '#ffffff' }}>{org.website || t('adm.noWebsite')}</div>
                         </td>
                         <td>{org.email}</td>
-                        <td>{org.address || t('common.na')}</td>
+                        <td>{[org.city, org.state].filter(Boolean).join(', ') || t('common.na')}</td>
                         <td>
                           <span className={`status-badge status-${org.approval_status}`}>
                             {translateStatus(org.approval_status)}
@@ -374,21 +444,18 @@ export default function AdminDashboard() {
                         <td>
                           <div style={{ display: 'flex', gap: '6px' }}>
                             {org.approval_status !== 'approved' && (
-                              <button
-                                onClick={() => handleOrgApproval(org.organization_id, 'approved')}
-                                className="btn-sm btn-accept"
-                              >
+                              <button onClick={() => handleOrgApproval(org.organization_id, 'approved')} className="btn-sm btn-accept">
                                 {t('adm.approve')}
                               </button>
                             )}
                             {org.approval_status !== 'rejected' && (
-                              <button
-                                onClick={() => handleOrgApproval(org.organization_id, 'rejected')}
-                                className="btn-sm btn-reject"
-                              >
+                              <button onClick={() => handleOrgApproval(org.organization_id, 'rejected')} className="btn-sm btn-reject">
                                 {t('adm.reject')}
                               </button>
                             )}
+                            <button onClick={() => handleDeleteOrganization(org)} className="btn-sm btn-reject">
+                              Delete
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -419,13 +486,11 @@ export default function AdminDashboard() {
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>{t('adm.colCoordId')}</th>
                       <th>{t('adm.colUniName')}</th>
                       <th>{t('adm.colDept')}</th>
                       <th>{t('adm.colCoordName')}</th>
                       <th>{t('adm.colOfficialEmail')}</th>
                       <th>{t('adm.colPhone')}</th>
-                      <th>{t('adm.colVerifs')}</th>
                       <th>Status</th>
                       <th>{t('adm.colActions')}</th>
                     </tr>
@@ -433,17 +498,11 @@ export default function AdminDashboard() {
                   <tbody>
                     {coordinators.map((c) => (
                       <tr key={c.coordinator_id}>
-                        <td><code>{c.staff_id || '—'}</code></td>
                         <td><strong>{translateUniversity(c.university_name)}</strong></td>
                         <td>{c.department ? translateDepartment(c.department) : t('coord.generalStudies')}</td>
                         <td>{c.first_name} {c.last_name}</td>
                         <td>{c.email}</td>
                         <td>{c.phone_number || t('common.na')}</td>
-                        <td>
-                          <span className="role-pill-sm" style={{ background: '#2E231D', color: '#FFB877' }}>
-                            {t('adm.requestsCount', { count: c.verifications_count })}
-                          </span>
-                        </td>
                         <td>
                           <span className={`status-badge status-${c.approval_status === 'approved' ? 'approved' : c.approval_status === 'rejected' ? 'rejected' : 'pending'}`}>
                             {c.approval_status || 'approved'}
@@ -453,43 +512,17 @@ export default function AdminDashboard() {
                           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             {(c.approval_status === 'pending' || !c.approval_status) && (
                               <>
-                                <button
-                                  className="btn-sm btn-accept"
-                                  onClick={async () => {
-                                    try {
-                                      await api.patch(`/platform/coordinators/${c.coordinator_id}/approval/`, { approval_status: 'approved' })
-                                      showNotice('success', `${c.first_name} ${c.last_name} approved.`)
-                                      loadAllAdminData()
-                                    } catch (err) {
-                                      showNotice('error', err.response?.data?.error || 'Failed.')
-                                    }
-                                  }}
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  className="btn-sm btn-reject"
-                                  onClick={async () => {
-                                    try {
-                                      await api.patch(`/platform/coordinators/${c.coordinator_id}/approval/`, { approval_status: 'rejected' })
-                                      showNotice('success', `${c.first_name} ${c.last_name} rejected.`)
-                                      loadAllAdminData()
-                                    } catch (err) {
-                                      showNotice('error', err.response?.data?.error || 'Failed.')
-                                    }
-                                  }}
-                                >
-                                  Reject
-                                </button>
+                                <button className="btn-sm btn-accept" onClick={async () => {
+                                  try { await api.patch(`/platform/coordinators/${c.coordinator_id}/approval/`, { approval_status: 'approved' }); showNotice('success', `${c.first_name} ${c.last_name} approved.`); loadAllAdminData() }
+                                  catch (err) { showNotice('error', err.response?.data?.error || 'Failed.') }
+                                }}>Approve</button>
+                                <button className="btn-sm btn-reject" onClick={async () => {
+                                  try { await api.patch(`/platform/coordinators/${c.coordinator_id}/approval/`, { approval_status: 'rejected' }); showNotice('success', `${c.first_name} ${c.last_name} rejected.`); loadAllAdminData() }
+                                  catch (err) { showNotice('error', err.response?.data?.error || 'Failed.') }
+                                }}>Reject</button>
                               </>
                             )}
-                            <button
-                              className="btn-sm"
-                              style={{ background: '#2E231D', border: '1px solid #3A302B', color: '#FFB877' }}
-                              onClick={() => setSelectedUserForPassword({ user_id: c.user_id, email: c.email })}
-                            >
-                              {t('adm.resetPassword')}
-                            </button>
+                            <button className="btn-sm btn-reject" onClick={() => handleDeleteCoordinator(c)}>Delete</button>
                           </div>
                         </td>
                       </tr>
@@ -714,120 +747,67 @@ export default function AdminDashboard() {
             <p className="modal-sub">{t('adm.provSub')}</p>
 
             <form onSubmit={handleCreateOrganization}>
+              {orgFormError && <div className="feedback-banner" style={{ marginBottom: '14px', background: 'rgba(255,138,128,0.15)', borderColor: '#FF8A80', color: '#FF8A80' }}>{orgFormError}</div>}
               <h4 style={{ color: '#FFB877', margin: '14px 0 8px', fontSize: '14px' }}>{t('adm.orgDetails')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-field">
-                  <label>{t('adm.orgName')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={orgForm.organization_name}
-                    onChange={(e) => setOrgForm({ ...orgForm, organization_name: e.target.value })}
-                    placeholder={t('adm.orgNamePh')}
-                  />
+                  <label>{t('adm.orgName')} *</label>
+                  <input type="text" required value={orgForm.organization_name} onChange={(e) => setOrgForm({ ...orgForm, organization_name: e.target.value })} placeholder="e.g. Ethio Telecom" />
                 </div>
                 <div className="form-field">
-                  <label>{t('adm.orgEmail')}</label>
-                  <input
-                    type="email"
-                    required
-                    value={orgForm.org_email}
-                    onChange={(e) => setOrgForm({ ...orgForm, org_email: e.target.value })}
-                    placeholder={t('adm.orgEmailPh')}
-                  />
+                  <label>{t('adm.orgEmail')} *</label>
+                  <input type="email" required value={orgForm.org_email} onChange={(e) => setOrgForm({ ...orgForm, org_email: e.target.value })} placeholder="company@email.com" />
                 </div>
               </div>
-
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '10px' }}>
                 <div className="form-field">
-                  <label>{t('adm.website')}</label>
-                  <input
-                    type="text"
-                    value={orgForm.website}
-                    onChange={(e) => setOrgForm({ ...orgForm, website: e.target.value })}
-                    placeholder="https://company.com"
-                  />
+                  <label>Phone *</label>
+                  <input type="tel" required value={orgForm.phone} onChange={(e) => setOrgForm({ ...orgForm, phone: e.target.value })} placeholder="+251 115 000 000" />
                 </div>
                 <div className="form-field">
-                  <label>{t('adm.phone')}</label>
-                  <input
-                    type="text"
-                    value={orgForm.phone}
-                    onChange={(e) => setOrgForm({ ...orgForm, phone: e.target.value })}
-                    placeholder="+251 115 000 000"
-                  />
+                  <label>{t('adm.website')}</label>
+                  <input type="text" value={orgForm.website} onChange={(e) => setOrgForm({ ...orgForm, website: e.target.value })} placeholder="https://company.com" />
                 </div>
               </div>
-
-              <div className="form-field" style={{ marginTop: '10px' }}>
-                <label>{t('adm.officeAddress')}</label>
-                <input
-                  type="text"
-                  value={orgForm.address}
-                  onChange={(e) => setOrgForm({ ...orgForm, address: e.target.value })}
-                  placeholder={t('adm.officeAddressPh')}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '10px' }}>
+                <div className="form-field">
+                  <label>State / Region *</label>
+                  <select required value={orgForm.state} onChange={(e) => setOrgForm({ ...orgForm, state: e.target.value, city: '' })} style={{ padding: '10px', borderRadius: '6px', background: '#1E1917', border: '1px solid #3A302B', color: '#fff' }}>
+                    <option value="">Select state / region</option>
+                    {ADM_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>City *</label>
+                  <select required value={orgForm.city} onChange={(e) => setOrgForm({ ...orgForm, city: e.target.value })} disabled={!orgForm.state} style={{ padding: '10px', borderRadius: '6px', background: '#1E1917', border: '1px solid #3A302B', color: '#fff' }}>
+                    <option value="">Select city</option>
+                    {(ADM_CITIES_BY_STATE[orgForm.state] || []).map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
               </div>
 
               <h4 style={{ color: '#FFB877', margin: '20px 0 8px', fontSize: '14px' }}>{t('adm.adminAccount')}</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-field">
-                  <label>{t('adm.adminFirst')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={orgForm.admin_first_name}
-                    onChange={(e) => setOrgForm({ ...orgForm, admin_first_name: e.target.value })}
-                    placeholder={t('comp.advFirstName')}
-                  />
+                  <label>{t('adm.adminFirst')} *</label>
+                  <input type="text" required value={orgForm.admin_first_name} onChange={(e) => setOrgForm({ ...orgForm, admin_first_name: e.target.value })} placeholder="First name" />
                 </div>
                 <div className="form-field">
-                  <label>{t('adm.adminLast')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={orgForm.admin_last_name}
-                    onChange={(e) => setOrgForm({ ...orgForm, admin_last_name: e.target.value })}
-                    placeholder={t('comp.advLastName')}
-                  />
+                  <label>{t('adm.adminLast')} *</label>
+                  <input type="text" required value={orgForm.admin_last_name} onChange={(e) => setOrgForm({ ...orgForm, admin_last_name: e.target.value })} placeholder="Last name" />
                 </div>
               </div>
-
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '10px' }}>
                 <div className="form-field">
-                  <label>{t('adm.adminEmail')}</label>
-                  <input
-                    type="email"
-                    required
-                    value={orgForm.admin_email}
-                    onChange={(e) => setOrgForm({ ...orgForm, admin_email: e.target.value })}
-                    placeholder="admin@company.com"
-                  />
+                  <label>{t('adm.adminEmail')} *</label>
+                  <input type="email" required value={orgForm.admin_email} onChange={(e) => setOrgForm({ ...orgForm, admin_email: e.target.value })} placeholder="admin@company.com" />
                 </div>
-                <PasswordInput
-                  label={t('adm.adminPass')}
-                  required
-                  value={orgForm.admin_password}
-                  onChange={(e) => setOrgForm({ ...orgForm, admin_password: e.target.value })}
-                  placeholder={t('adm.tempPassPh')}
-                />
+                <PasswordInput label={`${t('adm.adminPass')} *`} required value={orgForm.admin_password} onChange={(e) => setOrgForm({ ...orgForm, admin_password: e.target.value })} placeholder={t('adm.tempPassPh')} />
               </div>
 
               <div className="modal-buttons" style={{ marginTop: '24px' }}>
-                <button
-                  type="button"
-                  className="action-btn"
-                  style={{ background: '#3A302B', color: '#fff', border: 'none' }}
-                  onClick={() => setShowOrgModal(false)}
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="action-btn"
-                  style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}
-                >
+                <button type="button" className="action-btn" style={{ background: '#3A302B', color: '#fff', border: 'none' }} onClick={() => { setShowOrgModal(false); setOrgFormError('') }}>{t('common.cancel')}</button>
+                <button type="submit" disabled={submitting} className="action-btn" style={{ background: 'linear-gradient(135deg, #E07A1F, #B85A14)', color: '#ffffff', border: 'none' }}>
                   {submitting ? t('adm.provisioning') : t('adm.provisionConfirm')}
                 </button>
               </div>

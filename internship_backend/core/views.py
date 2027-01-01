@@ -3289,6 +3289,10 @@ def platform_organization_list(request):
             "organization_name": organization.organization_name,
             "email": organization.email,
             "phone": organization.phone,
+            "address": organization.address,
+            "city": organization.city,
+            "state": organization.state,
+            "website": organization.website,
             "approval_status": organization.approval_status,
             "created_at": organization.created_at,
         })
@@ -3539,6 +3543,50 @@ def platform_coordinator_create(request):
         }, status=status.HTTP_201_CREATED)
     except Exception as e:
         return Response({"error": f"Failed to create coordinator: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def platform_organization_delete(request, organization_id):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+    try:
+        org = Organizations.objects.get(organization_id=organization_id)
+    except Organizations.DoesNotExist:
+        return Response({"error": "Organization not found."}, status=status.HTTP_404_NOT_FOUND)
+    org_name = org.organization_name
+    with transaction.atomic():
+        # Delete all users associated with this organization
+        admin_user_ids = list(OrganizationAdmins.objects.filter(organization=org).values_list('user_id', flat=True))
+        OrganizationAdmins.objects.filter(organization=org).delete()
+        if admin_user_ids:
+            Users.objects.filter(user_id__in=admin_user_ids).delete()
+        Internships.objects.filter(organization=org).delete()
+        org.delete()
+    create_audit_log(user=request.user, action="organization_deleted", entity_type="organization",
+                     entity_id=organization_id, details=f"Organization '{org_name}' deleted by admin.",
+                     ip_address=request.META.get("REMOTE_ADDR"))
+    return Response({"message": f"Organization '{org_name}' deleted successfully."})
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def platform_coordinator_delete(request, coordinator_id):
+    if request.user.role_id != 5:
+        return Response({"error": "Only Platform Admins can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+    try:
+        coord = UniversityCoordinators.objects.select_related('user').get(coordinator_id=coordinator_id)
+    except UniversityCoordinators.DoesNotExist:
+        return Response({"error": "Coordinator not found."}, status=status.HTTP_404_NOT_FOUND)
+    coord_name = f"{coord.user.first_name} {coord.user.last_name}".strip()
+    user = coord.user
+    with transaction.atomic():
+        coord.delete()
+        user.delete()
+    create_audit_log(user=request.user, action="coordinator_deleted", entity_type="coordinator",
+                     entity_id=coordinator_id, details=f"Coordinator '{coord_name}' deleted by admin.",
+                     ip_address=request.META.get("REMOTE_ADDR"))
+    return Response({"message": f"Coordinator '{coord_name}' deleted successfully."})
 
 
 @api_view(["POST"])
