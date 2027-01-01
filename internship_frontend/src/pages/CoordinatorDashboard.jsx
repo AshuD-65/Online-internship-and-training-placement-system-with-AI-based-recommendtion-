@@ -350,8 +350,11 @@ export default function CoordinatorDashboard() {
         sidebarName={translatedCoordUni || t('coord.title')}
         sidebarSub={t('coord.badgeDefault')}
         navItems={navItems}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+        activeTab={showChatPopup ? '' : activeTab}
+        onTabChange={(id) => {
+          setShowChatPopup(false)
+          setActiveTab(id)
+        }}
         heroBadge={translatedCoordUni ? t('coord.badgeUni', { uni: translatedCoordUni }) : t('coord.badgeDefault')}
         heroTitle={t('coord.title')}
         heroSub={translatedCoordUni ? t('coord.subWithUni', { uni: translatedCoordUni }) : t('coord.subDefault')}
@@ -739,9 +742,9 @@ export default function CoordinatorDashboard() {
           </section>
         )}
 
-        {/* Tab 4: Recommendation Letter Chat (Non-Academic Students) */}
+        {/* Tab 4: Recommendation Letter Chat */}
         {showChatPopup && (
-          <section className="coordinator-chat-popup" style={{ position: 'fixed', right: '24px', bottom: '24px', width: 'min(720px, calc(100vw - 48px))', height: 'min(650px, calc(100vh - 48px))', zIndex: 80, margin: 0, padding: '16px', borderRadius: '16px', background: '#141110', border: '1px solid #4A392C', boxShadow: '0 24px 80px rgba(0,0,0,.75)', overflowY: 'auto' }}>
+          <section className="dash-section">
             <div className="section-header-row">
               <div>
                 <h2>{t('coord.recChatTitle')}</h2>
