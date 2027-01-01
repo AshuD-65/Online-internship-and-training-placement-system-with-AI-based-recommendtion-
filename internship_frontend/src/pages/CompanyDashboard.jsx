@@ -183,6 +183,10 @@ export default function CompanyDashboard() {
       setFeedbackMsg('Please select a city.')
       return
     }
+    if (createForm.skills.length === 0) {
+      setFeedbackMsg('Please add at least one required skill.')
+      return
+    }
     if (!createForm.description.trim()) {
       setFeedbackMsg('Role description is required.')
       return
@@ -201,8 +205,7 @@ export default function CompanyDashboard() {
       ? `${createForm.city} - ${createForm.subcity}`
       : createForm.city
 
-    const allSkills = createForm.skills.join(', ')
-    const requirementsStr = [createForm.requirements.trim(), allSkills].filter(Boolean).join(', ')
+    const requirementsStr = createForm.skills.join(', ')
 
     const payload = {
       title: createForm.title.trim(),
@@ -1190,17 +1193,7 @@ export default function CompanyDashboard() {
               </div>
 
               <div className="form-field">
-                <label>Requirements</label>
-                <textarea
-                  rows={2}
-                  value={createForm.requirements}
-                  onChange={(e) => setCreateForm({ ...createForm, requirements: e.target.value })}
-                  placeholder="e.g. Must have completed relevant coursework, good communication skills..."
-                />
-              </div>
-
-              <div className="form-field">
-                <label>Required Skills</label>
+                <label>Required Skills *</label>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
                   <input
                     type="text"
